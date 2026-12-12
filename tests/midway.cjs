@@ -70,6 +70,10 @@ const assert = require('node:assert/strict')
         const after = await state()
         console.log(id, j, after.phase, after.left, after.score)
         assert.equal(after.left, a.left - 1)
+        if (id === 0 && j === 1) {
+          assert.equal(after.streak, 2)
+          assert.equal(after.bonus, 10)
+        }
       }
       const result = await state()
       assert.equal(result.phase, 'over')

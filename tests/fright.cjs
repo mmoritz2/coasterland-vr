@@ -1,0 +1,88 @@
+const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+;(async () => {
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  try {
+    const page = await browser.newPage({ viewport: { width: 1120, height: 675 } })
+    const errors = []
+    page.on('pageerror', (e) => {
+      errors.push(e.message)
+      console.log('error', e.message)
+    })
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text())
+    })
+    page.on('response', (r) => {
+      if (r.status() >= 400) errors.push(r.url())
+    })
+    await page.goto(process.argv[2] || 'http://127.0.0.1:8179/', { waitUntil: 'networkidle' })
+    const state = () => page.evaluate(() => coaster.state)
+    const shot = async (name) => {
+      await page.waitForTimeout(100)
+      await page.screenshot({ path: 'output/' + name + '.jpg', quality: 92 })
+    }
+    const advance = (ms) => page.evaluate((ms) => advanceTime(ms), ms)
+    await shot('halloween')
+    assert.equal((await state()).fright.enabled, true)
+    await page.click('#ride')
+    await advance(1580)
+    await shot('bat')
+    await advance(2240)
+    await shot('maw')
+    await page.evaluate(() => {
+      coaster.select(0)
+      advanceTime(6280)
+    })
+    await shot('wraith')
+    console.log('ghost', (await state()).fright)
+    await page.mouse.move(305, 300)
+    await page.mouse.down()
+    await page.mouse.move(409, 280)
+    await page.mouse.up()
+    await advance(730)
+    const won = await state()
+    console.log('capture', won.fright)
+    await shot('banish')
+    assert.ok(won.fright.found >= 1)
+    await page.keyboard.press('Space')
+    const stop = await state()
+    await advance(4000)
+    assert.deepEqual((await state()).fright, stop.fright)
+    await page.keyboard.press('Space')
+    await page.evaluate(() => {
+      coaster.select(7)
+      advanceTime(13400)
+    })
+    await shot('towerGhost')
+    await page.evaluate(() => {
+      coaster.select(9)
+      advanceTime(410)
+    })
+    await shot('lanterns')
+    await page.evaluate(() => {
+      coaster.select(10)
+      advanceTime(410)
+    })
+    await shot('ringNight')
+    await page.click('#tMenu')
+    await page.click('#fright')
+    await page.click('#coasters')
+    await page.click('#ride')
+    await advance(5500)
+    const classic = await state()
+    assert.ok(!classic.fright.enabled && !classic.fright.active)
+    await shot('classic')
+    await page.click('#tMenu')
+    await page.reload({ waitUntil: 'networkidle' })
+    assert.ok(!(await state()).fright.enabled)
+    await page.click('#fright')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await shot('frightMobile')
+    assert.deepEqual(errors, [])
+  } finally {
+    await browser.close()
+  }
+})().catch((e) => {
+  console.error(e)
+  process.exitCode = 1
+})

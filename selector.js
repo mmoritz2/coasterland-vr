@@ -36,7 +36,10 @@ const data = [
   ['Can Smash', 'Power', 2, 'day'],
   ['Hoop Shot', 'Timing', 4, 'gold'],
   ['Duck Pond', 'Timing', 2, 'day'],
+  ['Dive coaster', 'Extreme', 5, 'gold'],
+  ['Backward launch', 'Extreme', 5, 'gold'],
 ]
+export const coasterOrder = [0, 14, 15, 1, 2, 3, 4]
 function meter(n) {
   return (
     '<span class="meter">' +
@@ -49,10 +52,15 @@ function stat(key, label, val, unit = '') {
 }
 export function setupSelector(list, start, vr, light) {
   let selected = 0
-  const groups = [[0, 1, 2, 3, 4], [5, 6, 7, 8], [9], [10, 11, 12, 13]]
+  const groups = [coasterOrder, [5, 6, 7, 8], [9], [10, 11, 12, 13]]
   const nav = ['coasters', 'flats', 'explore', 'games']
-  const group = (i) => (i < 5 ? 0 : i < 9 ? 1 : i === 9 ? 2 : 3)
-  const picture = (i) => 'url(assets/' + (list[i].ref?.key || 'park' + (i === 9 ? 5 : i)) + '.webp)'
+  const group = (i) => groups.findIndex((ids) => ids.includes(i))
+  const picture = (i) =>
+    'url(assets/' +
+    (i === 0 && document.body.classList.contains('fright')
+      ? 'fright'
+      : list[i].ref?.key || 'park' + (i === 9 ? 5 : i)) +
+    '.webp)'
   const changeLight = () => light($('lighting').value === 'auto' ? data[selected][3] : $('lighting').value)
   function choose(i) {
     selected = i
@@ -65,6 +73,7 @@ export function setupSelector(list, start, vr, light) {
     $('name').textContent = a.name
     $('name').classList.toggle('wide', a.name.length > 7)
     $('art').style.backgroundImage = picture(i)
+    $('art').classList.toggle('feature', i === 0)
     $('category').innerHTML =
       meter(n) +
       '<em>' +
@@ -79,11 +88,15 @@ export function setupSelector(list, start, vr, light) {
         : r
           ? stat('speed', 'Top speed', Math.round(r.vMax * 3.6), 'km/h') +
             stat('height', 'Height', r.maxH, 'm') +
-            stat('loop', 'Inversions', r.inversions)
+            (r.cliff
+              ? stat('height', 'First drop', 187, 'm')
+              : r.backwards
+                ? stat('loop', 'Launch', 'Reverse')
+                : stat('loop', 'Inversions', r.inversions))
           : index === 1
             ? stat('height', 'Ride height', [48, 3, 54, 13][i - 5], 'm') +
               stat('clock', 'Cycle', [52, 14, 24, 40][i - 5], 'sec')
-            : stat('loop', 'Coasters', 5) + stat('height', 'Park rides', 4)
+            : stat('loop', 'Coasters', coasterOrder.length) + stat('height', 'Park rides', 4)
     $('launch').textContent = index === 3 ? 'Play now' : i === 9 ? 'Explore park' : 'Ride now'
     $('starToggle').hidden = !r
     $('ride').disabled = false

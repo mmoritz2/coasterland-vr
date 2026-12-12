@@ -9,7 +9,9 @@ export function alpineValley(scene, renderer) {
     t.colorSpace = T.SRGBColorSpace
     return t
   }
-  const sky = photo('alps.jpg')
+  const sky = photo('alps.jpg'),
+    haunted = photo('moonsky.webp')
+  haunted.mapping = T.EquirectangularReflectionMapping
   sky.mapping = T.EquirectangularReflectionMapping
   scene.background = sky
   scene.environment = sky
@@ -35,7 +37,9 @@ export function alpineValley(scene, renderer) {
   // Undulating wooded foothills beyond the rides. Fade the far rim into the photographic valley.
   function elevation(x, z) {
     const d = Math.hypot(x, z - 75)
-    const envelope = T.MathUtils.smoothstep(d, 376, 574)
+    // Keep the two outer launch and brake runs clear of the surrounding hills.
+    const edge = Math.min(d, Math.hypot(x - 255, z - 384) + 143, Math.hypot(x + 280, z + 106) + 199)
+    const envelope = T.MathUtils.smoothstep(edge, 376, 574)
     return (
       envelope *
       (48 + 17 * Math.sin(x * 0.031) + 10 * Math.cos(z * 0.048) + 6 * Math.sin(z * 0.09 + x * 0.074))
@@ -50,16 +54,13 @@ export function alpineValley(scene, renderer) {
     const decl = 'varying vec2 valleyXZ;\n'
     shader.vertexShader =
       decl +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nvalleyXZ=position.xz;',
-      )
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvalleyXZ=position.xz;')
     shader.fragmentShader =
       decl +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
-   diffuseColor.a*=1.-smoothstep(545.,755.,length(valleyXZ-vec2(0.,75.)));
+   diffuseColor.a*=1.-smoothstep(625.,800.,length(valleyXZ-vec2(0.,75.)));
    #include <opaque_fragment>`,
       )
   }
@@ -142,6 +143,11 @@ export function alpineValley(scene, renderer) {
     scene.add(trees)
   }
   function light(mode) {
+    const spooky = mode === 'fright'
+    scene.background = spooky ? haunted : sky
+    scene.backgroundRotation.y = spooky ? -0.33 : 0
+    lake.material.uniforms.sky.value = scene.background
+    scene.fog.density = spooky ? 0.0043 : 0.00148
     const night = mode === 'night',
       gold = mode === 'gold'
     sun.color.set(night ? 0xff827c : gold ? 0xffba75 : 0xffe8ce)
@@ -153,6 +159,17 @@ export function alpineValley(scene, renderer) {
     scene.fog.color.set(night ? 0x575582 : gold ? 0xcfc4b9 : 0xb7cddd)
     pineMat.color.set(night ? 0x7174c0 : gold ? 0xffd4aa : 0xffffff)
     lake.material.uniforms.tint.value.set(night ? 0x7764ae : gold ? 0xffc99c : 0xffffff)
+    if (spooky) {
+      sun.color.set(0xff7c53)
+      sun.intensity = 1.78
+      ambient.color.set(0x9695ff)
+      ambient.intensity = 1.35
+      scene.backgroundIntensity = 0.89
+      scene.environmentIntensity = 0.32
+      scene.fog.color.set(0x392f63)
+      pineMat.color.set(0x484179)
+      lake.material.uniforms.tint.value.set(0xada2ff)
+    }
     renderer.shadowMap.needsUpdate = true
   }
   return {

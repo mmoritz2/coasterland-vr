@@ -69,7 +69,12 @@ const palette = [0xb51429, 0x07529b, 0xcd410f, 0x00777f]
 const dark = finish(0x142134),
   mahogany = finish(0x52251d),
   blue = finish(0x174e89)
-const prizes = photo('prizes')
+const prizes = photo('prizes'),
+  regularShelf = prizes.map,
+  ghostShelf = photo('haunted-prizes').map
+export function decorateShelves(haunted) {
+  prizes.map = haunted ? ghostShelf : regularShelf
+}
 const grain = label(512, 128, (ctx, w, h) => {
   ctx.fillStyle = '#994e26'
   ctx.fillRect(0, 0, w, h)
@@ -244,7 +249,7 @@ export function stand(scene, spec) {
       c.fillStyle = won ? '#087966' : '#bb321e'
       c.fillRect(0, 0, w, 118)
       word(c, won ? '★   ' + spec.prize.toUpperCase() + ' WON   ★' : 'ROUND OVER', w / 2, 62, 62, '#fff4cd')
-      const img = prizes.map.image
+      const img = regularShelf.image
       if (won && img) {
         const x = [0.025, 0.222, 0.586, 0.668][id] * img.width
         c.drawImage(img, x, 27, 0.091 * img.width, 244, 127, 140, 105, 146)

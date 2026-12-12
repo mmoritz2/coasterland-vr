@@ -1,7 +1,17 @@
 import * as T from './assets/three.module.min.js'
 import * as C from './assets/cannon-es.js'
 import { group, hoop, oval, rod, chrome, ivory, ruby, bulb, weld, V, tau } from './models.js'
-import { games, stand, bottles, ball, canModel, rubberDuck, basket, shadow } from './booths.js'
+import {
+  games,
+  stand,
+  bottles,
+  ball,
+  canModel,
+  rubberDuck,
+  basket,
+  shadow,
+  decorateShelves,
+} from './booths.js'
 const { sin, cos, PI, hypot } = Math
 const clamp = T.MathUtils.clamp
 export function record(id) {
@@ -85,10 +95,22 @@ function canAlley(play, fx) {
   }
   return { reset, toss, step, cans }
 }
-export function buildMidway(scene, fx) {
+export function buildMidway(scene, fx, fright) {
   const light = new T.PointLight(0xffe6bd, 0, 6, 2)
   scene.add(light)
   const booths = games.map((spec) => stand(scene, spec))
+  fright.decorate(booths)
+  let haunted = false,
+    streak = 0,
+    bonus = 0
+  function setFright(enabled) {
+    haunted = enabled
+    decorateShelves(enabled)
+    for (const b of booths) b.haunted.visible = enabled
+    streak = bonus = 0
+    light.color.setHex(enabled ? 0xff9860 : 0xffe6bd)
+    if (id >= 0) updateBoard()
+  }
   const targets = bottles(booths[0].play)
   const cans = canAlley(booths[1].play, fx)
   const { b: goal, net } = basket(booths[2].play)
@@ -178,7 +200,11 @@ export function buildMidway(scene, fx) {
   }
   resetModels()
   function updateBoard() {
-    const message = feedback || 'TARGET ' + spec.goal + '     •     BEST ' + best
+    const message =
+      feedback ||
+      (haunted && streak
+        ? 'HIT AGAIN FOR +10   •   STREAK ' + streak
+        : 'TARGET ' + spec.goal + '     •     BEST ' + best)
     const key = [id, left, score, message, phase === 'over'].join(':')
     if (key === lastBoard) return
     booth.setStatus({ left, score, message, over: phase === 'over' })
@@ -198,7 +224,7 @@ export function buildMidway(scene, fx) {
     booth.help.visible = vr
     light.position.set(-0.6, 3.05, -1.59).applyQuaternion(booth.root.quaternion).add(booth.root.position)
     light.intensity = 6
-    t = elapsed = score = settle = 0
+    t = elapsed = score = settle = streak = bonus = 0
     best = record(id)
     left = spec.tries
     feedback = ''
@@ -291,7 +317,7 @@ export function buildMidway(scene, fx) {
     guide.visible = false
     scored = false
     caught = null
-    gain = 0
+    gain = bonus = 0
     projectile = [rings[spec.tries - left], small, large, scoop][id]
     projectile.visible = true
     projectile.position.copy(start)
@@ -302,9 +328,17 @@ export function buildMidway(scene, fx) {
   }
   function award(pts) {
     if (!pts) return
+    if (!gain && haunted) {
+      streak++
+      if (streak > 1) {
+        bonus = 10
+        pts += bonus
+        fx('chime')
+      }
+    }
     score += pts
     gain += pts
-    feedback = '+' + gain + ' POINTS'
+    feedback = bonus ? '+' + gain + '   •   ' + streak + ' HIT STREAK' : '+' + gain + ' POINTS'
     if (gain === pts) fx('score', dest.x * 0.45)
     if (score > best) {
       best = score
@@ -315,9 +349,10 @@ export function buildMidway(scene, fx) {
     updateBoard()
   }
   function finish() {
+    if (!gain) streak = 0
     if (!gain) feedback = id === 3 ? 'MISSED THE DUCK' : id === 0 ? 'RING MISSED' : 'MISS'
     if (id !== 0 || !scored) projectile.visible = false
-    if (left === 0 || (id === 1 && score === 180)) {
+    if (left === 0 || (id === 1 && cans.cans.every((c) => c.fallen))) {
       phase = 'over'
       booth.finishRound(score, best, xr)
       if (score >= spec.goal) fx('prize')
@@ -495,6 +530,8 @@ export function buildMidway(scene, fx) {
       goal: spec.goal,
       prize: best >= spec.goal ? spec.prize : null,
       feedback,
+      streak,
+      bonus,
       aim: pack(aim),
       origin: xr && id !== 3 ? pack(start) : undefined,
       targets: positions.map(pack),
@@ -509,6 +546,7 @@ export function buildMidway(scene, fx) {
     }
   }
   return {
+    setFright,
     begin,
     press,
     release,

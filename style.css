@@ -400,6 +400,17 @@ h1.wide {
   height: 11px;
   width: 4px;
 }
+#cards[data-group="0"] .meter {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  filter: drop-shadow(0 1px 3px #001028);
+}
+@media (min-width: 721px) {
+  #cards[data-group="0"] .card strong {
+    font-size: min(1.72vw, 36px);
+  }
+}
 #hud {
   pointer-events: none;
   text-shadow: 0 2px 5px #000a;
@@ -759,5 +770,98 @@ p {
   }
   nav {
     gap: 4vw;
+  }
+}
+#season {
+  display: flex;
+  align-items: center;
+  gap: 1.25vw;
+}
+#fright {
+  display: flex;
+  align-items: center;
+  gap: 0.56em;
+  padding: 0.59em 0.92em;
+  color: #f8edff;
+  font-size: clamp(12px, 1.02vw, 19px);
+  font-weight: 750;
+  border-radius: 30px;
+  background: #110f20df;
+  border: 1px solid #d3cce788;
+  white-space: nowrap;
+}
+#fright span {
+  border-radius: 20px;
+  background: #695f78;
+  width: 2em;
+  height: 1.14em;
+  padding: 0.14em;
+}
+#fright span:before {
+  content: '';
+  display: block;
+  width: 0.86em;
+  height: 0.86em;
+  background: white;
+  border-radius: 50%;
+}
+.fright #fright {
+  border-color: #ff994b;
+  color: #ffd599;
+  background: #27101fee;
+}
+.fright #fright span {
+  background: var(--accent);
+}
+.fright #fright span:before {
+  margin-left: auto;
+}
+.fright #fright:hover {
+  background: #53304b;
+}
+.fright {
+  --accent: #ff6225;
+}
+.fright #art {
+  background-color: #573c79;
+  background-blend-mode: hard-light;
+}
+.fright #art:after {
+  background:
+    linear-gradient(0deg, #070417 0%, #09041cd9 12%, transparent 48%, #0905214a 100%),
+    linear-gradient(90deg, #080722bf 0%, #1109234a 41%, transparent 72%);
+}
+.fright #art.feature {
+  background-blend-mode: normal;
+}
+.fright .card:not(.selected) {
+  filter: saturate(0.84) brightness(0.84);
+}
+@media (max-width: 720px) {
+  #season {
+    gap: 12px;
+  }
+  #fright {
+    font-size: 12px;
+    padding: 6px 9px;
+  }
+  #season #category > i,
+  #season #category > .meter {
+    display: none;
+  }
+  #season #category {
+    font-size: 0;
+    gap: 0;
+  }
+  #season #category em {
+    font-size: 10px;
+  }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  .fright #art:after {
+    background: linear-gradient(#09041ccb, transparent 20%, #09041c38 36%, #09041c 59%);
+  }
+  #season {
+    margin-top: 3vh;
   }
 }

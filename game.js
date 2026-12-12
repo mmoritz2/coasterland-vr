@@ -1,3 +1,4 @@
+import { buildFright } from './fright.js'
 import { createPanel, seats } from './vr-panel.js'
 import { createOnboard, handset } from './vr-ride.js'
 import { paving, promenade } from './promenade.js'
@@ -188,7 +189,7 @@ function helixPts(cx, cz, r, phi0, phi1, y0, y1, step) {
   return p
 }
 
-const [redline, afterburn, drift] = newTracks(V3, loopPts, helixPts)
+const [redline, afterburn, drift, abyss, recoil] = newTracks(V3, loopPts, helixPts)
 const COASTERS = [
   redline,
   {
@@ -310,6 +311,8 @@ const COASTERS = [
   },
   afterburn,
   drift,
+  abyss,
+  recoil,
 ]
 
 // ---------------------------------------------------------------- coaster builder
@@ -347,7 +350,10 @@ function buildCoaster(cfg) {
   let iLiftStart = iStop
   while (P[iLiftStart].y < 3.7) iLiftStart++
   let iCrest = iLiftStart
-  for (let i = iLiftStart; i < M * 0.3; i++) if (P[i].y > P[iCrest].y) iCrest = i
+  const crestLimit = cfg.backwards || cfg.cliff ? M : M * 0.3
+  for (let i = iLiftStart; i < crestLimit; i++) if (P[i].y > P[iCrest].y) iCrest = i
+  const iCliff = cfg.cliff ? nearest(...cfg.cliff) : -1
+  const lip = iCliff * ds
   const iBrake = Math.floor((L - cfg.brakeLen) / ds)
   const sStop = iStop * ds
 
@@ -355,13 +361,16 @@ function buildCoaster(cfg) {
   const vStation = 5.5,
     vMin = 2.2,
     loss = 0.15
-  let E = G * P[iCrest].y + 0.5 * cfg.vLift * cfg.vLift
+  let E = cfg.cliff ? G * P[iCliff].y + 0.5 * vMin ** 2 : G * P[iCrest].y + 0.5 * cfg.vLift ** 2
   for (let i = 0; i < M; i++) {
-    if (cfg.launch && i <= iCrest) {
+    if (cfg.cliff && i >= iLiftStart && i <= iCliff) {
+      // Slow down before the crest. Creep forward until the restraint locks.
+      const approach = Math.max(0, (iCrest - i) * ds)
+      spd[i] = Math.min(cfg.vLift, Math.sqrt(6 ** 2 + 5 * approach), Math.sqrt(1 + 5 * (lip - i * ds)))
+    } else if (cfg.launch && i <= iCrest) {
       const d = Math.max(0, i * ds - sStop - 12)
-      spd[i] = Math.sqrt(
-        Math.max(25, Math.min(cfg.launch ** 2, vStation ** 2 + 12 * d) - 2 * G * (P[i].y - 3)),
-      )
+      const thrust = vStation ** 2 + 2 * (cfg.acceleration || 6) * d
+      spd[i] = Math.sqrt(Math.max(25, Math.min(cfg.launch ** 2, thrust) - 2 * G * (P[i].y - 3)))
       E = G * P[i].y + 0.5 * spd[i] ** 2
     } else if (i <= iLiftStart) spd[i] = vStation
     else if (i <= iCrest) spd[i] = cfg.vLift
@@ -599,22 +608,22 @@ function buildCoaster(cfg) {
       simpler.setIndex(far)
       return simpler
     }
-    rails.push({ mesh, near: g, distant: simplified(4), skyline: simplified(8) })
+    rails.push({ mesh, near: g, distant: simplified(4), skyline: simplified(8), strip: radius < 0.05 })
     mesh.userData.dynamic = true
   }
   tube(-0.6, -0.2, 0.094, 8, 4, mats.rail)
   tube(0.6, -0.2, 0.094, 8, 4, mats.rail)
   tube(0, -0.75, 0.2, 6, 4, mats.spine)
   const glow = new THREE.MeshBasicMaterial({
-    color: cfg.key === 'wing' ? 0xec99ff : cfg.launch ? 0xffdd72 : 0xfff1ca,
+    color: cfg.glow || (cfg.key === 'wing' ? 0xec99ff : cfg.launch ? 0xffdd72 : 0xfff1ca),
   })
-  if (cfg.key === 'wing' || cfg.launch) {
+  if (cfg.key === 'wing' || cfg.launch || cfg.glow) {
     for (const x of [-0.71, 0.71]) tube(x, -0.2, 0.023, 4, 4, glow)
   }
   if (cfg.launch) {
     const arch = new THREE.TorusGeometry(3, 0.18, 6, 32)
     const strip = new THREE.TorusGeometry(2.81, 0.055, 5, 32)
-    for (let j = 0; j < 12; j++) {
+    for (let j = 0; j < (cfg.backwards ? 20 : 12); j++) {
       for (const [geo, mat] of [
         [arch, MAT.dark],
         [strip, glow],
@@ -648,7 +657,8 @@ function buildCoaster(cfg) {
   instAlong(new THREE.BoxGeometry(0.16, 0.46, 0.16), mats.tie, 8, -0.55)
   {
     const idxs = []
-    for (let i = 0; i < M; i += 40) {
+    // Phase the columns along the track so crossings clear the trains below.
+    for (let i = cfg.supportOffset || 0; i < M; i += 40) {
       if (N[i].y > 0.45 && P[i].y > 1.4) {
         const pt = P[i]
         if (
@@ -838,6 +848,9 @@ function buildCoaster(cfg) {
     s: sStop,
     v: 0,
     hold: 0,
+    backwards: !!cfg.backwards,
+    cliff: !!cfg.cliff,
+    hanging: false,
     laps: 0,
     launch: !!cfg.launch,
     maxH: Math.round(P[iCrest].y - 3),
@@ -847,19 +860,31 @@ function buildCoaster(cfg) {
     arrAt,
     idxAt,
   }
+  // On the reversed train the open view is at the trailing end. Keep car
+  // models, seated cameras and instruments on the same physical row.
+  const turn = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, Math.PI)
+  c.rowAt = (offset) => c.s - (c.backwards ? 12 - offset : offset)
+  c.sampleCar = (offset, p, q) => {
+    sampleAt(c.rowAt(offset), p, q)
+    if (c.backwards) q.multiply(turn)
+  }
   const samples = P.filter((_, i) => i % 64 === 0)
-  c.detail = function (eye) {
-    const near = samples.some((p) => p.distanceToSquared(eye) < (inXR ? 60 ** 2 : 130 ** 2))
+  c.detail = function (eye, riding) {
+    const near = riding || samples.some((p) => p.distanceToSquared(eye) < (inXR ? 24 ** 2 : 130 ** 2))
     const showTrain = !inXR || cars[0].position.distanceToSquared(eye) < 165 ** 2
     for (const car of cars) car.visible = showTrain
     const far = inXR && !near && !samples.some((p) => p.distanceToSquared(eye) < 155 ** 2)
-    for (const rail of rails) rail.mesh.geometry = near ? rail.near : far ? rail.skyline : rail.distant
+    for (const rail of rails) {
+      rail.mesh.visible = !(far && rail.strip)
+      rail.mesh.geometry = near ? rail.near : far ? rail.skyline : rail.distant
+    }
     for (const tie of ties) tie.visible = near
   }
   c.update = function (dt) {
     if (c.hold > 0) {
       c.hold -= dt
       c.v = 0
+      if (c.hold <= 0) c.hanging = false
       return
     }
     let target = arrAt(spd, c.s)
@@ -867,6 +892,12 @@ function buildCoaster(cfg) {
     c.v = Math.min(target, c.v + 12 * dt)
     const prev = c.s
     c.s += c.v * dt
+    if (cfg.cliff && prev < lip && c.s >= lip) {
+      c.s = lip
+      c.hanging = true
+      c.hold = 2.75
+      c.v = 0
+    }
     if (c.s >= L) c.s -= L
     if (prev < sStop && c.s >= sStop) {
       c.hold = 5
@@ -877,14 +908,16 @@ function buildCoaster(cfg) {
   }
   c.place = function () {
     for (let k = 0; k < cars.length; k++) {
-      let sc = c.s - k * 3.0
-      if (sc < 0) sc += L
-      sampleAt(sc, cars[k].position, cars[k].quaternion)
+      c.sampleCar(k * 3, cars[k].position, cars[k].quaternion)
     }
   }
   c.onLift = (i) => !cfg.launch && c.hold <= 0 && i > iLiftStart && i <= iCrest
   c.msg = function (i) {
-    if (c.hold > 0) return 'Boarding — dispatch in ' + Math.ceil(c.hold) + 's'
+    if (c.hanging) return 'Drop in ' + Math.ceil(c.hold) + '…'
+    if (c.hold > 0)
+      return (c.backwards ? 'Reverse launch in ' : 'Boarding — dispatch in ') + Math.ceil(c.hold) + 's'
+    if (c.backwards && i >= iStop && i < iCrest) return i < iLiftStart ? 'Reverse launch!' : 'Backwards climb'
+    if (c.cliff && i >= iCrest - 30 && i < iCliff) return 'Over the edge…'
     if (cfg.launch && i >= iStop && i < iCrest) return 'Magnetic launch'
     if (i < iStop) return 'Brake run'
     if (i < iLiftStart) return 'Leaving the station'
@@ -895,6 +928,7 @@ function buildCoaster(cfg) {
     return ''
   }
   c.reset = function (holdFor) {
+    c.hanging = false
     c.s = sStop
     c.v = 0
     c.hold = holdFor
@@ -1180,6 +1214,7 @@ let ambient = 0.8
 function initSound() {
   try {
     sound ??= createSound()
+    sound.theme(haunted)
     sound.mute(muted)
     sound.resume()
   } catch {
@@ -1208,20 +1243,30 @@ document.addEventListener('visibilitychange', () => {
 })
 $('ambience').oninput = (e) => (ambient = Number(e.target.value) / 100)
 // ---------------------------------------------------------------- attractions
-const midway = buildMidway(scene, effect)
+let haunted = true
+try {
+  haunted = localStorage.getItem('coasterland.fright') !== 'off'
+} catch {}
+document.body.classList.toggle('fright', haunted)
+const fright = buildFright(scene, rig, coasters, effect, pulse)
+const midway = buildMidway(scene, effect, fright)
+
+const coasterCards = coasters.map((ref) => ({
+  name: ref.name,
+  kind: 'coaster',
+  ref,
+  sub: Math.round(ref.vMax * 3.6) + ' km/h',
+}))
+// Keep the published attraction IDs for the park, games and recorded scores.
 const ATTRACTIONS = [
-  ...coasters.map((ref) => ({
-    name: ref.name,
-    kind: 'coaster',
-    ref,
-    sub: Math.round(ref.vMax * 3.6) + ' km/h',
-  })),
+  ...coasterCards.slice(0, 5),
   { name: 'Sky Wheel', kind: 'flat', marker: () => ferris.seat, sub: 'Ferris wheel · 48 m' },
   { name: 'Carousel', kind: 'flat', marker: () => carousel.seat, sub: 'Gentle · all ages' },
   { name: 'Free Fall', kind: 'flat', marker: () => tower.seat, sub: 'Drop tower · 54 m', msg: towerMsg },
   { name: 'Sky Swing', kind: 'flat', marker: () => swing.seat, sub: 'Chair swing' },
   { name: 'Walk the park', kind: 'walk', sub: 'Explore on foot' },
   ...games,
+  ...coasterCards.slice(5),
 ]
 let current = 0
 const cur = () => ATTRACTIONS[current]
@@ -1461,7 +1506,7 @@ function placeRig(dt) {
   const a = cur()
   if (a.kind === 'coaster') {
     const c = a.ref
-    c.sampleAt(c.s - (inXR ? vr.seat * 6 : 0), tmpP, tmpQ)
+    c.sampleCar(inXR ? vr.seat * 6 : 0, tmpP, tmpQ)
     rig.quaternion.copy(tmpQ)
     rig.position.copy(tmpP).add(tmpO.set(0.42, 1.36, 0).applyQuaternion(tmpQ))
   } else if (a.kind === 'flat') {
@@ -1520,6 +1565,7 @@ function updateCameras(dt) {
   lookPivot.rotation.set(0, 0, 0)
   if (view === 'chase') {
     tmpT.set(0, 0, -1).applyQuaternion(rig.quaternion)
+    if (cur().ref?.backwards) tmpT.negate()
     const back = cur().kind === 'coaster' ? 24 : 14,
       up = cur().kind === 'coaster' ? 6 : 5
     chaseTarget
@@ -1547,10 +1593,11 @@ const panelVR = createPanel(lookPivot, riderCam, ATTRACTIONS, () => {
   const c = cur().ref
   return {
     ...vr,
+    haunted,
     index: current,
     comfort,
     muted,
-    light: $('lighting').selectedOptions[0].textContent,
+    light: haunted ? 'Fright Night' : $('lighting').selectedOptions[0].textContent,
     canSkip: c && !c.launch && c.idxAt(c.s) < c.iCrest,
   }
 })
@@ -1591,7 +1638,9 @@ function ridePulse(a, speed, lift, dt) {
     phase = (t - flatEpoch) % 24
   const state = c
     ? c.hold > 0
-      ? 'station'
+      ? c.hanging
+        ? 'locked'
+        : 'station'
       : lift
         ? 'lift'
         : c.idxAt(c.s) >= c.iBrake
@@ -1607,7 +1656,13 @@ function ridePulse(a, speed, lift, dt) {
             : 'brake'
       : ''
   if (state !== lastPhase) {
-    if (state === 'brake' || state === 'drop') pulse(0.5, 180)
+    if (
+      state === 'brake' ||
+      state === 'drop' ||
+      lastPhase === 'locked' ||
+      (c?.backwards && lastPhase === 'station')
+    )
+      pulse(0.5, 180)
     else if (state === 'locked' || lastPhase === 'station' || state === 'station') pulse(0.32, 92)
     nextPulse = 0.32
     lastPhase = state
@@ -1711,7 +1766,9 @@ function chooseVR(id) {
   if (id === 'dash') vr.dash = !vr.dash
   if (id === 'haptics') vr.haptics = !vr.haptics
   if (id === 'pace') vr.pace = vr.pace === 100 ? 80 : vr.pace === 80 ? 60 : 100
+  if (id === 'fright') setFright(!haunted)
   if (id === 'light') {
+    if (haunted) setFright(false)
     const control = $('lighting')
     control.selectedIndex = (control.selectedIndex + 1) % control.length
     control.onchange()
@@ -1922,6 +1979,8 @@ function tick(step) {
   updateCameras(dt)
   if (inXR) updatePointer()
   if (a.kind === 'game' && !paused && !menu.open) midway.update(dt)
+  if (!paused && !menu.open) fright.update(a, current, dt, riderCam, view === 'rider' || inXR, inXR, comfort)
+
   let v = 0,
     onLift = false
   if (a.kind === 'coaster') {
@@ -1951,7 +2010,7 @@ function tick(step) {
   const eye = inXR || view === 'rider' ? rig.position : freeCam.position
   midway.detail(eye)
   flatRides.detail(eye, inXR)
-  for (const c of coasters) c.detail(eye)
+  for (const c of coasters) c.detail(eye, inXR && c === a.ref)
   const showPeople = !inXR || people.list.some((p) => eye.distanceToSquared(tmpO.set(p.x, 1, p.z)) < 118 ** 2)
   people.bodies.visible = people.heads.visible = people.legs.visible = people.hats.visible = showPeople
   renderer.render(scene, inXR || view === 'rider' ? riderCam : freeCam)
@@ -1962,7 +2021,27 @@ const title = $('title'),
   panel = $('panel'),
   tView = $('tView'),
   tSkip = $('tSkip')
-const selector = setupSelector(ATTRACTIONS, startRide, enterVR, valley.light)
+const selector = setupSelector(ATTRACTIONS, startRide, enterVR, (mode) =>
+  valley.light(haunted ? 'fright' : mode),
+)
+function setFright(enabled) {
+  haunted = enabled
+  document.body.classList.toggle('fright', enabled)
+  $('fright').setAttribute('aria-pressed', String(enabled))
+  fright.enable(enabled)
+  midway.setFright(enabled)
+  sound?.theme(enabled)
+  $('cards').dataset.group = ''
+  selector.choose(selector.selected)
+  try {
+    localStorage.setItem('coasterland.fright', enabled ? 'on' : 'off')
+  } catch {}
+}
+$('fright').onclick = () => setFright(!haunted)
+$('lighting').addEventListener('change', () => {
+  if (haunted) setFright(false)
+})
+setFright(haunted)
 function setView(vw) {
   if (cur().kind === 'game' && title.hidden) vw = 'rider'
   view = vw
@@ -2002,6 +2081,7 @@ function selectAttraction(i, fromTitle = false) {
   }
   if (a.kind === 'flat') flatEpoch = t
   current = i
+  fright.enable(haunted)
   const game = a.kind === 'game'
   heldBy = activeHand = drag = null
   midway.begin(game ? a.id : -1, inXR)
@@ -2322,8 +2402,12 @@ window.render_game_to_text = () => {
           hands: hands.filter((h) => h.source).map((h) => ({ side: h.side, raised: !!h.raised })),
         }
       : undefined,
-    lighting: $('lighting').value,
-    coordinates: 'metres, Y up, station faces +Z',
+    fright: fright.state(),
+    lighting: haunted ? 'fright' : $('lighting').value,
+    coordinates: 'metres, Y up, station departs along +Z',
+    facing: c ? (c.backwards ? 'backward' : 'forward') : undefined,
+    hanging: c?.hanging,
+    forward: c ? V3(0, 0, -1).applyQuaternion(rig.quaternion).toArray() : undefined,
     position: rig.position.toArray().map((v) => +v.toFixed(2)),
     kmh: Math.round((c ? c.v : a.kind === 'walk' ? walkSpeed : hudSpeed) * 3.6),
     game: a.kind === 'game' && title.hidden ? midway.state() : undefined,
@@ -2334,15 +2418,16 @@ window.render_game_to_text = () => {
     triangles: renderer.info.render.triangles,
   })
 }
-window.advanceTime = (ms) => {
+window.advanceTime = (ms, render = true) => {
   for (let i = 0; i < ms; i += 1000 / 60) tick(Math.min(1 / 60, (ms - i) / 1000))
-  tick(0)
+  if (render) tick(0)
 }
 window.coaster = {
   seek(f) {
     const c = cur().ref
     if (!c) return
     c.s = (((f % 1) + 1) % 1) * c.L
+    c.hanging = false
     c.hold = 0
     c.v = c.arrAt(c.spd, c.s)
     c.place()

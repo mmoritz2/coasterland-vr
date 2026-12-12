@@ -2,9 +2,17 @@
 
 [Play in a headset or desktop browser](https://mmoritz2.github.io/coasterland-vr/)
 
-![Redline promotional art](assets/redline.webp)
+![Fright Night on Redline](assets/fright.webp)
 
-Coasterland is a browser-based 3D park with five roller coasters, four classic park rides, four carnival games and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, location recordings, synthesized mechanical sounds and track banking calculated from each route.
+Coasterland is a browser-based 3D park with seven roller coasters, four classic park rides, four carnival games and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, location recordings, synthesized mechanical sounds and track banking calculated from each route.
+
+## Fright Night
+
+Fright Night starts on for new visitors. It adds a blood moon, bat swarms, pumpkin gates, a haunted midway and sudden ghost encounters with directional audio. Use the **Fright Night** switch on the ride screen or at the top of the VR menu to bring back the original park. The choice stays in this browser when local storage is available.
+
+**Ghost hunt** runs on all eleven rides and in Explore. Listen for a heartbeat and a whisper. Face the glowing eyes for just over half a second to fill the ring and banish the ghost before it swoops past. In VR, turn your head. On a screen, drag to center the eyes in the front view. Each attraction keeps its own personal best. Starting another ride resets the current hunt.
+
+**Carnival streaks** give you 10 extra points for each consecutive successful throw or scoop after the first. A miss ends your streak. Knocking down several cans with one ball counts as one successful throw.
 
 ## Headset
 
@@ -20,7 +28,9 @@ Coasterland is a browser-based 3D park with five roller coasters, four classic p
 - In **Explore**, use the left stick to walk and the right stick to snap-turn. To teleport, push the right stick forward and aim the right controller at a paved path. Release over a green marker to hop there. A red marker cancels the hop.
 - In **Carnival**, hold the trigger to see your throw from the controller and release to play. Duck Pond takes a quick trigger pull. Squeeze the grip to switch games.
 
-**Star Run** is an optional challenge on all five coasters. Switch it on beside **Enter VR** in a headset browser or on the **Coasters** page inside VR. After the lift, watch for a gold star and a left or right cue. While seated, raise that controller to shoulder height and hold it there until the star turns green. The score resets each lap. The best score for each coaster stays in this browser when storage is available. Use two tracked controllers for this mode.
+**Star Run** is an optional challenge on all seven coasters. Switch it on beside **Enter VR** in a headset browser or on the **Coasters** page inside VR. After the climb, watch for a gold star and a left or right cue. While seated, raise that controller to shoulder height and hold it there until the star turns green. The score resets each lap. The best score for each coaster stays in this browser when storage is available. Use two tracked controllers for this mode.
+
+On **Recoil**, the front row faces out over the track you just traveled. On **Abyss**, choose the front seat and **Skip lift** to look straight down before the brakes release.
 
 The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The high-speed rides include strong banking, drops and inversions. Stop if you feel uncomfortable. For lower rendering load, choose **Settings → Graphics → Performance** before entering VR. The game simplifies distant scenery in the headset and requests foveated rendering where supported.
 
@@ -29,6 +39,8 @@ The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The 
 | Coaster | Highlight |
 | --- | --- |
 | Redline | An 84 m climb above the station and a long plunge into the forest |
+| Abyss | A 188 m summit, a hold facing nearly straight down, a 187 m first drop at up to 207 km/h and a second plunge |
+| Recoil | A 194 km/h backward launch across the lake through glowing rings and a 125 m climb into a blind turn |
 | Skyhawk | Airtime, a vertical loop and a descending helix |
 | Blackwing | Five inversions, including a double corkscrew, under twilight lighting |
 | Afterburn | A magnetic launch through illuminated rings followed by a top hat and loop |
@@ -74,12 +86,12 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-The tests write screenshots to `output/`. They exercise complete coaster circuits, each carnival game, walk-up entry, replays, camera modes and emulated headset input for seats, Star Run, throwing, teleportation and recentering. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
+The tests write screenshots to `output/`. They exercise complete coaster circuits, ghost hunting, both park modes, each carnival game, walk-up entry, replays, camera modes and emulated headset input for seats, Star Run, throwing, teleportation and recentering. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
 
 ## Assets
 
 - Three.js r180, cannon-es 0.20.0, Inter and Anton are served locally. See their licenses in [assets](assets/).
 - [Alps Field](https://polyhaven.com/a/alps_field) by Andreas Mischok and [Grass Path 2](https://polyhaven.com/a/grass_path_2) from Poly Haven are CC0.
-- The promotional art, pine cutout, prize shelves and carousel frieze were generated for Coasterland.
+- The promotional art, moonlit mountain panorama, pine cutout, prize shelves and carousel frieze were generated for Coasterland. The music-box tune and Fright Night sounds are synthesized in Web Audio.
 - Audio clips are trimmed and encoded from BigSoundBank CC0 field recordings. The park uses [Old merry-go-round](https://bigsoundbank.com/old-merry-go-round-s2674.html), [Attraction, flying chairs](https://bigsoundbank.com/attraction-flying-chairs-s1462.html) and [Rollercoaster, OzIris #1](https://bigsoundbank.com/rollercoaster-oziris-1-s1456.html). The games use [Tin can #3](https://bigsoundbank.com/tin-can-3-s0248.html) and [Ball Rebounds](https://bigsoundbank.com/ball-rebounds-s1045.html). Web Audio generates the other effects and mixes sounds as you move.
 

@@ -57,6 +57,47 @@ export function createSound() {
   motorLevel.gain.value = 0
   motor.connect(motorLevel).connect(mix)
   motor.start()
+  // Detuned organ reeds, filtered wind and a sparse music-box phrase.
+  const reeds = ac.createGain(),
+    mist = layer(noise, 'bandpass', 350)
+  let haunted = false,
+    bar = 0,
+    untilNote = 0
+  reeds.gain.value = 0
+  reeds.connect(mix)
+  for (const hz of [73.42, 110, 146.83, 148.12]) {
+    const reed = ac.createOscillator()
+    reed.type = hz > 140 ? 'sine' : 'triangle'
+    reed.frequency.value = hz
+    reed.connect(reeds)
+    reed.start()
+  }
+  function theme(on) {
+    haunted = on
+    if (!on) {
+      target(reeds.gain, 0)
+      target(mist.g.gain, 0)
+      if (loops.carousel) target(loops.carousel.src.playbackRate, 1)
+    }
+  }
+  const tune = [587.33, 0, 880, 698.46, 0, 622.25, 587.33, 0, 440, 0, 466.16, 0, 349.23, 0, 0, 0]
+  function hauntedPark(dt, t, ambient) {
+    target(reeds.gain, ambient * (0.014 + 0.004 * Math.cos(t * 1.8)))
+    target(mist.g.gain, ambient * 0.055)
+    target(mist.f.frequency, 430 + 195 * Math.sin(t * 0.43))
+    target(mist.p.pan, 0.62 * Math.sin(t * 0.64))
+    if (loops.carousel) target(loops.carousel.src.playbackRate, 0.74 + 0.027 * Math.sin(2 * t))
+    untilNote -= dt
+    if (untilNote > 0) return
+    untilNote = 0.495
+    const hz = tune[bar++ % tune.length],
+      p = 0.51 * Math.sin(t * 0.39)
+    if (hz && ambient) {
+      tone(hz, 0.032 * ambient, 1.4, p)
+      tone(hz * 2.007, 0.012 * ambient, 1.2, p)
+      tone(hz, 0.01 * ambient, 1.6, -p, 0.23)
+    }
+  }
   function one(source, vol, pan, life, wait = 0) {
     const env = ac.createGain(),
       start = ac.currentTime + wait
@@ -101,6 +142,41 @@ export function createSound() {
   function fx(event, pan = 0, strength = 1) {
     const k = 0.94 + Math.random() * 0.12
     switch (event) {
+      case 'release':
+        hiss(1350, 0.58, 0.43, 0.6)
+        tone(147, 0.17, 0.61, 0, 0, 31)
+        tone(283, 0.035, 0.24, 0, 0.06, 66)
+        break
+      case 'reverse':
+        for (const f of [55, 109, 166]) tone(f, 0.041, 2.4, 0, 0, f * 5.3)
+        for (const s of [-1, 1]) hiss(814, 0.5, 0.25, 1.22, s)
+        break
+      case 'heart':
+        tone(102, 0.125, 0.3, 0, 0, 43)
+        tone(80, 0.086, 0.23, 0, 0.148, 38)
+        break
+      case 'whisper':
+        for (let i = 0; i < 8; i++) hiss(810 + i * 401, 3, 0.072, 0.54, pan * (1 - 0.14 * i), 0.09 * i)
+        tone(282, 0.048, 1.5, pan, 0, 49)
+        tone(298, 0.041, 1.7, pan, 0.13, 61)
+        break
+      case 'howl':
+        for (const f of [124, 189, 253, 258, 510]) {
+          tone(f, 0.039, 0.95, pan * 0.4, 0, f * 2.17)
+          tone(f * 1.54, 0.03, 1.1, pan, 0.27, f * 0.34)
+        }
+        hiss(645, 0.6, 0.3, 0.72, pan)
+        break
+      case 'flutter':
+        for (let j = 0; j < 8; j++) hiss(1420, 1.25, 0.11, 0.17, pan + j * 0.18, j * 0.126)
+        break
+      case 'banish':
+        hiss(2625, 0.72, 0.18, 0.74, pan)
+        for (let i = 0; i < 4; i++) tone(440 * 2 ** (i / 3), 0.067, 1.06, pan * (1 - i * 0.49), i * 0.066)
+        break
+      case 'chime':
+        for (let i = 0; i < 3; i++) tone(1318 * 2 ** (i / 4), 0.045, 0.47, 0.3 * i, 0.13 + i * 0.07)
+        break
       case 'can':
         if (ac.currentTime - lastCan < 0.047) break
         lastCan = ac.currentTime
@@ -178,6 +254,7 @@ export function createSound() {
   }
   function update({ a, t, v, onLift, dt, eye, right, ambient }) {
     play(true)
+    if (haunted) hauntedPark(dt, t, ambient)
     const c = a.ref,
       i = c?.idxAt(c.s),
       type = a.name,
@@ -190,7 +267,9 @@ export function createSound() {
     const phase = t % 24
     const state = c
       ? c.hold > 0
-        ? 'hold'
+        ? c.hanging
+          ? 'locked'
+          : 'hold'
         : i >= c.iBrake
           ? 'brake'
           : onLift
@@ -215,12 +294,14 @@ export function createSound() {
     if (state !== prev) {
       if (state === 'brake') fx('brake')
       if (state === 'drop' || state === 'locked' || state === 'hold') fx('latch')
+      if (prev === 'locked' && c?.cliff && state === 'run') fx('release')
+      if (prev === 'hold' && c?.backwards && state === 'run') fx('reverse')
       if (prev === 'hold' && state === 'run') fx('start')
       dist = 0
       prev = state
     }
     const speed = walk || a.kind === 'game' ? 0 : v
-    const fast = Math.min(speed / 36, 1),
+    const fast = Math.min(speed / 36, 1.28),
       lift = state === 'lift'
     const motorOn = wheel || swing || carousel || lift
     target(motor.frequency, (launch ? 85 : motorOn ? 59 : 34) + speed * (launch ? 7 : motorOn ? 3.9 : 1.19))
@@ -267,12 +348,13 @@ export function createSound() {
       walk || swing || a.kind === 'game' ? 9600 : 3700,
     )
     if (loops.rush) {
-      const rush = c ? Math.max(0, (v - 19) / 22) : tower && state === 'drop' ? v / 35 : 0
+      const rush = c ? Math.min(1.24, Math.max(0, (v - 19) / 22)) : tower && state === 'drop' ? v / 35 : 0
       target(loops.rush.g.gain, ambient * rush * 0.215, 0.27)
     }
   }
 
   return {
+    theme,
     update,
     fx,
     play,

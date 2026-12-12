@@ -149,5 +149,78 @@ export function newTracks(V3, loopPts, helixPts) {
     ],
     { brakeLen: 53 },
   )
-  return [red, bolt, lake]
+  // Sample each curve densely enough to keep the high-speed transitions smooth.
+  // All segments share their end point and tangent with the next segment.
+  function route() {
+    const points = []
+    function bend(a, b, end, count = 14) {
+      const start = points.at(-1) || common.at(-1)
+      for (let i = 1; i <= count; i++) {
+        const t = i / count,
+          u = 1 - t
+        points.push(
+          end.map((x, k) => u ** 3 * start[k] + 3 * u * u * t * a[k] + 3 * u * t * t * b[k] + t ** 3 * x),
+        )
+      }
+    }
+    return { points, bend }
+  }
+  const dive = route()
+  dive.bend([0, 3, 43], [0, 40, 64], [0, 90, 91])
+  dive.bend([0, 140, 118], [0, 191, 144], [0, 191, 174])
+  // The train creeps round the lip, locks facing down, then releases.
+  dive.bend([0, 191, 183], [0, 184, 189.7], [0, 175, 190], 9)
+  dive.bend([0, 155, 190.67], [0, 135, 191.33], [0, 115, 192], 6)
+  dive.bend([0, 54, 194.03], [0, 4, 242], [0, 4, 306], 22)
+  dive.bend([0, 4, 370], [0, 48, 404], [0, 89, 445])
+  dive.bend([0, 130, 486], [42, 134, 548], [108, 134, 548])
+  dive.bend([174, 134, 548], [216, 130, 486], [216, 89, 445])
+  dive.bend([216, 48, 404], [216, 6, 370], [216, 6, 306])
+  dive.bend([216, 6, 250], [231, 49, 213], [231, 49, 155])
+  dive.bend([231, 49, 97], [224, 22, 78], [216, 22, 32])
+  dive.bend([208, 22, -14], [174, 48, -91], [108, 48, -91])
+  dive.bend([42, 48, -91], [0, 3, -74], [0, 3, -44])
+  const abyss = track(
+    'Abyss',
+    'abyss',
+    -350,
+    -124,
+    0x00aafa,
+    0x09234a,
+    13,
+    dive.points,
+    [
+      [[0, 175, 190], [0, 4, 306], 'Vertical plunge'],
+      [[0, 89, 445], [216, 89, 445], 'Sky turn'],
+      [[216, 89, 445], [216, 6, 306], 'Second drop'],
+      [[216, 6, 306], [231, 49, 155], 'Airtime!'],
+    ],
+    { brakeLen: 280, cliff: [0, 175, 190], glow: 0x6deaff, supportOffset: 13 },
+  )
+  const reverse = route()
+  reverse.points.push([0, 3, 45], [0, 3, 96], [0, 3, 146])
+  reverse.bend([0, 3, 207], [0, 48, 231], [0, 87, 270])
+  reverse.bend([0, 126, 309], [32, 128, 355], [85, 128, 355])
+  reverse.bend([138, 128, 355], [170, 126, 309], [170, 87, 270])
+  reverse.bend([170, 48, 231], [170, 5, 207], [170, 5, 146])
+  reverse.bend([170, 5, 98], [186, 35, 64], [170, 35, 10])
+  reverse.bend([154, 35, -44], [125, 23, -67], [85, 23, -67])
+  reverse.bend([45, 23, -67], [0, 3, -66], [0, 3, -43])
+  const recoil = track(
+    'Recoil',
+    'recoil',
+    174,
+    242,
+    0x82db0c,
+    0x132016,
+    6,
+    reverse.points,
+    [
+      [[85, 128, 355], [170, 87, 270], 'Blind turn'],
+      [[170, 87, 270], [170, 5, 146], 'Backwards plunge'],
+      [[170, 5, 146], [170, 35, 10], 'High-speed slalom'],
+    ],
+    { launch: 54, acceleration: 10.5, backwards: true, brakeLen: 195, glow: 0xabff39, supportOffset: 18 },
+  )
+  return [red, bolt, lake, abyss, recoil]
 }

@@ -1,5 +1,6 @@
 import * as T from './assets/three.module.min.js'
 import { label } from './models.js'
+import { coasterOrder } from './selector.js'
 
 const W = 1560,
   H = 1050,
@@ -10,11 +11,7 @@ const chalk = '#f5f9ff',
   mint = '#6afddc',
   gold = '#ffce62'
 const cats = ['Coasters', 'Park rides', 'Carnival', 'Explore', 'Settings']
-const cards = [
-  [0, 1, 2, 3, 4],
-  [5, 6, 7, 8],
-  [10, 11, 12, 13],
-]
+const cards = [coasterOrder, [5, 6, 7, 8], [10, 11, 12, 13]]
 export const seats = ['Front', 'Middle', 'Back']
 export function createPanel(parent, camera, list, status) {
   const mat = label(W, H, () => {})
@@ -98,7 +95,16 @@ export function createPanel(parent, camera, list, status) {
       }
       text('COASTERLAND', 157, 69, 56, chalk, 'left', 350, true)
       text('VR', 500, 69, 56, accent, 'left', 92, true)
-      text('PAUSED   /   ' + cur.name.toUpperCase(), 910, 68, 33, '#c5d5e5', 'center', 565)
+      button('fright', 682, 29, 456, 83, s.haunted ? '#713412' : '#1c3148', s.haunted ? '#ff8e43' : null)
+      text(
+        'Fright Night   •   ' + (s.haunted ? 'On' : 'Off'),
+        910,
+        70,
+        37,
+        s.haunted ? gold : chalk,
+        'center',
+        420,
+      )
       button('resume', 1240, 29, 280, 83, accent)
       text('▶   Resume', 1380, 70, 39, chalk, 'center')
       cats.forEach((name, i) => {
@@ -136,10 +142,10 @@ export function createPanel(parent, camera, list, status) {
         option('light', 'Scenery', s.light, 'Change time of day', 4, false)
         option('dash', 'Coaster display', s.dash ? 'On' : 'Off', 'Speed, G-force and lap', 5, s.dash)
       } else {
-        const n = tab === 0 ? 3 : 2
+        const n = tab === 0 ? 4 : 2
         cards[tab].forEach((id, i) => {
           const a = list[id],
-            w = n === 3 ? 481 : 730,
+            w = n === 4 ? 356 : 730,
             x = 40 + (i % n) * (w + 18),
             y = 252 + Math.floor(i / n) * 261
           const key = 'ride' + id,
@@ -175,11 +181,19 @@ export function createPanel(parent, camera, list, status) {
             text(t, x + 101, y + 43, 30, hot ? '#0e1b2b' : chalk, 'center')
           }
           text(a.name.toUpperCase(), x + 24, y + 136, 57, chalk, 'left', w - 55, true)
-          const caption = a.ref ? a.sub + '   /   ' + a.ref.maxH + ' m' : a.sub
+          const caption = a.ref?.backwards
+            ? a.sub + '  /  Reverse'
+            : a.ref
+              ? a.sub + '   /   ' + a.ref.maxH + ' m'
+              : a.sub
           text(caption, x + 25, y + 204, 32, '#d5e6fb', 'left', w - 51)
         })
-        if (tab === 0)
-          option('stars', '★  Star Run', s.stars ? 'On' : 'Off', 'Raise the matching hand', 5, s.stars)
+        if (tab === 0) {
+          button('stars', 1162, 513, 356, 242, s.stars ? '#143e45' : '#1b3048', s.stars ? mint : null)
+          text('★  Star Run', 1186, 564, 37, gold)
+          text(s.stars ? 'ON' : 'OFF', 1186, 640, 57, s.stars ? mint : chalk, 'left', 305, true)
+          text('Raise a hand to play', 1186, 716, 30, '#d4e0ed', 'left', 305)
+        }
       }
       const actions = [
         ['center', 'Recenter'],

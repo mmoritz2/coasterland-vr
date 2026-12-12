@@ -205,18 +205,20 @@ export function createOnboard(rig, fx, pulse) {
     lastUpdate -= dt
     if (lastUpdate > 0) return
     lastUpdate = 0.112
-    const s = c.s - seat * 6,
+    const s = c.rowAt(seat * 6),
       i = c.idxAt(s)
     const speed = Math.round(c.v * 3.6),
       gforce = c.hold > 0 ? '1.0' : c.gA[i].toFixed(1)
     const info =
       c.hold > 0
-        ? 'GO IN ' + Math.ceil(c.hold)
+        ? (c.hanging ? 'DROP ' : 'GO IN ') + Math.ceil(c.hold)
         : c.onLift(c.idxAt(c.s))
           ? 'LIFT'
-          : enabled
-            ? '★ ' + score + '/' + total
-            : 'LAP ' + (c.laps + 1)
+          : c.backwards && i < c.iCrest
+            ? 'REVERSE'
+            : enabled
+              ? '★ ' + score + '/' + total
+              : 'LAP ' + (c.laps + 1)
     const progress = Math.round(clamp((s - c.sStop) / (c.L - c.sStop), 0, 1) * 36)
     const key = [speed, gforce, info, progress].join()
     if (last === key) return
