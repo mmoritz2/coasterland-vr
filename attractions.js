@@ -1,4 +1,6 @@
 import * as T from './assets/three.module.min.js'
+import { freeFall } from './thrill-motion.js'
+import { buildSlingshot, buildHavoc, buildZeroPod, mountPanel, ringSeats } from './thrill-rides.js'
 import {
   tau,
   group,
@@ -301,32 +303,60 @@ function tower(scene) {
   const towerLight = new T.MeshBasicMaterial({ color: 0xff4e1d })
   for (const x of [-1, 1])
     for (const z of [-1, 1]) {
-      box(root, ivory, x, 31.5, z, 0.28, 63, 0.28)
-      box(root, towerLight, x * 1.145, 32, z, 0.045, 64, 0.144)
-      for (let j = 0; j < 20; j++) {
+      box(root, ivory, x, 69, z, 0.28, 138, 0.28)
+      box(root, towerLight, x * 1.145, 69, z, 0.045, 138, 0.144)
+      for (let j = 0; j < 45; j++) {
         const y = 3 * j + 0.5
         rod(root, j % 4 < 2 ? ruby : ivory, [x, y, z], [j % 2 ? -x : x, y + 3, j % 2 ? z : -z], 0.096)
         if (x === 1) rod(root, iron, [x, y, z], [-x, y, z], 0.08)
         if (z === 1) rod(root, iron, [x, y, z], [x, y, -z], 0.08)
       }
     }
-  drum(root, iron, 0, 61, 0, 2.28, 2)
-  drum(root, ruby, 0, 62.7, 0, 2.43, 1.45)
-  lights(root, 2.42, 63, 32, 0.12)
+  drum(root, iron, 0, 136, 0, 2.28, 2)
+  drum(root, ruby, 0, 137.7, 0, 2.43, 1.45)
+  lights(root, 2.42, 138, 32, 0.12)
+  for (let i = 0; i < 4; i++) {
+    const a = (i * PI) / 2
+    box(root, iron, 5.55 * cos(a), 0.72, 5.55 * sin(a), 0.44, 1.4, 0.44)
+    oval(root, towerLight, 5.55 * cos(a), 1.45, 5.55 * sin(a), 0.21)
+  }
   weld(root, true)
   const car = group(root)
   drum(car, iron, 0, 1.1, 0, 2.64, 2.2)
   for (const y of [0.15, 2]) hoop(car, ruby, 0, y, 0, 2.68, 0.17)
+  weld(car)
+  const bank = ringSeats(car, rideSeat(ruby, towerLight), 16, 3.38, PI / 2, ruby)
+  const readout = mountPanel(bank.seat, towerLight)
+  let pose
+  return {
+    root,
+    seat: bank.seat,
+    car,
+    motion: freeFall,
+    animate(t) {
+      pose = freeFall.pose(t)
+      car.position.y = pose.y
+      car.rotation.y = pose.yaw
+      bank.tilt(pose.tilt)
+    },
+    detail(eye) {
+      bank.detail(eye)
+      readout(eye, pose)
+    },
+  }
+}
+
+function rideSeat(color, lamp) {
   const pod = group()
   box(pod, iron, 0, 0.11, 0, 1.14, 0.28, 1.45)
   box(pod, leather, 0, 1, 0.24, 0.77, 1.54, 0.24)
-  oval(pod, ruby, 0, 1.64, 0.25, 0.45, 0.46, 0.19)
+  oval(pod, color, 0, 1.64, 0.25, 0.45, 0.46, 0.19)
   oval(pod, leather, 0, 1.62, 0.125, 0.305, 0.3, 0.12)
   box(pod, leather, 0, 0.62, -0.11, 0.71, 0.24, 0.64)
   for (const s of [-1, 1]) {
     pipe(
       pod,
-      ruby,
+      color,
       [
         [s * 0.35, 0.15, -0.41],
         [s * 0.43, 0.72, 0.21],
@@ -357,29 +387,10 @@ function tower(scene) {
       0.023,
     )
   }
-  box(pod, ruby, 0, 0.84, -0.46, 0.49, 0.19, 0.195)
+  box(pod, color, 0, 0.84, -0.46, 0.49, 0.19, 0.195)
   box(pod, iron, 0, 0.85, -0.57, 0.23, 0.12, 0.05)
-  box(pod, towerLight, 0, 0.87, -0.598, 0.125, 0.019, 0.01)
-  weld(pod)
-  for (let j = 0; j < 16; j++) {
-    const a = (j * tau) / 16
-    const p = pod.clone()
-    p.position.set(-3.13 * cos(a), 0, 3.13 * sin(a))
-    p.rotation.y = PI / 2 + a
-    car.add(p)
-  }
-  weld(car)
-  const seat = group(car, -3.35, 1.64, 0)
-  seat.rotation.y = PI / 2
-  return {
-    root,
-    seat,
-    car,
-    detail(eye) {
-      const near = eye.distanceToSquared(root.position) < 110 ** 2
-      for (const pod of car.children) if (pod.isGroup && pod !== seat) pod.visible = near
-    },
-  }
+  box(pod, lamp, 0, 0.87, -0.598, 0.125, 0.019, 0.01)
+  return weld(pod)
 }
 
 function swing(scene) {
@@ -486,6 +497,7 @@ function skyline(scene, rides) {
   const roots = rides.map((r) => r.root)
   const simple = roots.map((r) => group(scene, r.position.x, 0, r.position.z))
   const [wheel, carousel, tower, swing] = simple
+  tower.scale.y = 138 / 64
   for (const s of [-1, 1]) {
     for (const end of [-1, 1]) rod(wheel, blue, [s * 3, 0, 11 * end], [s * 2, 26, 0], 0.4, 0.58)
     for (const r of [21, 22]) hoop(wheel, ivory, s * 1.42, 26, 0, r, 0.155, 48).rotation.set(0, PI / 2, 0)
@@ -550,7 +562,7 @@ function skyline(scene, rides) {
       roots[i].visible = !far
     }
     if (wheel.visible) rim.rotation.x = rotor.rotation.x
-    if (tower.visible) lift.position.y = rides[2].car.position.y
+    if (tower.visible) lift.position.y = rides[2].car.position.y / tower.scale.y
     if (swing.visible) {
       top.position.y = realTop.position.y
       top.rotation.y = realTop.rotation.y
@@ -560,9 +572,10 @@ function skyline(scene, rides) {
   }
 }
 
-export function buildRides(scene, towerY) {
+export function buildRides(scene) {
   const rides = [wheel(scene), carousel(scene), tower(scene), swing(scene)]
   const updateSkyline = skyline(scene, rides)
+  rides.push(buildSlingshot(scene, rideSeat), buildHavoc(scene, rideSeat), buildZeroPod(scene, rideSeat))
   updateSkyline(null, false)
   return {
     rides,
@@ -572,7 +585,6 @@ export function buildRides(scene, towerY) {
     },
     update(t) {
       for (const r of rides) r.animate?.(t)
-      rides[2].car.position.y = towerY(t)
     },
   }
 }

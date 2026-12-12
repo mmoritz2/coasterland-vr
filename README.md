@@ -4,13 +4,13 @@
 
 ![Fright Night on Redline](assets/fright.webp)
 
-Coasterland is a browser-based 3D park with seven roller coasters, four classic park rides, four carnival games and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, location recordings, synthesized mechanical sounds and track banking calculated from each route.
+Coasterland is a browser-based 3D park with nine roller coasters, seven park rides, four carnival games and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, location recordings, synthesized mechanical sounds and track banking calculated from each route.
 
 ## Fright Night
 
 Fright Night starts on for new visitors. It adds a blood moon, bat swarms, pumpkin gates, a haunted midway and sudden ghost encounters with directional audio. Use the **Fright Night** switch on the ride screen or at the top of the VR menu to bring back the original park. The choice stays in this browser when local storage is available.
 
-**Ghost hunt** runs on all eleven rides and in Explore. Listen for a heartbeat and a whisper. Face the glowing eyes for just over half a second to fill the ring and banish the ghost before it swoops past. In VR, turn your head. On a screen, drag to center the eyes in the front view. Each attraction keeps its own personal best. Starting another ride resets the current hunt.
+**Ghost hunt** runs on all sixteen rides and in Explore. Listen for a heartbeat and a whisper. Face the glowing eyes for just over half a second to fill the ring and banish the ghost before it swoops past. In VR, turn your head. On a screen, drag to center the eyes in the front view. Each attraction keeps its own personal best. Starting another ride resets the current hunt.
 
 **Carnival streaks** give you 10 extra points for each consecutive successful throw or scoop after the first. A miss ends your streak. Knocking down several cans with one ball counts as one successful throw.
 
@@ -28,7 +28,7 @@ Fright Night starts on for new visitors. It adds a blood moon, bat swarms, pumpk
 - In **Explore**, use the left stick to walk and the right stick to snap-turn. To teleport, push the right stick forward and aim the right controller at a paved path. Release over a green marker to hop there. A red marker cancels the hop.
 - In **Carnival**, hold the trigger to see your throw from the controller and release to play. Duck Pond takes a quick trigger pull. Squeeze the grip to switch games.
 
-**Star Run** is an optional challenge on all seven coasters. Switch it on beside **Enter VR** in a headset browser or on the **Coasters** page inside VR. After the climb, watch for a gold star and a left or right cue. While seated, raise that controller to shoulder height and hold it there until the star turns green. The score resets each lap. The best score for each coaster stays in this browser when storage is available. Use two tracked controllers for this mode.
+**Star Run** is an optional challenge on all nine coasters. Switch it on beside **Enter VR** in a headset browser or on the **Coasters** page inside VR. After the climb, watch for a gold star and a left or right cue. While seated, raise that controller to shoulder height and hold it there until the star turns green. The score resets each lap. The best score for each coaster stays in this browser when storage is available. Use two tracked controllers for this mode.
 
 On **Recoil**, the front row faces out over the track you just traveled. On **Abyss**, choose the front seat and **Skip lift** to look straight down before the brakes release.
 
@@ -39,6 +39,8 @@ The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The 
 | Coaster | Highlight |
 | --- | --- |
 | Redline | An 84 m climb above the station and a long plunge into the forest |
+| Orbit | A 158 km/h launch and two zero-G rolls in opposite directions |
+| Comet | Four long parabolic hills that give you airtime while the train stays upright |
 | Abyss | A 188 m summit, a hold facing nearly straight down, a 187 m first drop at up to 207 km/h and a second plunge |
 | Recoil | A 194 km/h backward launch across the lake through glowing rings and a 125 m climb into a blind turn |
 | Skyhawk | Airtime, a vertical loop and a descending helix |
@@ -46,7 +48,17 @@ The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The 
 | Afterburn | A magnetic launch through illuminated rings followed by a top hat and loop |
 | Drift | Low sweeping turns over the lake without inversions |
 
-**Park rides** offers Sky Wheel, Carousel, Free Fall and Sky Swing. Choose **Explore** to walk the paths. Riders can switch attractions from the menus without returning to the station.
+| Park ride | Highlight |
+| --- | --- |
+| Free Fall | A 91 m climb and false drop, a second launch to 131 m, then a forward tilt and a 152 km/h plunge |
+| Slingshot | An elastic launch to 142 m, forward and backward flips and four diminishing bounces |
+| Havoc | A spinning ring of 24 seats swings 130° to either side on a 44 m arm |
+| Zero G | Three launches to 60, 110 and 175 m. Watch the glowing markers lift off inside the cabin |
+| Sky Wheel | Enclosed gondolas with a panoramic view |
+| Carousel | A gentle circuit on a moving horse |
+| Sky Swing | Suspended chairs swing outward as the ride gathers speed |
+
+On **Orbit** and **Comet**, the display reads **ZERO G** during the parts of the parabolic arcs where simulated load falls below 0.15 G. Listen for a chime as the wheel rumble fades. VR simulates weightlessness with motion, sound and visual cues. Choose **Explore** to walk the paths. Riders can switch attractions from the menus without returning to the station.
 
 ## Carnival games
 

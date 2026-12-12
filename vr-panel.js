@@ -1,6 +1,6 @@
 import * as T from './assets/three.module.min.js'
 import { label } from './models.js'
-import { coasterOrder } from './selector.js'
+import { coasterOrder, parkOrder } from './selector.js'
 
 const W = 1560,
   H = 1050,
@@ -11,7 +11,7 @@ const chalk = '#f5f9ff',
   mint = '#6afddc',
   gold = '#ffce62'
 const cats = ['Coasters', 'Park rides', 'Carnival', 'Explore', 'Settings']
-const cards = [coasterOrder, [5, 6, 7, 8], [10, 11, 12, 13]]
+const cards = [coasterOrder, parkOrder, [10, 11, 12, 13]]
 export const seats = ['Front', 'Middle', 'Back']
 export function createPanel(parent, camera, list, status) {
   const mat = label(W, H, () => {})
@@ -142,57 +142,71 @@ export function createPanel(parent, camera, list, status) {
         option('light', 'Scenery', s.light, 'Change time of day', 4, false)
         option('dash', 'Coaster display', s.dash ? 'On' : 'Off', 'Speed, G-force and lap', 5, s.dash)
       } else {
-        const n = tab === 0 ? 4 : 2
+        const compact = tab === 0
+        const h = compact ? 162 : 242
         cards[tab].forEach((id, i) => {
+          const row = compact ? Math.floor(i / 3) : i < Math.ceil(cards[tab].length / 2) ? 0 : 1
+          const n = compact ? 3 : row ? Math.floor(cards[tab].length / 2) : Math.ceil(cards[tab].length / 2)
+          const col = compact ? i % 3 : row ? i - Math.ceil(cards[tab].length / 2) : i
           const a = list[id],
-            w = n === 4 ? 356 : 730,
-            x = 40 + (i % n) * (w + 18),
-            y = 252 + Math.floor(i / n) * 261
+            w = n === 4 ? 356 : n === 3 ? 481 : 730,
+            x = 40 + col * (w + 18),
+            y = 252 + row * (compact ? 174 : 261)
           const key = 'ride' + id,
             active = id === s.index,
             hot = hover.has(key)
-          button(key, x, y, w, 242, '#24384e')
+          button(key, x, y, w, h, '#24384e')
           g.save()
-          box(x, y, w, 242, 19)
+          box(x, y, w, h, 19)
           g.clip()
           const im = pictures[id]
           if (im) {
-            const scale = Math.max(w / im.width, 242 / im.height)
+            const scale = Math.max(w / im.width, h / im.height)
             g.drawImage(
               im,
               x + (w - im.width * scale) / 2,
-              y + (242 - im.height * scale) * 0.46,
+              y + (h - im.height * scale) * 0.46,
               im.width * scale,
               im.height * scale,
             )
           }
-          const shade = g.createLinearGradient(x, y, x, y + 242)
+          const shade = g.createLinearGradient(x, y, x, y + h)
           shade.addColorStop(0, '#0010190a')
           shade.addColorStop(0.44, '#0411216b')
           shade.addColorStop(0.77, '#05111ded')
           shade.addColorStop(1, '#05111d')
           g.fillStyle = shade
-          g.fillRect(x, y, w, 242)
+          g.fillRect(x, y, w, h)
           g.restore()
           if (active || hot) {
-            box(x + 3, y + 3, w - 6, 236, 17, null, hot ? mint : accent)
+            box(x + 3, y + 3, w - 6, h - 6, 17, null, hot ? mint : accent)
             const t = active ? 'RESTART' : tab === 2 ? 'PLAY' : 'RIDE'
-            box(x + 18, y + 17, 166, 49, 10, hot ? mint : accent)
-            text(t, x + 101, y + 43, 30, hot ? '#0e1b2b' : chalk, 'center')
+            const tag = compact ? x + w - 158 : x + 18
+            box(tag, y + 12, 144, 42, 10, hot ? mint : accent)
+            text(t, tag + 72, y + 34, 27, hot ? '#0e1b2b' : chalk, 'center')
           }
-          text(a.name.toUpperCase(), x + 24, y + 136, 57, chalk, 'left', w - 55, true)
+          text(
+            a.name.toUpperCase(),
+            x + 24,
+            y + (compact ? 76 : 136),
+            compact ? 49 : 57,
+            chalk,
+            'left',
+            w - 55,
+            true,
+          )
           const caption = a.ref?.backwards
             ? a.sub + '  /  Reverse'
-            : a.ref
-              ? a.sub + '   /   ' + a.ref.maxH + ' m'
-              : a.sub
-          text(caption, x + 25, y + 204, 32, '#d5e6fb', 'left', w - 51)
+            : a.ref?.zeroG
+              ? a.sub + '  /  Zero G'
+              : a.ref
+                ? a.sub + '   /   ' + a.ref.maxH + ' m'
+                : a.sub
+          text(caption, x + 25, y + h - (compact ? 32 : 38), 32, '#d5e6fb', 'left', w - 51)
         })
         if (tab === 0) {
-          button('stars', 1162, 513, 356, 242, s.stars ? '#143e45' : '#1b3048', s.stars ? mint : null)
-          text('★  Star Run', 1186, 564, 37, gold)
-          text(s.stars ? 'ON' : 'OFF', 1186, 640, 57, s.stars ? mint : chalk, 'left', 305, true)
-          text('Raise a hand to play', 1186, 716, 30, '#d4e0ed', 'left', 305)
+          button('stars', 40, 922, 445, 92, s.stars ? '#143e45' : '#1b3048', s.stars ? mint : null)
+          text('★  Star Run   •   ' + (s.stars ? 'On' : 'Off'), 262, 969, 37, gold, 'center')
         }
       }
       const actions = [
@@ -212,14 +226,14 @@ export function createPanel(parent, camera, list, status) {
       })
       text(
         tab === 0 && s.stars
-          ? 'Star Run   /   Lift the indicated controller to shoulder height before each star passes.'
+          ? 'Lift the matching controller to shoulder height to collect a star.'
           : 'Point and pull the trigger to choose    •    Squeeze the grip to resume',
-        780,
+        tab === 0 ? 1005 : 780,
         973,
         31,
         tab === 0 && s.stars ? gold : '#c0d3e9',
         'center',
-        1470,
+        tab === 0 ? 984 : 1470,
       )
     })
   }

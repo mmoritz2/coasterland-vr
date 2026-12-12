@@ -222,5 +222,92 @@ export function newTracks(V3, loopPts, helixPts) {
     ],
     { launch: 54, acceleration: 10.5, backwards: true, brakeLen: 195, glow: 0xabff39, supportOffset: 18 },
   )
-  return [red, bolt, lake, abyss, recoil]
+  // A projectile travels horizontally at constant speed as it falls. Choose
+  // that speed from launch energy, then match the tangent at both ends.
+  function floatHill(path, launch, x, z, height, width, direction, approach, exit) {
+    const coefficient = 4.905 / (launch ** 2 - 19.62 * (height - 3))
+    const y = height - coefficient * width ** 2
+    const slope = 2 * width * coefficient
+    const start = z - direction * width,
+      end = z + direction * width
+    const prev = path.points.at(-1)
+    path.bend(
+      [x, prev[1], prev[2] + (start - prev[2]) * 0.42],
+      [x, y - slope * approach, start - direction * approach],
+      [x, y, start],
+    )
+    for (let j = 1; j <= 28; j++) {
+      const dz = direction * width * (j / 14 - 1)
+      path.points.push([x, height - coefficient * dz * dz, z + dz])
+    }
+    const [outZ, outY, distance] = exit
+    path.bend(
+      [x, y - slope * distance, end + direction * distance],
+      [x, outY, outZ + (end - outZ) * 0.42],
+      [x, outY, outZ],
+    )
+    return [
+      [x, y, start],
+      [x, y, end],
+    ]
+  }
+  const violet = route()
+  violet.points.push([0, 3, 48], [0, 3, 88], [0, 3, 108])
+  const rollOut = floatHill(violet, 44, 0, 258, 74, 60, 1, 29, [408, 5, 29])
+  violet.bend([0, 5, 462], [0, 51, 478], [0, 51, 533])
+  violet.bend([0, 51, 572], [-31, 42, 603], [-70, 42, 603])
+  violet.bend([-109, 42, 603], [-140, 30, 572], [-140, 30, 533])
+  violet.bend([-140, 30, 486], [-140, 6, 470], [-140, 6, 420])
+  const rollBack = floatHill(violet, 44, -140, 265, 69, 64, -1, 28, [110, 5, 28])
+  violet.bend([-140, 5, 58], [-140, 42, 44], [-140, 42, -6])
+  violet.bend([-140, 42, -48], [-102, 30, -87], [-68, 30, -87])
+  violet.bend([-34, 30, -87], [0, 3, -76], [0, 3, -44])
+  const orbit = track(
+    'Orbit',
+    'orbit',
+    -391,
+    -196,
+    0x9f38fc,
+    0xffbc26,
+    6,
+    violet.points,
+    [
+      [...rollOut, 'Zero-G roll'],
+      [...rollBack, 'Reverse roll'],
+    ],
+    {
+      launch: 44,
+      acceleration: 10,
+      brakeLen: 181,
+      glow: 0xf0a9ff,
+      zeroG: true,
+      inversions: 2,
+      twists: [rollOut, rollBack],
+    },
+  )
+
+  const orange = route()
+  orange.points.push([0, 3, 54], [0, 3, 88], [0, 3, 108])
+  const hill1 = floatHill(orange, 40, 0, 231, 54, 50, 1, 23, [354, 6, 23])
+  const hill2 = floatHill(orange, 40, 0, 471, 49, 55, 1, 20, [588, 9, 20])
+  orange.bend([0, 9, 630], [24, 38, 658], [68, 38, 658])
+  orange.bend([112, 38, 658], [136, 26, 628], [136, 26, 588])
+  orange.bend([136, 26, 554], [136, 5, 520], [136, 5, 480])
+  const hill3 = floatHill(orange, 40, 136, 330, 52, 61, -1, 18, [180, 5, 18])
+  const hill4 = floatHill(orange, 40, 136, 62, 44, 53, -1, 21, [-48, 11, 16])
+  orange.bend([136, 11, -85], [107, 22, -115], [68, 22, -115])
+  orange.bend([29, 22, -115], [0, 3, -85], [0, 3, -52])
+  const comet = track(
+    'Comet',
+    'comet',
+    396,
+    -229,
+    0xff6114,
+    0xfff7db,
+    5,
+    orange.points,
+    [hill1, hill2, hill3, hill4].map((pair, i) => [...pair, 'Airtime hill ' + (i + 1)]),
+    { launch: 40, acceleration: 8.4, brakeLen: 165, glow: 0xffe07b, zeroG: true },
+  )
+  return [red, bolt, lake, abyss, recoil, orbit, comet]
 }

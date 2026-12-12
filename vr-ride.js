@@ -212,13 +212,15 @@ export function createOnboard(rig, fx, pulse) {
     const info =
       c.hold > 0
         ? (c.hanging ? 'DROP ' : 'GO IN ') + Math.ceil(c.hold)
-        : c.onLift(c.idxAt(c.s))
-          ? 'LIFT'
-          : c.backwards && i < c.iCrest
-            ? 'REVERSE'
-            : enabled
-              ? '★ ' + score + '/' + total
-              : 'LAP ' + (c.laps + 1)
+        : c.floating(i)
+          ? 'ZERO G'
+          : c.onLift(c.idxAt(c.s))
+            ? 'LIFT'
+            : c.backwards && i < c.iCrest
+              ? 'REVERSE'
+              : enabled
+                ? '★ ' + score + '/' + total
+                : 'LAP ' + (c.laps + 1)
     const progress = Math.round(clamp((s - c.sStop) / (c.L - c.sStop), 0, 1) * 36)
     const key = [speed, gforce, info, progress].join()
     if (last === key) return

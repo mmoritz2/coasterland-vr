@@ -38,7 +38,16 @@ export function alpineValley(scene, renderer) {
   function elevation(x, z) {
     const d = Math.hypot(x, z - 75)
     // Keep the two outer launch and brake runs clear of the surrounding hills.
-    const edge = Math.min(d, Math.hypot(x - 255, z - 384) + 143, Math.hypot(x + 280, z + 106) + 199)
+    const outerTracks = Math.hypot(
+      Math.max(0, Math.abs(Math.abs(x) - 465) - 88),
+      Math.max(0, Math.abs(z - 36) - 408),
+    )
+    const edge = Math.min(
+      d,
+      Math.hypot(x - 255, z - 384) + 143,
+      Math.hypot(x + 280, z + 106) + 199,
+      outerTracks + 351,
+    )
     const envelope = T.MathUtils.smoothstep(edge, 376, 574)
     return (
       envelope *
@@ -60,7 +69,7 @@ export function alpineValley(scene, renderer) {
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
-   diffuseColor.a*=1.-smoothstep(625.,800.,length(valleyXZ-vec2(0.,75.)));
+   diffuseColor.a*=1.-smoothstep(702.,860.,length(valleyXZ-vec2(0.,75.)));
    #include <opaque_fragment>`,
       )
   }

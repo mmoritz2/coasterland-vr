@@ -400,7 +400,7 @@ h1.wide {
   height: 11px;
   width: 4px;
 }
-#cards[data-group="0"] .meter {
+#cards:is([data-group="0"], [data-group="1"]) .meter {
   position: absolute;
   top: 12px;
   right: 12px;
@@ -408,8 +408,10 @@ h1.wide {
 }
 @media (min-width: 721px) {
   #cards[data-group="0"] .card strong {
-    font-size: min(1.72vw, 36px);
+    font-size: min(1.45vw, 36px);
   }
+  #cards[data-group="0"] {gap: 1vw}
+  #cards[data-group="0"] .card {padding: 0.9vw 0.68vw}
 }
 #hud {
   pointer-events: none;

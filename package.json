@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/park.cjs && node tests/thrills.cjs && node tests/midway.cjs && node tests/fright.cjs && node tests/xr.cjs"
+    "test": "node tests/park.cjs && node tests/thrills.cjs && node tests/park-thrills.cjs && node tests/midway.cjs && node tests/fright.cjs && node tests/xr.cjs"
   },
   "devDependencies": {
     "iwer": "2.9.2",

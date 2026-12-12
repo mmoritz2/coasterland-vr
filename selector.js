@@ -29,7 +29,7 @@ const data = [
   ['Lake coaster', 'Mild', 2, 'day'],
   ['Ferris wheel', 'Gentle', 1, 'gold'],
   ['Carousel', 'Gentle', 1, 'day'],
-  ['Drop tower', 'Intense', 4, 'gold'],
+  ['Double drop', 'Extreme', 5, 'gold'],
   ['Chair swing', 'Mild', 2, 'day'],
   ['Free roam', 'On foot', 1, 'day'],
   ['Ring Toss', 'Precision', 3, 'gold'],
@@ -38,8 +38,20 @@ const data = [
   ['Duck Pond', 'Timing', 2, 'day'],
   ['Dive coaster', 'Extreme', 5, 'gold'],
   ['Backward launch', 'Extreme', 5, 'gold'],
+  ['Bungee launch', 'Extreme', 5, 'gold'],
+  ['Giant pendulum', 'Extreme', 5, 'gold'],
+  ['Launch pod', 'Extreme', 5, 'day'],
+  ['Zero-G rolls', 'Extreme', 5, 'gold'],
+  ['Airtime coaster', 'Intense', 4, 'day'],
 ]
-export const coasterOrder = [0, 14, 15, 1, 2, 3, 4]
+export const coasterOrder = [0, 19, 20, 14, 15, 1, 2, 3, 4]
+export const parkOrder = [7, 16, 17, 18, 5, 6, 8]
+const parkHighlights = {
+  7: ['height', 'Drops', 2],
+  16: ['loop', 'Flips', 2],
+  17: ['loop', 'Swing', '130°'],
+  18: ['loop', 'Launches', 3],
+}
 function meter(n) {
   return (
     '<span class="meter">' +
@@ -52,7 +64,7 @@ function stat(key, label, val, unit = '') {
 }
 export function setupSelector(list, start, vr, light) {
   let selected = 0
-  const groups = [coasterOrder, [5, 6, 7, 8], [9], [10, 11, 12, 13]]
+  const groups = [coasterOrder, parkOrder, [9], [10, 11, 12, 13]]
   const nav = ['coasters', 'flats', 'explore', 'games']
   const group = (i) => groups.findIndex((ids) => ids.includes(i))
   const picture = (i) =>
@@ -88,15 +100,18 @@ export function setupSelector(list, start, vr, light) {
         : r
           ? stat('speed', 'Top speed', Math.round(r.vMax * 3.6), 'km/h') +
             stat('height', 'Height', r.maxH, 'm') +
-            (r.cliff
-              ? stat('height', 'First drop', 187, 'm')
-              : r.backwards
-                ? stat('loop', 'Launch', 'Reverse')
-                : stat('loop', 'Inversions', r.inversions))
+            (r.zeroG
+              ? stat('loop', r.inversions ? 'Zero-G rolls' : 'Zero-G hills', r.floats)
+              : r.cliff
+                ? stat('height', 'First drop', 187, 'm')
+                : r.backwards
+                  ? stat('loop', 'Launch', 'Reverse')
+                  : stat('loop', 'Inversions', r.inversions))
           : index === 1
-            ? stat('height', 'Ride height', [48, 3, 54, 13][i - 5], 'm') +
-              stat('clock', 'Cycle', [52, 14, 24, 40][i - 5], 'sec')
-            : stat('loop', 'Coasters', coasterOrder.length) + stat('height', 'Park rides', 4)
+            ? stat('height', 'Ride height', a.motion?.height ?? [48, 3, null, 13][i - 5], 'm') +
+              stat('clock', 'Cycle', a.motion?.period ?? [52, 14, null, 40][i - 5], 'sec') +
+              (parkHighlights[i] ? stat(...parkHighlights[i]) : '')
+            : stat('loop', 'Coasters', coasterOrder.length) + stat('height', 'Park rides', parkOrder.length)
     $('launch').textContent = index === 3 ? 'Play now' : i === 9 ? 'Explore park' : 'Ride now'
     $('starToggle').hidden = !r
     $('ride').disabled = false

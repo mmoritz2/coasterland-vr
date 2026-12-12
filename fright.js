@@ -13,6 +13,22 @@ const dark = finish(0x1d1428, 0.16, 0.86),
   voidMat = new T.MeshBasicMaterial({ color: 0x070315 }),
   eyes = new T.MeshBasicMaterial({ color: 0x76fff5 })
 const sides = [-1, 1]
+// First appearance and interval in seconds. Keep the final tower drop clear.
+const encounterTimes = {
+  redline: [4.4, 11],
+  sky: [5, 10],
+  wing: [3.45, 9],
+  bolt: [2.9, 8.8],
+  lake: [6.1, 12.5],
+  abyss: [6.5, 13],
+  recoil: [10.5, 10],
+  orbit: [4.5, 14],
+  comet: [4.5, 14],
+  'Sky Wheel': [5, 13],
+  Carousel: [4.2, 10],
+  'Sky Swing': [5.7, 9.5],
+}
+const walkTiming = [3.4, 11]
 function spike(g, mat, x, y, z, len, r, tilt = 0) {
   const tip = drum(g, mat, x, y, z, r, len, 0.005, 9)
   tip.rotation.z = tilt
@@ -451,8 +467,7 @@ export function buildFright(scene, rig, tracks, fx, rumble) {
       reset()
       previous = a
       // Match the initial desktop viewing angle, including the drop tower's downward view.
-      if (!xr && a.kind === 'flat')
-        local.rotation.set(id === 7 ? -0.46 : -0.15, id === 6 ? 0.43 : 0, 0, 'YXZ')
+      if (!xr && a.kind === 'flat') local.rotation.set(a.pitch ?? -0.15, id === 6 ? 0.43 : 0, 0, 'YXZ')
       try {
         best = Number(localStorage.getItem('fright.' + a.name)) || 0
       } catch {}
@@ -486,13 +501,7 @@ export function buildFright(scene, rig, tracks, fx, rumble) {
       light.intensity = 0
       return
     }
-    // Free Fall sends a spirit just before release. Other rides have their own rhythms.
-    const period = ride?.cliff ? 13 : ride?.backwards ? 10 : [11, 10, 9, 8.8, 12.5, 13, 10, 24, 9.5, 11][id]
-    const startAt = ride?.cliff
-      ? 6.5
-      : ride?.backwards
-        ? 10.5
-        : [4.4, 5, 3.45, 2.9, 6.1, 5, 4.2, 11.25, 5.7, 3.4][id]
+    const [startAt, period] = a.motion?.ghosts ?? encounterTimes[ride?.key || a.name] ?? walkTiming
     const phase = age < startAt ? -1 : Math.floor((age - startAt) / period)
     const u = phase < 0 ? -1 : age - startAt - phase * period
     const approach = phase < 0 ? startAt - age : period - u

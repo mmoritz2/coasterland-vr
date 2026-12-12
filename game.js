@@ -189,7 +189,7 @@ function helixPts(cx, cz, r, phi0, phi1, y0, y1, step) {
   return p
 }
 
-const [redline, afterburn, drift, abyss, recoil] = newTracks(V3, loopPts, helixPts)
+const [redline, afterburn, drift, abyss, recoil, orbit, comet] = newTracks(V3, loopPts, helixPts)
 const COASTERS = [
   redline,
   {
@@ -313,6 +313,8 @@ const COASTERS = [
   drift,
   abyss,
   recoil,
+  orbit,
+  comet,
 ]
 
 // ---------------------------------------------------------------- coaster builder
@@ -360,7 +362,7 @@ function buildCoaster(cfg) {
   const spd = new Float32Array(M)
   const vStation = 5.5,
     vMin = 2.2,
-    loss = 0.15
+    loss = cfg.zeroG ? 0.022 : 0.15
   let E = cfg.cliff ? G * P[iCliff].y + 0.5 * vMin ** 2 : G * P[iCrest].y + 0.5 * cfg.vLift ** 2
   for (let i = 0; i < M; i++) {
     if (cfg.cliff && i >= iLiftStart && i <= iCliff) {
@@ -404,6 +406,13 @@ function buildCoaster(cfg) {
     Ax[i] = (v2 * (T[ip].x - T[im].x)) / (2 * ds)
     Ay[i] = G + (v2 * (T[ip].y - T[im].y)) / (2 * ds)
     Az[i] = (v2 * (T[ip].z - T[im].z)) / (2 * ds)
+    if (cfg.zeroG) {
+      // Include acceleration along the tangent on the ballistic sections.
+      const along = (spd[ip] ** 2 - spd[im] ** 2) / (4 * ds)
+      Ax[i] += along * T[i].x
+      Ay[i] += along * T[i].y
+      Az[i] += along * T[i].z
+    }
   }
   const smooth = (a, W) => {
     const o = new Float32Array(M)
@@ -425,6 +434,7 @@ function buildCoaster(cfg) {
   const nearestWing = wing ? nearest(15, 3, 178) : 0
   const exit = wing ? nearest(28.5, 34.2, 232) : 0
   const roll = (lo, hi) => ({ start: nearest(...lo), end: nearest(...hi) })
+  const twists = cfg.twists?.map(([start, end]) => roll(start, end)) || []
   const rolls = wing ? [roll([22, 20.7, 142], [22, 20.7, 96]), roll([22, 6, 70], [22, 6, -26])] : []
   const N = [],
     B = []
@@ -442,6 +452,12 @@ function buildCoaster(cfg) {
     if (!invert) {
       const up = Y_AXIS.clone().addScaledVector(t, -t.y).normalize()
       a.addScaledVector(up, Math.max(0, 9 - a.dot(up)))
+      for (const [j, twist] of twists.entries()) {
+        if (i < twist.start || i > twist.end) continue
+        const u = (i - twist.start) / (twist.end - twist.start)
+        const spin = u - Math.sin(2 * Math.PI * u) / (2 * Math.PI)
+        a.copy(up).applyAxisAngle(t, (j ? -1 : 1) * Math.PI * 2 * spin)
+      }
       // Authored rolls stay continuous through weightless sections.
       if (wing && i >= exit && local > -36) {
         const phase = (r) => clamp((i - r.start) / (r.end - r.start), 0, 1)
@@ -853,6 +869,8 @@ function buildCoaster(cfg) {
     hanging: false,
     laps: 0,
     launch: !!cfg.launch,
+    zeroG: !!cfg.zeroG,
+    floats: cfg.zeroG ? zones.length : 0,
     maxH: Math.round(P[iCrest].y - 3),
     vMax,
     inversions: cfg.inversions,
@@ -912,7 +930,9 @@ function buildCoaster(cfg) {
     }
   }
   c.onLift = (i) => !cfg.launch && c.hold <= 0 && i > iLiftStart && i <= iCrest
+  c.floating = (i) => c.zeroG && c.hold <= 0 && c.gA[i] < 0.15 && zones.some((z) => i >= z.i0 && i <= z.i1)
   c.msg = function (i) {
+    if (c.floating(i)) return 'ZERO G'
     if (c.hanging) return 'Drop in ' + Math.ceil(c.hold) + '…'
     if (c.hold > 0)
       return (c.backwards ? 'Reverse launch in ' : 'Boarding — dispatch in ') + Math.ceil(c.hold) + 's'
@@ -938,26 +958,8 @@ function buildCoaster(cfg) {
 const coasters = COASTERS.map(buildCoaster)
 
 // ---------------------------------------------------------------- flat rides
-const flatRides = buildRides(scene, towerY)
-const [ferris, carousel, tower, swing] = flatRides.rides
-function towerY(tt) {
-  const c = tt % 24
-  if (c < 12) {
-    const f = c / 12
-    return 2 + 52 * (f * f * (3 - 2 * f))
-  } // chain up
-  if (c < 15) return 54 // hold at the top
-  if (c < 17.82) return 54 - 4.905 * (c - 15) * (c - 15) // free fall: the rider reads 0 G
-  if (c < 18.76) {
-    const d = c - 17.82
-    return Math.max(2, 15 - 27.66 * d + 14.75 * d * d)
-  } // magnetic brakes, about 3 G
-  return 2
-}
-function towerMsg(tt) {
-  const c = tt % 24
-  return c < 12 ? 'Going up…' : c < 15 ? 'Hold on.' : c < 17.9 ? 'Drop!' : c < 19 ? 'Brakes' : ''
-}
+const flatRides = buildRides(scene)
+const [ferris, carousel, tower, swing, sling, pendulum, pod] = flatRides.rides
 
 // ---------------------------------------------------------------- paths, plaza, entrance, stalls, lamps
 promenade(scene)
@@ -973,6 +975,11 @@ const PATHS = [
   [152, 50, 152, 118, 6],
   [42, -20, 6, -20, 5],
   [152, 50, 183, -42, 6],
+  [42, -100, 93, -81, 5],
+  [93, -81, 93, -44, 5],
+  [93, -44, 104, -44, 5],
+  [-88, 102, -59, 160, 5],
+  [42, -100, 42, -144, 6],
 ]
 for (const [x1, z1, x2, z2, w] of PATHS) {
   const dx = x2 - x1,
@@ -1104,11 +1111,16 @@ const ZONES = [
   [-92, 100, 36],
   [152, 122, 12],
   [152, 40, 17],
+  [-59, 165, 12],
+  [-86, 165, 7],
+  [-32, 165, 7],
   [42, -78, 20],
+  [42, -152, 14],
   [0, -10, 13],
   [190, -70, 13],
 ]
 function blocked(x, z) {
+  if (Math.abs(x - 112) < 19 && Math.abs(z + 44) < 49) return true
   if (nearTrack(x, z, 9)) return true
   for (const [zx, zz, zr] of ZONES) if (Math.hypot(x - zx, z - zz) < zr) return true
   for (const [x1, z1, x2, z2, w] of PATHS) if (segDist(x, z, x1, z1, x2, z2) < w / 2 + 3) return true
@@ -1257,16 +1269,33 @@ const coasterCards = coasters.map((ref) => ({
   ref,
   sub: Math.round(ref.vMax * 3.6) + ' km/h',
 }))
+function thrillRide(name, ride, type, pitch) {
+  const motion = ride.motion
+  return {
+    name,
+    kind: 'flat',
+    marker: () => ride.seat,
+    sub: type + ' · ' + motion.height + ' m',
+    motion,
+    pitch,
+    animate: ride.animate,
+    msg: (time) => motion.pose(time).message,
+  }
+}
 // Keep the published attraction IDs for the park, games and recorded scores.
 const ATTRACTIONS = [
   ...coasterCards.slice(0, 5),
   { name: 'Sky Wheel', kind: 'flat', marker: () => ferris.seat, sub: 'Ferris wheel · 48 m' },
   { name: 'Carousel', kind: 'flat', marker: () => carousel.seat, sub: 'Gentle · all ages' },
-  { name: 'Free Fall', kind: 'flat', marker: () => tower.seat, sub: 'Drop tower · 54 m', msg: towerMsg },
+  thrillRide('Free Fall', tower, 'Double drop', -0.27),
   { name: 'Sky Swing', kind: 'flat', marker: () => swing.seat, sub: 'Chair swing' },
   { name: 'Walk the park', kind: 'walk', sub: 'Explore on foot' },
   ...games,
-  ...coasterCards.slice(5),
+  ...coasterCards.slice(5, 7),
+  thrillRide('Slingshot', sling, 'Capsule flip', -0.18),
+  thrillRide('Havoc', pendulum, 'Pendulum', -0.17),
+  thrillRide('Zero G', pod, 'Launch pod', -0.21),
+  ...coasterCards.slice(7),
 ]
 let current = 0
 const cur = () => ATTRACTIONS[current]
@@ -1312,13 +1341,16 @@ let hudSpeed = 0,
 function flatKin(a, tt) {
   const h = 0.06,
     mk = a.marker()
-  updateRides(tt - h)
+  // During finite differencing only the active ride needs to move.
+  const sample = a.animate || flatRides.update
+  const at = tt - flatEpoch
+  sample(at - h)
   mk.updateWorldMatrix(true, false)
   kpm.setFromMatrixPosition(mk.matrixWorld)
-  updateRides(tt + h)
+  sample(at + h)
   mk.updateWorldMatrix(true, false)
   kpp.setFromMatrixPosition(mk.matrixWorld)
-  updateRides(tt)
+  sample(at)
   mk.updateWorldMatrix(true, false)
   kp0.setFromMatrixPosition(mk.matrixWorld)
   hudSpeed = kpp.distanceTo(kpm) / (2 * h)
@@ -1634,36 +1666,33 @@ function pulse(amount, ms, side) {
 }
 function ridePulse(a, speed, lift, dt) {
   nextPulse -= dt
-  const c = a.ref,
-    phase = (t - flatEpoch) % 24
+  const c = a.ref
   const state = c
     ? c.hold > 0
       ? c.hanging
         ? 'locked'
         : 'station'
-      : lift
-        ? 'lift'
-        : c.idxAt(c.s) >= c.iBrake
-          ? 'brake'
-          : 'track'
-    : current === 7
-      ? phase < 12
-        ? 'lift'
-        : phase < 15
-          ? 'locked'
-          : phase < 17.82
-            ? 'drop'
-            : 'brake'
-      : ''
+      : c.floating(c.idxAt(c.s))
+        ? 'air'
+        : lift
+          ? 'lift'
+          : c.idxAt(c.s) >= c.iBrake
+            ? 'brake'
+            : 'track'
+    : a.motion?.pose(t - flatEpoch).phase || ''
   if (state !== lastPhase) {
     if (
       state === 'brake' ||
       state === 'drop' ||
+      state === 'launch' ||
+      state === 'catch' ||
+      state === 'sweep' ||
       lastPhase === 'locked' ||
       (c?.backwards && lastPhase === 'station')
     )
       pulse(0.5, 180)
-    else if (state === 'locked' || lastPhase === 'station' || state === 'station') pulse(0.32, 92)
+    else if (state === 'locked' || lastPhase === 'station' || state === 'station' || lastPhase === 'air')
+      pulse(0.32, 92)
     nextPulse = 0.32
     lastPhase = state
   }
@@ -1916,7 +1945,7 @@ const msgEl = $('msg'),
 let hudTick = 0,
   lastMsg = ''
 function updateHUD() {
-  if (++hudTick % 4) return
+  if (++hudTick % 4 && !cur().motion) return
   const ride = cur().ref
   tSkip.hidden = !ride || ride.launch || ride.idxAt(ride.s) >= ride.iCrest
   const a = cur()
@@ -1945,9 +1974,11 @@ function updateHUD() {
     progEl.style.width = (c.s / c.L) * 100 + '%'
   } else {
     speed = (a.kind === 'walk' ? walkSpeed : hudSpeed) * 3.6
-    alt = Math.max(0, rig.position.y - (a.kind === 'walk' ? 1.7 : 1.2))
+    alt = a.motion
+      ? (a.motion.pose(t - flatEpoch).y ?? rig.position.y)
+      : Math.max(0, rig.position.y - (a.kind === 'walk' ? 1.7 : 1.2))
     gForce = a.kind === 'walk' ? 1 : hudG
-    message = a.kind === 'walk' ? '' : a.msg ? a.msg(t - flatEpoch) : ''
+    message = a.motion && view === 'rider' ? '' : a.msg?.(t - flatEpoch) || ''
     trackBar.hidden = true
   }
   spdEl.textContent = Math.round(speed)
@@ -2109,7 +2140,7 @@ function selectAttraction(i, fromTitle = false) {
   msgEl.classList.remove('on')
   hudSpeed = walkSpeed = 0
   hudG = 1
-  if (a.kind === 'flat' && !inXR) pitch = i === 7 ? -0.46 : -0.15
+  if (a.kind === 'flat' && !inXR) pitch = a.pitch ?? -0.15
   if (i === 6 && !inXR) yaw = 0.43
   if (a.ref) {
     a.ref.reset(1.5)
@@ -2407,13 +2438,20 @@ window.render_game_to_text = () => {
     coordinates: 'metres, Y up, station departs along +Z',
     facing: c ? (c.backwards ? 'backward' : 'forward') : undefined,
     hanging: c?.hanging,
-    forward: c ? V3(0, 0, -1).applyQuaternion(rig.quaternion).toArray() : undefined,
+    gForce: c ? (c.hold > 0 ? 1 : c.gA[c.idxAt(c.s)]) : a.kind === 'flat' ? hudG : undefined,
+    zeroG: c ? c.floating(c.idxAt(c.s)) : a.motion?.pose(t - flatEpoch).phase === 'air' && hudG < 0.15,
+    up: c ? V3(0, 1, 0).applyQuaternion(rig.quaternion).toArray() : undefined,
+    forward: c || a.motion ? V3(0, 0, -1).applyQuaternion(rig.quaternion).toArray() : undefined,
+    motion:
+      a.motion && title.hidden
+        ? { ...a.motion.pose(t - flatEpoch), seconds: (t - flatEpoch) % a.motion.period, g: hudG }
+        : undefined,
     position: rig.position.toArray().map((v) => +v.toFixed(2)),
     kmh: Math.round((c ? c.v : a.kind === 'walk' ? walkSpeed : hudSpeed) * 3.6),
     game: a.kind === 'game' && title.hidden ? midway.state() : undefined,
     progress: c ? +(c.s / c.L).toFixed(4) : null,
     laps: c?.laps,
-    message: c?.msg(c.idxAt(c.s)),
+    message: c?.msg(c.idxAt(c.s)) ?? a.msg?.(t - flatEpoch),
     draws: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
   })
