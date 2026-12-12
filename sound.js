@@ -1,0 +1,283 @@
+// The park shares one Web Audio graph. Field recordings sit under the ride and impact layers.
+export function createSound() {
+  const ac = new AudioContext()
+  const master = ac.createGain(),
+    limiter = ac.createDynamicsCompressor()
+  limiter.threshold.value = -12
+  limiter.knee.value = 9
+  limiter.ratio.value = 4
+  limiter.connect(master).connect(ac.destination)
+  const mix = ac.createGain()
+  mix.connect(limiter)
+  const target = (param, v, k = 0.06) => param.setTargetAtTime(v, ac.currentTime, k)
+  const banks = {},
+    loops = {}
+  function stereo(input, pan = 0, bus = mix) {
+    const p = ac.createStereoPanner()
+    p.pan.value = Math.max(-1, Math.min(1, pan))
+    input.connect(p).connect(bus)
+    return p
+  }
+  const noise = ac.createBuffer(2, ac.sampleRate * 3, ac.sampleRate)
+  for (let ch = 0; ch < 2; ch++) {
+    const d = noise.getChannelData(ch)
+    for (let j = 0; j < d.length; j++) d[j] = Math.random() * 2 - 1
+  }
+  function layer(buffer, type, frequency) {
+    const src = ac.createBufferSource(),
+      f = ac.createBiquadFilter(),
+      g = ac.createGain()
+    src.buffer = buffer
+    src.loop = true
+    f.type = type
+    f.frequency.value = frequency
+    g.gain.value = 0
+    src.connect(f).connect(g)
+    const p = stereo(g)
+    src.start()
+    return { src, g, f, p }
+  }
+  const wind = layer(noise, 'lowpass', 400),
+    bearings = layer(noise, 'bandpass', 94),
+    friction = layer(noise, 'bandpass', 1300)
+  bearings.f.Q.value = 1.55
+  for (const name of ['crowd', 'carousel', 'rush', 'can', 'bounce']) {
+    fetch('assets/' + name + '.mp3')
+      .then((r) => r.arrayBuffer())
+      .then((a) => ac.decodeAudioData(a))
+      .then((b) => {
+        banks[name] = b
+        if (!['can', 'bounce'].includes(name)) loops[name] = layer(b, 'lowpass', 14500)
+      })
+      .catch(() => console.warn('Missing sound', name))
+  }
+  const motor = ac.createOscillator(),
+    motorLevel = ac.createGain()
+  motor.type = 'triangle'
+  motorLevel.gain.value = 0
+  motor.connect(motorLevel).connect(mix)
+  motor.start()
+  function one(source, vol, pan, life, wait = 0) {
+    const env = ac.createGain(),
+      start = ac.currentTime + wait
+    env.gain.setValueAtTime(0.00001, start)
+    env.gain.linearRampToValueAtTime(vol, start + 0.004)
+    env.gain.exponentialRampToValueAtTime(0.00001, start + life)
+    source.connect(env)
+    stereo(env, pan)
+    return start
+  }
+  function tone(hz, vol, duration, pan = 0, wait = 0, end = hz) {
+    const o = ac.createOscillator()
+    const start = one(o, vol, pan, duration, wait)
+    o.frequency.setValueAtTime(hz, start)
+    o.frequency.exponentialRampToValueAtTime(end, start + duration)
+    o.start(start)
+    o.stop(start + duration)
+  }
+  function hiss(freq, q, vol, length, pan = 0, wait = 0) {
+    const s = ac.createBufferSource(),
+      f = ac.createBiquadFilter()
+    f.type = 'bandpass'
+    f.frequency.value = freq
+    f.Q.value = q
+    s.buffer = noise
+    s.connect(f)
+    const start = one(f, vol, pan, length, wait)
+    s.start(start, Math.random(), length)
+  }
+  function sample(name, pan, level, rate = 1) {
+    if (!banks[name]) return
+    const s = ac.createBufferSource(),
+      g = ac.createGain()
+    s.buffer = banks[name]
+    s.playbackRate.value = rate
+    g.gain.value = level
+    s.connect(g)
+    stereo(g, pan)
+    s.start()
+  }
+  let lastCan = -1
+  function fx(event, pan = 0, strength = 1) {
+    const k = 0.94 + Math.random() * 0.12
+    switch (event) {
+      case 'can':
+        if (ac.currentTime - lastCan < 0.047) break
+        lastCan = ac.currentTime
+        sample('can', pan, 0.57 * strength, k)
+        tone(532 * k, 0.07 * strength, 0.27, pan)
+        break
+      case 'bounce':
+        sample('bounce', pan, 0.56 * strength, k * 0.9)
+        tone(148, 0.13 * strength, 0.16, pan, 0, 68)
+        break
+      case 'throw':
+        hiss(830, 0.66, 0.2, 0.24, pan)
+        break
+      case 'ring':
+        for (const f of [814, 1345, 2455]) tone(f * k, 0.049, 0.28, pan)
+        hiss(2770, 1, 0.22, 0.08, pan)
+        break
+      case 'swish':
+        hiss(3500, 0.74, 0.47, 0.32, pan)
+        break
+      case 'water':
+        hiss(2660, 0.83, 0.27, 0.48, pan)
+        for (let i = 0; i < 7; i++) {
+          const f = 300 + Math.random() * 730
+          tone(f, 0.032, 0.086, pan, i * 0.032, 1.74 * f)
+        }
+        break
+      case 'score':
+        tone(988, 0.095, 0.34, pan)
+        tone(1319, 0.072, 0.6, pan, 0.09)
+        break
+      case 'prize':
+        ;[659, 830, 988, 1318, 1661, 1976].forEach((hz, i) => tone(hz, 0.073, 0.68, 0, 0.09 * i))
+        break
+      case 'step':
+        hiss(446, 0.48, 0.24, 0.14, pan)
+        tone(82, 0.058, 0.14, pan, 0, 44)
+        break
+      case 'chain':
+        hiss(1620, 1.7, 0.31, 0.145, pan)
+        tone(277 * k, 0.046, 0.13, pan)
+        tone(987 * k, 0.024, 0.14, pan, 0.047)
+        hiss(3150, 1, 0.112, 0.09, -pan, 0.058)
+        break
+      case 'track':
+        for (const d of [0, 0.052]) {
+          tone(101 * k, 0.059 * strength, 0.104, pan, d, 58)
+          hiss(730, 1.25, 0.29 * strength, 0.081, pan, d)
+        }
+        break
+      case 'brake':
+        hiss(2760, 0.6, 0.44, 0.94)
+        tone(633, 0.037, 0.72, 0, 0, 272)
+        break
+      case 'start':
+        tone(746, 0.052, 0.33)
+        tone(987, 0.057, 0.39, 0, 0.15)
+        hiss(1470, 0.75, 0.21, 0.64, 0, 0.29)
+        break
+      case 'latch':
+        hiss(2480, 1, 0.37, 0.21)
+        tone(106, 0.18, 0.32, 0, 0, 46)
+        break
+    }
+  }
+  let dist = 0,
+    prev = '',
+    active = false,
+    ride = '',
+    lastCreak = 0
+  function play(on) {
+    if (active === on) return
+    active = on
+    target(mix.gain, on ? 1 : 0, 0.025)
+  }
+  function update({ a, t, v, onLift, dt, eye, right, ambient }) {
+    play(true)
+    const c = a.ref,
+      i = c?.idxAt(c.s),
+      type = a.name,
+      walk = a.kind === 'walk'
+    const launch = c?.launch && i >= c.sStop / c.ds && i < c.iCrest
+    const tower = type === 'Free Fall',
+      swing = type === 'Sky Swing',
+      wheel = type === 'Sky Wheel',
+      carousel = type === 'Carousel'
+    const phase = t % 24
+    const state = c
+      ? c.hold > 0
+        ? 'hold'
+        : i >= c.iBrake
+          ? 'brake'
+          : onLift
+            ? 'lift'
+            : 'run'
+      : tower
+        ? phase < 12
+          ? 'lift'
+          : phase < 15
+            ? 'locked'
+            : phase < 17.82
+              ? 'drop'
+              : 'brake'
+        : ''
+    if (ride !== type) {
+      dist = 0
+      prev = state
+      ride = type
+      lastCreak = t
+      if (c || tower) fx('start')
+    }
+    if (state !== prev) {
+      if (state === 'brake') fx('brake')
+      if (state === 'drop' || state === 'locked' || state === 'hold') fx('latch')
+      if (prev === 'hold' && state === 'run') fx('start')
+      dist = 0
+      prev = state
+    }
+    const speed = walk || a.kind === 'game' ? 0 : v
+    const fast = Math.min(speed / 36, 1),
+      lift = state === 'lift'
+    const motorOn = wheel || swing || carousel || lift
+    target(motor.frequency, (launch ? 85 : motorOn ? 59 : 34) + speed * (launch ? 7 : motorOn ? 3.9 : 1.19))
+    target(motorLevel.gain, Math.min(1, speed / 3) * (launch ? 0.048 : motorOn ? 0.02 : 0.014))
+    target(wind.g.gain, Math.min(1, speed / 28) * (0.21 + 0.02 * Math.sin(t * 3.7)))
+    target(wind.f.frequency, 210 + fast * 1600)
+    target(bearings.f.frequency, 59 + speed * 2.3)
+    target(bearings.g.gain, c ? Math.min(1, speed / 20) * 0.64 : motorOn ? 0.37 : 0.036)
+    target(friction.g.gain, c ? fast * (0.055 + 0.013 * Math.sin(t * 9)) : 0.002)
+    target(friction.f.frequency, 550 + fast * 1900)
+    dist += v * dt
+    const interval = walk ? 1.58 : lift ? 1.56 : 7.6
+    if (dist > interval) {
+      dist %= interval
+      const pan = 0.32 * Math.sin(t * 4.1)
+      if (walk) fx('step', pan)
+      else if (lift) fx('chain', pan)
+      else if (c) fx('track', pan, 0.4 + fast * 0.64)
+    }
+    if ((wheel || swing) && t - lastCreak > 2.17) {
+      const direction = Math.sin(t)
+      tone(wheel ? 385 : 665, 0.015, 0.33, direction, 0, wheel ? 302 : 748)
+      hiss(1224, 3, 0.06, 0.34, direction)
+      lastCreak = t
+    }
+    function local(name, x, z, vol, range, base, cutoff) {
+      const loop = loops[name]
+      if (!loop) return
+      const dx = x - eye.x,
+        dz = z - eye.z,
+        d = Math.hypot(dx, dz, eye.y - 1.6)
+      target(loop.g.gain, ambient * (base + vol / (1 + (d / range) ** 2)), 0.27)
+      target(loop.p.pan, (0.73 * (dx * right.x + dz * right.z)) / Math.max(1, d), 0.12)
+      target(loop.f.frequency, cutoff, 0.21)
+    }
+    local('carousel', 55, 110, 1.12, 21, 0, carousel ? 12500 : 3200)
+    local(
+      'crowd',
+      43,
+      -43,
+      0.55,
+      42,
+      swing ? 0.6 : walk ? 0.11 : 0.09,
+      walk || swing || a.kind === 'game' ? 9600 : 3700,
+    )
+    if (loops.rush) {
+      const rush = c ? Math.max(0, (v - 19) / 22) : tower && state === 'drop' ? v / 35 : 0
+      target(loops.rush.g.gain, ambient * rush * 0.215, 0.27)
+    }
+  }
+
+  return {
+    update,
+    fx,
+    play,
+    resume: () => ac.resume(),
+    mute: (m) => target(master.gain, m ? 0 : 0.86, 0.014),
+    loaded: () => Object.keys(banks),
+  }
+}

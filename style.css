@@ -532,7 +532,7 @@ p {
     left: 5vw;
     transform: none;
     top: max(8vh, 58px);
-    gap: 24px;
+    gap: 4.4vw;
   }
   #title {
     padding-bottom: 2vh;
@@ -661,5 +661,84 @@ p {
   .gauges {
     bottom: 12px;
     left: 12px;
+  }
+}
+
+#ambience {
+  width: 48%;
+}
+.gaming .gauges {
+  display: none;
+}
+.gaming #msg {
+  bottom: 52px;
+  font-size: 14px;
+  padding: 9px 15px;
+}
+#gameHelp {
+  position: absolute;
+  bottom: 23px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  text-shadow:
+    0 1px 4px #000,
+    0 1px 7px #000;
+  white-space: nowrap;
+}
+#hint.near {
+  cursor: pointer;
+  pointer-events: auto;
+  background: var(--accent);
+}
+@media (max-width: 1000px) and (min-width: 721px) {
+  nav {
+    left: 53%;
+    gap: 1.8vw;
+  }
+}
+@media (max-width: 720px) and (orientation: landscape) {
+  .brand {
+    font-size: 16px;
+  }
+  nav {
+    gap: 9px;
+    left: 51%;
+  }
+  nav button {
+    font-size: 11px;
+  }
+  .tools button {
+    min-width: 30px;
+    height: 30px;
+  }
+}
+@media (max-height: 600px) {
+  .gaming #msg {
+    bottom: 32px;
+    font-size: 12px;
+    padding: 6px 14px;
+  }
+  #gameHelp {
+    bottom: 10px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  .gaming #msg {
+    width: 90%;
+    bottom: 60px;
+  }
+  .gaming .top {
+    justify-content: space-between;
+  }
+  .gaming .top .tools {
+    width: auto;
+  }
+  .gaming .top strong {
+    display: none;
+  }
+  nav {
+    gap: 4vw;
   }
 }

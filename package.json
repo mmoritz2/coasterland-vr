@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/park.cjs && node tests/xr.cjs"
+    "test": "node tests/park.cjs && node tests/midway.cjs && node tests/xr.cjs"
   },
   "devDependencies": {
     "iwer": "2.9.2",

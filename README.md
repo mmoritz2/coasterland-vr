@@ -4,13 +4,13 @@
 
 ![Redline promotional art](assets/redline.webp)
 
-Coasterland is a browser-based 3D park with five roller coasters, four midway rides and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, procedural audio and track banking calculated from each route.
+Coasterland is a browser-based 3D park with five roller coasters, four classic park rides, four carnival games and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, location recordings, synthesized mechanical sounds and track banking calculated from each route.
 
 ## Headset
 
 1. Open the [game](https://mmoritz2.github.io/coasterland-vr/) in a WebXR browser such as Meta Quest Browser.
 2. Sit down facing forward, select a ride and press **Enter VR**. Accept the browser's immersive session prompt if it appears.
-3. Press the trigger to pause and open the ride menu. Aim at an option and pull the trigger again to select. Squeeze the grip to resume. Choose **Leave VR** to return to the browser.
+3. Squeeze the grip to pause and open the park menu. The trigger also opens it on rides. Aim at an option and pull the trigger again to select. Squeeze the grip to resume. Choose **Leave VR** to return to the browser.
 
 The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The high-speed rides include strong banking, drops and inversions. Stop if you feel uncomfortable. For lower rendering load, choose **Settings → Graphics → Performance** before entering VR. Walk with the left stick and snap-turn with the right stick in Explore mode.
 
@@ -26,6 +26,19 @@ The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The 
 
 **Park rides** offers Sky Wheel, Carousel, Free Fall and Sky Swing. Choose **Explore** to walk the paths. Riders can switch attractions from the menus without returning to the station.
 
+## Carnival games
+
+Choose **Carnival** in the selector or walk up to a booth along the entrance promenade and press **E**. In VR, use the trigger beside a booth to enter. Aim with the mouse, a finger or either tracked controller. Hold to see the flight path, then release to throw. Squeeze the grip to leave a game in VR.
+
+| Game | How to play | Prize |
+| --- | --- | --- |
+| Ring Toss | Land six rings on bottle necks. Watch the drifting guide. Gold bottles are worth 30 instead of 10. | Teddy at 50 points |
+| Can Smash | Throw four balls at three stacks. Hold longer to throw harder. Each toppled can earns 10. | Fox at 120 points |
+| Hoop Shot | Lead the moving hoop and release at rim height. You get six shots worth 20 points each. | Raccoon at 60 points |
+| Duck Pond | Aim just ahead of a duck and tap or pull the trigger to scoop. You get eight tries. Crowned ducks are worth 30. | Duck at 70 points |
+
+Prizes are virtual. Your best score and prize for each game stay in the current browser when local storage is available. Tap or pull the trigger after a round to replay. **Settings → Park ambience** adjusts the crowd, carousel and passing rides separately from impacts and ride machinery.
+
 ## Desktop
 
 Choose a ride and click **Ride now**. Drag the view to look around. Use **Skip lift** to jump to the first drop on a lift coaster.
@@ -33,7 +46,7 @@ Choose a ride and click **Ride now**. Drag the view to look around. Use **Skip l
 | Input | Action |
 | --- | --- |
 | 1 / 2 / 3 | Front seat, chase camera, aerial view |
-| Space / R | Pause or resume / restart the coaster |
+| Space / R | Pause or resume / restart the ride or game |
 | Tab / Esc | Next attraction / back to the selector |
 | M / C / F | Toggle sound / comfort vignette / fullscreen |
 | WASD or arrows / Shift | Walk / run in Explore |
@@ -51,11 +64,12 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-The tests write screenshots to `output/`. They exercise complete coaster circuits, other attractions, camera modes and emulated VR controller interactions. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
+The tests write screenshots to `output/`. They exercise complete coaster circuits, each carnival game, walk-up entry, replays, camera modes and emulated VR menu and throwing interactions. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
 
 ## Assets
 
-- Three.js r180, Inter and Anton are served locally. See their licenses in [assets](assets/).
+- Three.js r180, cannon-es 0.20.0, Inter and Anton are served locally. See their licenses in [assets](assets/).
 - [Alps Field](https://polyhaven.com/a/alps_field) by Andreas Mischok and [Grass Path 2](https://polyhaven.com/a/grass_path_2) from Poly Haven are CC0.
-- The promotional art and pine cutout were generated for Coasterland. The game synthesizes its sounds with Web Audio.
+- The promotional art, pine cutout, prize shelves and carousel frieze were generated for Coasterland.
+- Audio clips are trimmed and encoded from BigSoundBank CC0 field recordings. The park uses [Old merry-go-round](https://bigsoundbank.com/old-merry-go-round-s2674.html), [Attraction, flying chairs](https://bigsoundbank.com/attraction-flying-chairs-s1462.html) and [Rollercoaster, OzIris #1](https://bigsoundbank.com/rollercoaster-oziris-1-s1456.html). The games use [Tin can #3](https://bigsoundbank.com/tin-can-3-s0248.html) and [Ball Rebounds](https://bigsoundbank.com/ball-rebounds-s1045.html). Web Audio generates the other effects and mixes sounds as you move.
 

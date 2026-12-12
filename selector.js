@@ -1,3 +1,4 @@
+import { record } from './midway.js'
 const $ = (id) => document.getElementById(id)
 const paths = {
   full: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
@@ -31,6 +32,10 @@ const data = [
   ['Drop tower', 'Intense', 4, 'gold'],
   ['Chair swing', 'Mild', 2, 'day'],
   ['Free roam', 'On foot', 1, 'day'],
+  ['Ring Toss', 'Precision', 3, 'gold'],
+  ['Can Smash', 'Power', 2, 'day'],
+  ['Hoop Shot', 'Timing', 4, 'gold'],
+  ['Duck Pond', 'Timing', 2, 'day'],
 ]
 function meter(n) {
   return (
@@ -44,9 +49,9 @@ function stat(key, label, val, unit = '') {
 }
 export function setupSelector(list, start, vr, light) {
   let selected = 0
-  const groups = [[0, 1, 2, 3, 4], [5, 6, 7, 8], [9]]
-  const nav = ['coasters', 'flats', 'explore']
-  const group = (i) => (i < 5 ? 0 : i < 9 ? 1 : 2)
+  const groups = [[0, 1, 2, 3, 4], [5, 6, 7, 8], [9], [10, 11, 12, 13]]
+  const nav = ['coasters', 'flats', 'explore', 'games']
+  const group = (i) => (i < 5 ? 0 : i < 9 ? 1 : i === 9 ? 2 : 3)
   const picture = (i) => 'url(assets/' + (list[i].ref?.key || 'park' + (i === 9 ? 5 : i)) + '.webp)'
   const changeLight = () => light($('lighting').value === 'auto' ? data[selected][3] : $('lighting').value)
   function choose(i) {
@@ -60,18 +65,29 @@ export function setupSelector(list, start, vr, light) {
     $('name').textContent = a.name
     $('name').classList.toggle('wide', a.name.length > 7)
     $('art').style.backgroundImage = picture(i)
-    $('category').innerHTML = meter(n) + '<em>' + level + '</em><i></i>' + type
-    $('stats').innerHTML = r
-      ? stat('speed', 'Top speed', Math.round(r.vMax * 3.6), 'km/h') +
-        stat('height', 'Height', r.maxH, 'm') +
-        stat('loop', 'Inversions', r.inversions)
-      : index === 1
-        ? stat('height', 'Ride height', [48, 3, 54, 13][i - 5], 'm') +
-          stat('clock', 'Cycle', [52, 14, 24, 8][i - 5], 'sec')
-        : stat('loop', 'Coasters', 5) + stat('height', 'Park rides', 4)
-    $('launch').textContent = i === 9 ? 'Explore park' : 'Ride now'
+    $('category').innerHTML =
+      meter(n) +
+      '<em>' +
+      level +
+      '</em><i></i>' +
+      (index === 3 ? (record(a.id) >= a.goal ? '★ ' + a.prize + ' won' : 'Win a ' + a.prize) : type)
+    $('stats').innerHTML =
+      index === 3
+        ? stat('loop', a.unit, a.tries) +
+          stat('height', 'Target', a.goal, 'pts') +
+          stat('speed', 'Best', record(a.id), 'pts')
+        : r
+          ? stat('speed', 'Top speed', Math.round(r.vMax * 3.6), 'km/h') +
+            stat('height', 'Height', r.maxH, 'm') +
+            stat('loop', 'Inversions', r.inversions)
+          : index === 1
+            ? stat('height', 'Ride height', [48, 3, 54, 13][i - 5], 'm') +
+              stat('clock', 'Cycle', [52, 14, 24, 40][i - 5], 'sec')
+            : stat('loop', 'Coasters', 5) + stat('height', 'Park rides', 4)
+    $('launch').textContent = index === 3 ? 'Play now' : i === 9 ? 'Explore park' : 'Ride now'
     $('ride').disabled = false
-    $('sectionName').textContent = index === 1 ? 'Select ride' : 'Select coaster'
+    $('sectionName').textContent =
+      index === 3 ? 'Select game' : index === 1 ? 'Select ride' : 'Select coaster'
     $('picker').hidden = index === 2
     $('count').innerHTML = '<b>0' + (ids.indexOf(i) + 1) + '</b> / 0' + ids.length
     if ($('cards').dataset.group !== String(index)) {

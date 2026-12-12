@@ -1,3 +1,8 @@
+import { paving, promenade } from './promenade.js'
+import { games } from './booths.js'
+import { buildMidway } from './midway.js'
+import { createSound } from './sound.js'
+import { buildRides } from './attractions.js'
 import * as THREE from './assets/three.module.min.js'
 import { alpineValley, batch } from './landscape.js'
 import { newTracks } from './rides.js'
@@ -882,159 +887,8 @@ function buildCoaster(cfg) {
 const coasters = COASTERS.map(buildCoaster)
 
 // ---------------------------------------------------------------- flat rides
-function buildFerris(x, z) {
-  const R = 22,
-    H = 26,
-    n = 16
-  const g = new THREE.Group()
-  g.position.set(x, 0, z)
-  scene.add(g)
-  for (const sx of [-2.6, 2.6])
-    for (const sz of [-10, 10]) strut(V3(sx, 0, sz), V3(sx, H, 0), 0.45, MAT.navy, g)
-  for (const sx of [-2.6, 2.6]) box(4, 0.6, 24, sx, 0.3, 0, MAT.concrete, g)
-  cyl(0.5, 0.5, 7, 0, H, 0, MAT.steel, g, 10).rotation.z = Math.PI / 2
-  const wheel = new THREE.Group()
-  wheel.position.y = H
-  g.add(wheel)
-  for (const sx of [-1.6, 1.6]) {
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.32, 8, 72), MAT.steel)
-    rim.rotation.y = Math.PI / 2
-    rim.position.x = sx
-    rim.castShadow = true
-    wheel.add(rim)
-    const rim2 = new THREE.Mesh(new THREE.TorusGeometry(R * 0.35, 0.25, 8, 36), MAT.steel)
-    rim2.rotation.y = Math.PI / 2
-    rim2.position.x = sx
-    wheel.add(rim2)
-  }
-  const sg = new THREE.CylinderGeometry(0.11, 0.11, R, 6)
-  sg.translate(0, R / 2, 0)
-  const spokes = new THREE.InstancedMesh(sg, MAT.steel, n * 2)
-  const m = new THREE.Matrix4(),
-    q = new THREE.Quaternion()
-  for (let j = 0; j < n * 2; j++) {
-    const sx = j < n ? -1.6 : 1.6
-    q.setFromAxisAngle(X_AXIS, ((j % n) / n) * Math.PI * 2)
-    m.compose(V3(sx, 0, 0), q, V3(1, 1, 1))
-    spokes.setMatrixAt(j, m)
-  }
-  spokes.castShadow = true
-  wheel.add(spokes)
-  // open bench carriages with a high canopy: nothing sits between a rider's eyes and the view
-  const gondolas = []
-  const cols = [0xff5a2e, 0xffd23f, 0x35b0e8, 0x7bd389]
-  for (let j = 0; j < n; j++) {
-    const gg = new THREE.Group()
-    const col = lam(cols[j % 4])
-    cyl(0.08, 0.08, 0.5, 0, -0.15, 0, MAT.dark, gg, 6)
-    box(2.3, 0.12, 1.6, 0, -0.05, 0, col, gg) // canopy, well above head height
-    for (const px of [-1.05, 1.05]) box(0.08, 0.75, 0.08, px, -0.485, -0.8, MAT.dark, gg)
-    box(2.2, 0.14, 1.7, 0, -1.62, 0, MAT.dark, gg) // floor
-    box(2.2, 0.72, 0.12, 0, -1.22, -0.82, col, gg) // bench back
-    box(2.0, 0.12, 0.55, 0, -1.32, -0.35, MAT.dark, gg) // bench
-    box(0.1, 0.42, 1.7, 1.05, -1.38, 0, col, gg)
-    box(0.1, 0.42, 1.7, -1.05, -1.38, 0, col, gg)
-    box(2.2, 0.09, 0.09, 0, -1.12, 0.82, MAT.steel, gg) // lap bar
-    g.add(gg)
-    gondolas.push(gg)
-  }
-  // sitting on the bench of gondola 0, looking out over the lap bar across the park
-  const seat = seatMarker(gondolas[0], 0, -0.78, -0.3, Math.PI)
-  return { wheel, gondolas, R, H, n, seat }
-}
-function buildCarousel(x, z) {
-  const g = new THREE.Group()
-  g.position.set(x, 0, z)
-  scene.add(g)
-  cyl(8.2, 8.6, 0.7, 0, 0.35, 0, MAT.cream, g, 32)
-  const spin = new THREE.Group()
-  spin.position.y = 0.7
-  g.add(spin)
-  cyl(7.4, 7.4, 0.3, 0, 0.15, 0, MAT.wood, spin, 32)
-  cyl(0.5, 0.6, 6.5, 0, 3.4, 0, MAT.yellow, spin, 10)
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(8.8, 3.4, 16), MAT.red)
-  roof.position.y = 8.2
-  roof.castShadow = true
-  spin.add(roof)
-  cyl(8.8, 8.8, 0.5, 0, 6.6, 0, MAT.cream, spin, 32)
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 8), MAT.yellow)
-  ball.position.y = 10.2
-  spin.add(ball)
-  const horses = []
-  const cols = [0xffffff, 0x35b0e8, 0xff5a2e, 0x7bd389, 0xffd23f, 0xe8b0e0]
-  for (let j = 0; j < 12; j++) {
-    const a = (j / 12) * Math.PI * 2
-    const r = 5.6
-    const hx = Math.cos(a) * r,
-      hz = Math.sin(a) * r
-    cyl(0.06, 0.06, 6.3, hx, 3.3, hz, MAT.yellow, spin, 6)
-    const h = new THREE.Group()
-    h.position.set(hx, 1.3, hz)
-    h.rotation.y = -a
-    const mat = lam(cols[j % 6])
-    box(0.5, 0.6, 1.3, 0, 0, 0, mat, h)
-    box(0.32, 0.5, 0.45, 0, 0.45, -0.6, mat, h)
-    box(0.28, 0.3, 0.5, 0, 0.7, -0.78, mat, h)
-    for (const lx of [-0.15, 0.15])
-      for (const lz of [-0.45, 0.45]) box(0.12, 0.6, 0.12, lx, -0.55, lz, mat, h)
-    spin.add(h)
-    horses.push({ m: h, ph: j * 0.9 })
-  }
-  // sitting on horse 0 ahead of its brass pole, facing the way it travels
-  const seat = seatMarker(horses[0].m, 0, 1.1, -0.32, 0)
-  return { spin, horses, seat }
-}
-function buildDropTower(x, z) {
-  const g = new THREE.Group()
-  g.position.set(x, 0, z)
-  scene.add(g)
-  cyl(5, 5.5, 1.2, 0, 0.6, 0, MAT.concrete, g, 24)
-  cyl(1.1, 1.4, 64, 0, 32, 0, MAT.steel, g, 12)
-  box(4, 3, 4, 0, 65, 0, MAT.red, g)
-  const car = new THREE.Group()
-  g.add(car)
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.9, 10, 28), MAT.red)
-  ring.rotation.x = Math.PI / 2
-  ring.castShadow = true
-  car.add(ring)
-  cyl(1.6, 1.6, 2.4, 0, 0.6, 0, MAT.dark, car, 12)
-  for (let j = 0; j < 12; j++) {
-    const a = (j / 12) * Math.PI * 2
-    box(0.9, 1.4, 0.6, Math.cos(a) * 3.6, 1.3, Math.sin(a) * 3.6, lam(0x1b2a44), car).rotation.y = -a
-  }
-  const seat = seatMarker(car, 3.6, 2.0, 0, -Math.PI / 2) // outward-facing seat, a = 0
-  return { car, seat }
-}
-function buildSwing(x, z) {
-  const g = new THREE.Group()
-  g.position.set(x, 0, z)
-  scene.add(g)
-  cyl(4, 4.5, 0.8, 0, 0.4, 0, MAT.concrete, g, 24)
-  cyl(0.5, 0.7, 13, 0, 6.5, 0, MAT.steel, g, 10)
-  const top = new THREE.Group()
-  top.position.y = 13
-  g.add(top)
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(4.2, 2.2, 16), MAT.yellow)
-  cone.position.y = 1.2
-  cone.castShadow = true
-  top.add(cone)
-  cyl(4.2, 4.2, 0.5, 0, -0.1, 0, MAT.red, top, 24)
-  const cols = [0xff5a2e, 0x35b0e8, 0x7bd389, 0xe8b0e0]
-  for (let j = 0; j < 12; j++) {
-    const a = (j / 12) * Math.PI * 2
-    const from = V3(Math.cos(a) * 3.8, -0.3, Math.sin(a) * 3.8),
-      to = V3(Math.cos(a) * 9, -7.5, Math.sin(a) * 9)
-    strut(from, to, 0.05, MAT.dark, top)
-    box(0.8, 0.45, 0.8, to.x, to.y - 0.3, to.z, lam(cols[j % 4]), top).rotation.y = -a
-  }
-  const seat = seatMarker(top, 9, -7.2, 0, 0) // chair at a = 0, facing the way it travels
-  return { top, seat }
-}
-const ferris = buildFerris(-92, 100),
-  carousel = buildCarousel(55, 110),
-  tower = buildDropTower(152, 122),
-  swing = buildSwing(152, 40)
-
+const flatRides = buildRides(scene, towerY)
+const [ferris, carousel, tower, swing] = flatRides.rides
 function towerY(tt) {
   const c = tt % 24
   if (c < 12) {
@@ -1055,6 +909,7 @@ function towerMsg(tt) {
 }
 
 // ---------------------------------------------------------------- paths, plaza, entrance, stalls, lamps
+promenade(scene)
 const PATHS = [
   [-155, -125, 42, -100, 6],
   [42, -100, 42, -80, 7],
@@ -1071,20 +926,23 @@ const PATHS = [
 for (const [x1, z1, x2, z2, w] of PATHS) {
   const dx = x2 - x1,
     dz = z2 - z1
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, Math.hypot(dx, dz)), MAT.asphalt)
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(w, 0.08, Math.hypot(dx, dz)),
+    paving(w, Math.hypot(dx, dz)),
+  )
   m.position.set((x1 + x2) / 2, 0.04, (z1 + z2) / 2)
   m.rotation.y = Math.atan2(dx, dz)
   m.receiveShadow = true
   scene.add(m)
 }
-const plaza = new THREE.Mesh(new THREE.CircleGeometry(30, 48), MAT.concrete)
+const plaza = new THREE.Mesh(new THREE.CircleGeometry(30, 48), paving(60, 60))
 plaza.rotation.x = -Math.PI / 2
 plaza.position.set(55, 0.07, 110)
 plaza.receiveShadow = true
 scene.add(plaza)
 ;(function fountain() {
   const g = new THREE.Group()
-  g.position.set(55, 0, 110)
+  g.position.set(71, 0, 110)
   scene.add(g)
   cyl(5, 5.4, 0.9, 0, 0.45, 0, MAT.white, g, 24)
   const w = new THREE.Mesh(new THREE.CircleGeometry(4.6, 24), lam(0x5aa5e0))
@@ -1140,6 +998,7 @@ scene.add(plaza)
 ;(function lamps() {
   const spots = []
   for (let z = -70; z <= 100; z += 20) {
+    if (z === -50) continue
     spots.push([36, z], [48, z])
   }
   for (let j = 0; j < 8; j++) {
@@ -1189,6 +1048,7 @@ function nearTrack(x, z, r) {
   return false
 }
 const ZONES = [
+  ...games.map((g) => [g.x, g.z, 12]),
   [55, 110, 38],
   [-92, 100, 36],
   [152, 122, 12],
@@ -1205,12 +1065,9 @@ function blocked(x, z) {
 }
 valley.plant(blocked, rand)
 batch(scene)
-for (const g of ferris.gondolas) batch(g)
-for (const { m } of carousel.horses) batch(m)
-batch(tower.car)
-batch(swing.top)
+
 const people = (function () {
-  const n = 96
+  const n = 80
   function capsule(x, y, z, r, h) {
     return new THREE.CapsuleGeometry(r, h, 2, 6).translate(x, y, z)
   }
@@ -1222,15 +1079,23 @@ const people = (function () {
     capsule(0, 1.584, 0, 0.137, 0.07),
     ...[-0.227, 0.227].map((x) => capsule(x, 0.866, 0, 0.054, 0.218)),
   ])
-  const pants = mergeGeos([
-    capsule(0, 0.8, 0, 0.17, 0.08),
-    ...[-0.096, 0.096].flatMap((x) => [
-      capsule(x, 0.47, 0, 0.086, 0.67),
-      bx(0.164, 0.11, 0.27, x, 0.117, 0.046),
-    ]),
-  ])
-  const legs = new THREE.InstancedMesh(pants, MAT.dark, n)
-  scene.add(legs)
+  const cap = mergeGeos([capsule(0, 1.682, 0, 0.143, 0.012), bx(0.245, 0.028, 0.17, 0, 1.646, 0.122)])
+  const hats = new THREE.InstancedMesh(cap, lam(0xffffff), n)
+  const pants = mergeGeos([capsule(0, -0.341, 0, 0.082, 0.554), bx(0.154, 0.11, 0.256, 0, -0.67, 0.046)])
+  const legs = new THREE.InstancedMesh(pants, MAT.dark, n * 2)
+  const q = new THREE.Quaternion(),
+    bodyMatrix = new THREE.Matrix4()
+  function stride(i, x, z, sp, t) {
+    const step = sp ? Math.sin(t * Math.abs(sp) * 6.7 + i) * 0.42 : 0
+    for (let j = 0; j < 2; j++) {
+      q.setFromAxisAngle(X_AXIS, j ? step : -step)
+      if (sp < 0) q.premultiply(backwards)
+      bodyMatrix.compose(V3(x + (j ? 0.094 : -0.094), 0.81, z), q, V3(1, 1, 1))
+      legs.setMatrixAt(i * 2 + j, bodyMatrix)
+    }
+  }
+  const backwards = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, Math.PI)
+  scene.add(legs, hats)
   const bodies = new THREE.InstancedMesh(bg, lam(0xffffff), n),
     heads = new THREE.InstancedMesh(hg, lam(0xe8b894), n)
   const list = []
@@ -1247,11 +1112,11 @@ const people = (function () {
       walk = true
       sp = rand(0.6, 1.2) * (Math.random() < 0.5 ? 1 : -1)
     } else if (i < 62) {
-      const a = rand(0, 6.3),
-        r = rand(7, 26)
+      const a = rand(0.55, 5.73),
+        r = rand(11, 24)
       x = 55 + Math.cos(a) * r
       z = 110 + Math.sin(a) * r
-    } else if (i < 80) {
+    } else if (i < 72) {
       x = rand(-4, 4) + (Math.random() < 0.5 ? -7 : 7)
       z = rand(-32, 10)
     } else {
@@ -1262,14 +1127,16 @@ const people = (function () {
     col.setHSL(rand(0, 1), 0.56, rand(0.22, 0.54))
     heads.setColorAt(i, new THREE.Color().setScalar(rand(0.28, 1)))
     bodies.setColorAt(i, col)
-    m.compose(V3(x, 0, z), qI, V3(1, 1, 1))
+    hats.setColorAt(i, col.multiplyScalar(0.65))
+    m.compose(V3(x, 0, z), sp < 0 ? backwards : qI, V3(1, 1, 1))
+    hats.setMatrixAt(i, m)
+    stride(i, x, z, sp, 0)
     bodies.setMatrixAt(i, m)
     heads.setMatrixAt(i, m)
-    legs.setMatrixAt(i, m)
   }
-  bodies.castShadow = true
+  bodies.castShadow = false
   scene.add(bodies, heads)
-  return { bodies, heads, legs, list }
+  return { bodies, heads, legs, list, hats, stride, backwards }
 })()
 
 // ---------------------------------------------------------------- comfort vignette (child of the rider camera, so it follows the headset)
@@ -1289,88 +1156,37 @@ vig.renderOrder = 999
 vig.frustumCulled = false
 riderCam.add(vig)
 
-// ---------------------------------------------------------------- audio (procedural)
-let AC = null,
-  AU = null,
+let sound,
   muted = false
-function initAudio() {
-  if (AC) return
+let ambient = 0.8
+function initSound() {
   try {
-    AC = new (window.AudioContext || window.webkitAudioContext)()
-    const master = AC.createGain()
-    master.gain.value = muted ? 0 : 0.9
-    master.connect(AC.destination)
-    const len = AC.sampleRate * 2
-    const buf = AC.createBuffer(1, len, AC.sampleRate)
-    const d = buf.getChannelData(0)
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
-    const mk = (freq) => {
-      const s = AC.createBufferSource()
-      s.buffer = buf
-      s.loop = true
-      const f = AC.createBiquadFilter()
-      f.type = 'lowpass'
-      f.frequency.value = freq
-      const g = AC.createGain()
-      g.gain.value = 0
-      s.connect(f).connect(g).connect(master)
-      s.start()
-      return { f, g }
-    }
-    const drive = AC.createOscillator(),
-      driveGain = AC.createGain()
-    drive.type = 'triangle'
-    driveGain.gain.value = 0
-    drive.connect(driveGain).connect(master)
-    drive.start()
-    AU = { master, buf, wind: mk(300), rumble: mk(110), drive, driveGain, clankAt: 0, joint: 0 }
-  } catch (e) {
-    AC = null
+    sound ??= createSound()
+    sound.mute(muted)
+    sound.resume()
+  } catch {
+    /* Keep the park playable without audio output. */
   }
 }
-function clank(gain = 0.5) {
-  if (!AC || muted) return
-  const s = AC.createBufferSource()
-  s.buffer = AU.buf
-  const f = AC.createBiquadFilter()
-  f.type = 'bandpass'
-  f.frequency.value = 800 + Math.random() * 500
-  f.Q.value = 9
-  const g = AC.createGain()
-  const t0 = AC.currentTime
-  g.gain.setValueAtTime(gain, t0)
-  g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.08)
-  s.connect(f).connect(g).connect(AU.master)
-  s.start(t0, Math.random() * 1.5, 0.1)
-}
-function updateAudio(v, onLift, dt) {
-  if (!AC) return
-  const t0 = AC.currentTime
-  const on = muted ? 0 : 1
-  const c = cur().ref
-  const launching = c?.launch && c.idxAt(c.s) < c.iCrest
-  AU.drive.frequency.setTargetAtTime((launching ? 70 : 32) + v * (launching ? 7 : 1.25), t0, 0.08)
-  AU.driveGain.gain.setTargetAtTime(on * Math.min(v / 12, 1) * (launching ? 0.066 : 0.022), t0, 0.06)
-  if (c && !onLift && v > 5) {
-    AU.joint += v * dt
-    if (AU.joint > 8) {
-      AU.joint -= 8
-      clank(0.085)
-    }
+const effect = (...args) => sound?.fx(...args)
+const listenerRight = V3()
+function updateAudio(a, v, onLift, dt) {
+  if (!sound) return
+  if (paused || menu.open || document.hidden || !title.hidden) {
+    sound.play(false)
+    return
   }
-  AU.wind.g.gain.setTargetAtTime(on * clamp((v - 4) / 26, 0, 1) * 0.55, t0, 0.08)
-  AU.wind.f.frequency.setTargetAtTime(220 + v * 45, t0, 0.1)
-  AU.rumble.g.gain.setTargetAtTime(on * clamp(v / 28, 0, 1) * (onLift ? 0.12 : 0.45), t0, 0.08)
-  if (onLift) {
-    AU.clankAt -= dt
-    if (AU.clankAt <= 0) {
-      clank()
-      AU.clankAt = 0.42
-    }
-  }
+  const camera = inXR || view === 'rider' ? riderCam : freeCam
+  camera.updateWorldMatrix(true, false)
+  listenerRight.setFromMatrixColumn(camera.matrixWorld, 0)
+  sound.update({ a, v, onLift, dt, t: t - flatEpoch, eye: rig.position, right: listenerRight, ambient })
 }
-
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) sound?.play(false)
+})
+$('ambience').oninput = (e) => (ambient = Number(e.target.value) / 100)
 // ---------------------------------------------------------------- attractions
+const midway = buildMidway(scene, effect)
 const ATTRACTIONS = [
   ...coasters.map((ref) => ({
     name: ref.name,
@@ -1383,6 +1199,7 @@ const ATTRACTIONS = [
   { name: 'Free Fall', kind: 'flat', marker: () => tower.seat, sub: 'Drop tower · 54 m', msg: towerMsg },
   { name: 'Sky Swing', kind: 'flat', marker: () => swing.seat, sub: 'Chair swing' },
   { name: 'Walk the park', kind: 'walk', sub: 'Explore on foot' },
+  ...games,
 ]
 let current = 0
 const cur = () => ATTRACTIONS[current]
@@ -1510,6 +1327,12 @@ function updateWalk(dt) {
     walkPos.x = clamp(walkPos.x, -380, 410)
     walkPos.z = clamp(walkPos.z, -260, 255)
   }
+  for (const g of games) {
+    if (Math.abs(walkPos.z - g.z) < 2.88 && Math.abs(walkPos.x - g.x) < 4.4) {
+      if (g.x < 42 && walkPos.x < g.x - 0.36) walkPos.x = g.x - 0.36
+      if (g.x > 42 && walkPos.x > g.x + 0.36) walkPos.x = g.x + 0.36
+    }
+  }
   const eye = inXR ? 1.6 : 1.7
   rig.position.set(walkPos.x, eye, walkPos.z)
   if (inXR) rig.quaternion.setFromAxisAngle(Y_AXIS, walkYaw)
@@ -1530,22 +1353,19 @@ function placeRig(dt) {
     mk.matrixWorld.decompose(tmpP, tmpQ, tmpS)
     rig.position.copy(tmpP)
     rig.quaternion.copy(tmpQ)
+  } else if (a.kind === 'game') {
+    midway.place(
+      rig,
+      inXR ? 0 : Math.max(0, 1.85 / (riderCam.aspect * Math.tan((riderCam.fov * Math.PI) / 360)) - 2.5),
+    )
   } else {
     if (!menu.open && !paused) updateWalk(dt)
   }
 }
 // every ride's motion is a pure function of ride time, which is what lets flatKin difference it
+let flatEpoch = 0
 function updateRides(tt) {
-  const fa = tt * 0.12
-  ferris.wheel.rotation.x = fa
-  for (let j = 0; j < ferris.n; j++) {
-    const a = fa + (j / ferris.n) * Math.PI * 2
-    ferris.gondolas[j].position.set(0, ferris.H + ferris.R * Math.cos(a), ferris.R * Math.sin(a))
-  }
-  carousel.spin.rotation.y = tt * 0.45
-  for (const h of carousel.horses) h.m.position.y = 1.3 + 0.35 * Math.sin(tt * 2.2 + h.ph)
-  tower.car.position.y = towerY(tt)
-  swing.top.rotation.y = tt * 0.75
+  flatRides.update(tt - flatEpoch)
 }
 function updatePark(dt) {
   updateRides(t)
@@ -1555,14 +1375,19 @@ function updatePark(dt) {
   people.list.forEach((p, i) => {
     if (!p.walk) return
     const z = -70 + ((((p.z0 + 70 + t * p.sp) % 175) + 175) % 175)
-    m.compose(tmpL.set(p.x, 0, z), qI, V3(1, 1, 1))
+    m.compose(
+      tmpL.set(p.x, 0.036 * Math.abs(Math.sin(t * Math.abs(p.sp) * 6.7 + i)), z),
+      p.sp < 0 ? people.backwards : qI,
+      V3(1, 1, 1),
+    )
     people.bodies.setMatrixAt(i, m)
     people.heads.setMatrixAt(i, m)
-    people.legs.setMatrixAt(i, m)
+    people.stride(i, p.x, z, p.sp, t)
+    people.hats.setMatrixAt(i, m)
     dirty = true
   })
   if (dirty) {
-    people.bodies.instanceMatrix.needsUpdate = true
+    people.bodies.instanceMatrix.needsUpdate = people.hats.instanceMatrix.needsUpdate = true
     people.heads.instanceMatrix.needsUpdate = people.legs.instanceMatrix.needsUpdate = true
   }
 }
@@ -1613,6 +1438,23 @@ const menu = {
 const controllers = [],
   rays = []
 const raycaster = new THREE.Raycaster()
+let heldBy = null,
+  activeHand = null
+function controllerAim(c) {
+  if (!c?.visible) return false
+  c.updateWorldMatrix(true, false)
+  raycaster.set(
+    tmpP.setFromMatrixPosition(c.matrixWorld),
+    tmpT.set(0, 0, -1).transformDirection(c.matrixWorld),
+  )
+  return midway.aimRay(raycaster.ray)
+}
+function playNearby() {
+  const near = midway.nearby(walkPos)
+  if (cur().kind !== 'walk' || !near || paused) return false
+  selectAttraction(ATTRACTIONS.indexOf(near))
+  return true
+}
 function buildMenu() {
   const canvas = document.createElement('canvas')
   canvas.width = 1024
@@ -1645,18 +1487,41 @@ function buildMenu() {
     c.add(ray)
     c.addEventListener('selectstart', () => {
       if (!menu.open) {
+        if (cur().kind === 'game') {
+          if (heldBy === null && (controllerAim(c) || midway.phase === 'over')) {
+            heldBy = activeHand = c
+            midway.press()
+          }
+          return
+        }
+        if (playNearby()) return
         openMenu()
         return
       }
       const row = hit(c)
-      if (row === 10) {
+      if (row === ATTRACTIONS.length) {
         setComfort(!comfort)
         drawMenu()
-      } else if (row === 11) renderer.xr.getSession()?.end()
+      } else if (row === ATTRACTIONS.length + 1) renderer.xr.getSession()?.end()
       else if (row >= 0) {
         selectAttraction(row)
         closeMenu()
       } else closeMenu()
+    })
+    c.addEventListener('selectend', () => {
+      if (heldBy === c) {
+        if (!menu.open && cur().kind === 'game') {
+          controllerAim(c)
+          midway.release()
+        }
+        heldBy = null
+      }
+    })
+    c.addEventListener('disconnected', () => {
+      if (heldBy === c) {
+        heldBy = null
+        midway.cancel()
+      }
     })
     c.addEventListener('squeezestart', () => (menu.open ? closeMenu() : openMenu()))
     rig.add(c)
@@ -1678,18 +1543,25 @@ function drawMenu() {
   g.fillText('Grip to resume', 782, 74)
   menu.rows.forEach((name, i) => {
     const x = 24 + (i % 2) * 496,
-      y = 116 + Math.floor(i / 2) * 126
+      y = 116 + Math.floor(i / 2) * 96
     g.fillStyle = menu.hover & (1 << i) ? '#d84119' : i === current ? '#40516a' : '#1c2a3b'
-    g.fillRect(x, y, 478, 112)
+    g.fillRect(x, y, 478, 89)
     g.fillStyle = 'white'
-    g.font = 'bold 39px Arial'
-    g.fillText(i === 10 ? 'Comfort ' + (comfort ? 'on' : 'off') : name, x + 24, y + 52)
-    g.font = '28px Arial'
-    g.fillText(ATTRACTIONS[i]?.sub ?? (i === 10 ? 'Toggle vignette' : 'Return to screen'), x + 24, y + 89)
+    g.font = 'bold 33px Arial'
+    g.fillText(i === ATTRACTIONS.length ? 'Comfort ' + (comfort ? 'on' : 'off') : name, x + 24, y + 40)
+    g.font = '25px Arial'
+    g.fillText(
+      ATTRACTIONS[i]?.sub ?? (i === ATTRACTIONS.length ? 'Toggle vignette' : 'Return to screen'),
+      x + 24,
+      y + 73,
+      440,
+    )
   })
   menu.tex.needsUpdate = true
 }
 function openMenu() {
+  heldBy = null
+  midway.cancel()
   menu.mesh.position.copy(riderCam.position).add(tmpT.set(0, 0, -1.15).applyQuaternion(riderCam.quaternion))
   menu.mesh.quaternion.copy(riderCam.quaternion)
   menu.open = menu.mesh.visible = true
@@ -1714,11 +1586,17 @@ function hit(c) {
   if (!h) return -1
   const x = h.uv.x * 1024 - 24,
     y = (1 - h.uv.y) * 896 - 116
-  if (x < 0 || x >= 992 || y < 0 || y >= 756 || x % 496 > 478 || y % 126 > 112) return -1
-  return 2 * Math.floor(y / 126) + Math.floor(x / 496)
+  if (x < 0 || x >= 992 || y < 0 || y >= 768 || x % 496 > 478 || y % 96 > 89) return -1
+  return 2 * Math.floor(y / 96) + Math.floor(x / 496)
 }
 function updatePointer() {
-  if (!menu.open) return
+  if (!menu.open) {
+    if (cur().kind === 'game') {
+      const hand = heldBy || activeHand || controllers.find((c) => c.visible)
+      if (!controllerAim(hand)) controllers.some(controllerAim)
+    }
+    return
+  }
   const row = controllers.map(hit).reduce((mask, i) => (i < 0 ? mask : mask | (1 << i)), 0)
   if (menu.hover !== row) {
     menu.hover = row
@@ -1741,6 +1619,19 @@ function updateHUD() {
   const ride = cur().ref
   tSkip.hidden = !ride || ride.launch || ride.idxAt(ride.s) >= ride.iCrest
   const a = cur()
+  if (a.kind === 'game') {
+    trackBar.hidden = true
+    $('gameHelp').hidden = midway.phase === 'over' || paused
+    const text = paused ? 'Paused' : midway.phase === 'over' ? '' : a.hint
+    msgEl.textContent = text
+    msgEl.classList.toggle('on', !!text)
+    return
+  }
+  if (a.kind === 'walk') {
+    const near = midway.nearby(walkPos)
+    hintEl.textContent = near ? 'E  ·  Play ' + near.name : 'WASD to walk · Drag to look'
+    hintEl.classList.toggle('near', !!near)
+  }
   let speed, alt, gForce, message
   if (a.kind === 'coaster') {
     const c = a.ref,
@@ -1755,7 +1646,7 @@ function updateHUD() {
     speed = (a.kind === 'walk' ? walkSpeed : hudSpeed) * 3.6
     alt = Math.max(0, rig.position.y - (a.kind === 'walk' ? 1.7 : 1.2))
     gForce = a.kind === 'walk' ? 1 : hudG
-    message = a.kind === 'walk' ? '' : a.msg ? a.msg(t) : ''
+    message = a.kind === 'walk' ? '' : a.msg ? a.msg(t - flatEpoch) : ''
     trackBar.hidden = true
   }
   spdEl.textContent = Math.round(speed)
@@ -1785,13 +1676,14 @@ function tick(step) {
   placeRig(dt)
   updateCameras(dt)
   if (inXR) updatePointer()
+  if (a.kind === 'game' && !paused && !menu.open) midway.update(dt)
   let v = 0,
     onLift = false
   if (a.kind === 'coaster') {
     v = a.ref.v
     onLift = a.ref.onLift(a.ref.idxAt(a.ref.s))
   } else v = a.kind === 'walk' ? walkSpeed : hudSpeed
-  updateAudio(paused || menu.open ? 0 : v, onLift && !paused && !menu.open, dt)
+  if (step === undefined || step === 0) updateAudio(a, v, onLift, dt)
   let wantK = 0
   if (comfort && !menu.open && (view === 'rider' || inXR)) {
     if (a.kind === 'coaster')
@@ -1804,6 +1696,8 @@ function tick(step) {
   updateHUD()
   if (step !== undefined && step !== 0) return
   const eye = inXR || view === 'rider' ? rig.position : freeCam.position
+  midway.detail(eye)
+  flatRides.detail(eye)
   for (const c of coasters) c.detail(eye)
   renderer.render(scene, inXR || view === 'rider' ? riderCam : freeCam)
 }
@@ -1815,15 +1709,27 @@ const title = $('title'),
   tSkip = $('tSkip')
 const selector = setupSelector(ATTRACTIONS, startRide, enterVR, valley.light)
 function setView(vw) {
+  if (cur().kind === 'game' && title.hidden) vw = 'rider'
   view = vw
   tView.textContent = { rider: 'Front', chase: 'Chase', park: 'Aerial' }[vw]
   if (vw === 'chase') chasePos.copy(rig.position).add(tmpO.set(0, 6, -12))
 }
 function setPaused(value) {
+  if (value) {
+    midway.cancel()
+    heldBy = null
+  }
   paused = value
   $('tPause').innerHTML = icon(value ? 'play' : 'pause')
   $('tPause').title = value ? 'Resume' : 'Pause'
   hudTick = 3
+}
+function frameCamera() {
+  if (inXR) return
+  // The fixed booth view faces a solid prize wall. Cull the park behind it.
+  riderCam.far = cur().kind === 'game' ? 16 : 2600
+  riderCam.fov = cur().kind === 'game' ? (innerWidth / innerHeight < 0.95 ? 70 : 56) : 78
+  riderCam.updateProjectionMatrix()
 }
 function selectAttraction(i, fromTitle = false) {
   const a = ATTRACTIONS[i]
@@ -1839,16 +1745,37 @@ function selectAttraction(i, fromTitle = false) {
     walkStarted = true
     setView('rider')
   }
+  if (a.kind === 'flat') flatEpoch = t
   current = i
+  const game = a.kind === 'game'
+  heldBy = activeHand = drag = null
+  midway.begin(game ? a.id : -1, inXR)
+  frameCamera()
+  if (game) {
+    setView('rider')
+    pitch = a.id === 2 ? 0.043 : -0.088
+  }
+  hud.classList.toggle('gaming', game)
+  tView.hidden = $('tComfort').hidden = game
+  $('gameHelp').hidden = !game
+  $('gameHelp').textContent =
+    a.id === 3
+      ? 'Tap to scoop'
+      : a.id === 1
+        ? 'Hold to throw harder · Release to throw'
+        : 'Hold to preview · Release to throw'
+  renderer.domElement.style.cursor = game ? 'crosshair' : ''
   selector.choose(i)
   $('rideName').textContent = a.name
-  $('tSwitch').title = 'Next Â· ' + ATTRACTIONS[(i + 1) % ATTRACTIONS.length].name
+  $('tSwitch').title = 'Next · ' + ATTRACTIONS[(i + 1) % ATTRACTIONS.length].name
   hintEl.hidden = a.kind !== 'walk'
   tSkip.hidden = !a.ref || a.ref.launch
   lastMsg = ''
   msgEl.classList.remove('on')
   hudSpeed = walkSpeed = 0
   hudG = 1
+  if (a.kind === 'flat' && !inXR) pitch = i === 7 ? -0.46 : -0.15
+  if (i === 6 && !inXR) yaw = 0.43
   if (a.ref) {
     a.ref.reset(1.5)
     a.ref.laps = 0
@@ -1857,10 +1784,7 @@ function selectAttraction(i, fromTitle = false) {
   setPaused(false)
   drawMenu()
 }
-function initSound() {
-  initAudio()
-  if (AC?.state === 'suspended') AC.resume()
-}
+
 function startRide(i) {
   initSound()
   title.hidden = true
@@ -1870,10 +1794,12 @@ function startRide(i) {
   clock.getDelta()
 }
 function showMenu() {
+  midway.cancel()
+  heldBy = null
   title.hidden = false
   hud.hidden = true
   selector.choose(current)
-  updateAudio(0, false, 0)
+  sound?.play(false)
   setView('park')
 }
 function setMuted(m) {
@@ -1882,7 +1808,7 @@ function setMuted(m) {
     $(id).innerHTML = icon(m ? 'mute' : 'sound')
     $(id).title = m ? 'Enable sound (M)' : 'Mute (M)'
   }
-  if (AU) AU.master.gain.setTargetAtTime(m ? 0 : 0.9, AC.currentTime, 0.02)
+  sound?.mute(m)
 }
 function setComfort(c) {
   comfort = c
@@ -1908,6 +1834,7 @@ $('quality').onchange = () => {
   renderer.shadowMap.enabled = !lite
   renderer.shadowMap.needsUpdate = true
 }
+hintEl.onclick = playNearby
 $('tMenu').onclick = showMenu
 $('tSwitch').onclick = () => selectAttraction((current + 1) % ATTRACTIONS.length)
 $('tPause').onclick = () => setPaused(!paused)
@@ -1937,7 +1864,11 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'Enter' && !e.target.closest('button')) startRide(selector.selected)
     return
   }
-  if (e.key === 'Escape') showMenu()
+  if (e.key === 'Escape') {
+    showMenu()
+    return
+  }
+  if (e.code === 'KeyE') playNearby()
   if (e.key === '1') setView('rider')
   if (e.key === '2') setView('chase')
   if (e.key === '3') setView('park')
@@ -1958,26 +1889,59 @@ window.addEventListener('keyup', (e) => {
 })
 window.addEventListener('blur', () => {
   for (const k in keys) keys[k] = false
+  if (!inXR) {
+    drag = heldBy = null
+    midway.cancel()
+  }
 })
 let drag = null
+function pointerAim(e) {
+  if (cur().kind !== 'game' || inXR) return false
+  if (!paused) {
+    riderCam.updateWorldMatrix(true, false)
+    raycaster.setFromCamera(
+      { x: (2 * e.clientX) / innerWidth - 1, y: 1 - (2 * e.clientY) / innerHeight },
+      riderCam,
+    )
+    midway.aimRay(raycaster.ray)
+  }
+  return true
+}
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  drag = { x: e.clientX, y: e.clientY }
+  if (!e.isPrimary || e.button !== 0) return
   renderer.domElement.setPointerCapture(e.pointerId)
+  if (pointerAim(e)) {
+    if (!paused) {
+      heldBy = e.pointerId
+      midway.press()
+      hudTick = 3
+    }
+    return
+  }
+  drag = { x: e.clientX, y: e.clientY }
 })
 renderer.domElement.addEventListener('pointermove', (e) => {
+  if (!e.isPrimary || pointerAim(e)) return
   if (!drag || inXR || view !== 'rider') return
   yaw -= (e.clientX - drag.x) * 0.004
   pitch = clamp(pitch - (e.clientY - drag.y) * 0.004, -1.2, 1.2)
   drag = { x: e.clientX, y: e.clientY }
 })
-renderer.domElement.addEventListener('pointerup', () => {
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (heldBy === e.pointerId) {
+    if (pointerAim(e) && !paused) midway.release()
+    heldBy = null
+  }
   drag = null
 })
 renderer.domElement.addEventListener('pointercancel', () => {
+  heldBy = null
+  midway.cancel()
   drag = null
 })
 window.addEventListener('resize', () => {
   if (renderer.xr.isPresenting) return
+  frameCamera()
   renderer.setSize(innerWidth, innerHeight)
   for (const c of [riderCam, freeCam]) {
     c.aspect = innerWidth / innerHeight
@@ -2007,6 +1971,9 @@ async function enterVR(i) {
 }
 renderer.xr.addEventListener('sessionstart', () => {
   inXR = title.hidden = hud.hidden = true
+  riderCam.far = 2600
+  riderCam.updateProjectionMatrix()
+  if (cur().kind === 'game') midway.begin(cur().id, true)
   setComfort(true)
   setView('rider')
   if (cur().ref) cur().ref.reset(4)
@@ -2014,9 +1981,11 @@ renderer.xr.addEventListener('sessionstart', () => {
 })
 renderer.xr.addEventListener('sessionend', () => {
   inXR = false
+  heldBy = activeHand = null
   closeMenu()
   riderCam.position.set(0, 0, 0)
   riderCam.quaternion.identity()
+  riderCam.far = 2600
   riderCam.fov = 78
   riderCam.aspect = innerWidth / innerHeight
   riderCam.updateProjectionMatrix()
@@ -2049,11 +2018,13 @@ window.render_game_to_text = () => {
     view,
     comfort,
     muted,
+    recordings: sound?.loaded(),
     inXR,
     lighting: $('lighting').value,
     coordinates: 'metres, Y up, station faces +Z',
     position: rig.position.toArray().map((v) => +v.toFixed(2)),
     kmh: Math.round((c ? c.v : a.kind === 'walk' ? walkSpeed : hudSpeed) * 3.6),
+    game: a.kind === 'game' && title.hidden ? midway.state() : undefined,
     progress: c ? +(c.s / c.L).toFixed(4) : null,
     laps: c?.laps,
     message: c?.msg(c.idxAt(c.s)),

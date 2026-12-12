@@ -17,7 +17,7 @@
         <div class="brand"><img src="mark.svg" alt="" />COASTERLAND <b>VR</b></div>
         <nav>
           <button id="coasters" class="active">Coasters</button><button id="flats">Park rides</button
-          ><button id="explore">Explore</button>
+          ><button id="games">Carnival</button><button id="explore">Explore</button>
         </nav>
         <div class="tools">
           <button id="sound" title="Sound (M)" aria-label="Toggle sound"></button>
@@ -62,6 +62,7 @@
       </div>
       <div id="hint">WASD to walk · Drag to look</div>
       <div id="msg"></div>
+      <div id="gameHelp" hidden></div>
       <div class="gauges">
         <div><b id="spd"></b> km/h</div>
         <div><b id="alt"></b> m</div>
@@ -73,6 +74,7 @@
       <form method="dialog"><button aria-label="Close" data-icon="close"></button></form>
       <h2 id="panelTitle">Settings</h2>
       <div id="options">
+        <label>Park ambience<input id="ambience" type="range" min="0" max="100" value="80" /></label>
         <label>Comfort vignette<input type="checkbox" id="comfort" /></label>
         <label
           >Scenery<select id="lighting">
@@ -95,8 +97,9 @@
       </div>
       <p id="vrNote">Checking headset support…</p>
       <p>
-        In VR, ride seated. Press the trigger to pause and open the ride menu. Point and trigger to select,
-        or squeeze the grip to resume. Walk with the left stick and turn with the right.
+        In VR, ride seated. In carnival games, aim with a controller and release the trigger to play. Use
+        the grip for the menu. On rides, the trigger opens the menu too. Point and trigger to select, or
+        squeeze the grip to resume. Walk with the left stick and turn with the right.
       </p>
     </dialog>
     <script type="module" src="game.js"></script>
