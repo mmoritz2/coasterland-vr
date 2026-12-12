@@ -1,0 +1,117 @@
+const $ = (id) => document.getElementById(id)
+const paths = {
+  full: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+  settings:
+    'M10 2h4l.6 2.5 2.1.9 2.3-1.2 2.8 3-1.3 2.2.8 2.1 1.2.4v2.2l-2.2.8-1 2.1.9 2.2-2.7 2.3-2.1-1.2-2 .6-.6 1.5H10l-.6-2.1-2.1-.8-2.2 1.1-2.6-2.8 1.1-2.3-.8-2.1L1 13V10l2.3-.7.9-2-1.1-2.1 2.7-2.2 2.1 1.3L10 3.6z M15.7 12a3.7 3.7 0 1 0-7.4 0 3.7 3.7 0 0 0 7.4 0',
+  sound: 'M3 9v6h4l5 4V5L7 9zM16 8q4 4 0 8m3-11q7 7 0 14',
+  mute: 'M3 9v6h4l5 4V5L7 9zM16 9l6 6m0-6-6 6',
+  vr: 'M5 5h14q3 0 3 4v7q0 3-3 3h-2q-1.5 0-3-2.5t-4 0T7 19H5q-3 0-3-3V9q0-4 3-4ZM7 11v1m10-1v1',
+  play: 'M6 4L20 12 6 20Z',
+  pause: 'M8 5v14m8-14v14',
+  left: 'M15 5l-7 7 7 7',
+  right: 'M9 5l7 7-7 7',
+  close: 'M5 5l14 14M19 5 5 19',
+  speed: 'M3 18a10 10 0 1 1 18 0M12 15l5-6M5 12h1M8 8l.6.6M12 6v1M18 14h1',
+  height: 'M2 19h20L14 5 9 13l-2-3zM11 10l3 2 2-2',
+  loop: 'M2 19c13 0 16-6 16-10a6 6 0 0 0-12 0c0 4 3 10 16 10',
+  comfort: 'M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+}
+export function icon(key) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[key]}" ${key === 'play' ? 'fill="currentColor"' : ''}/></svg>`
+}
+const data = [
+  ['Hyper coaster', 'Extreme', 5, 'gold'],
+  ['Steel coaster', 'Thrilling', 3, 'day'],
+  ['Multi-inversion', 'Extreme', 5, 'night'],
+  ['Launch coaster', 'Intense', 4, 'gold'],
+  ['Lake coaster', 'Mild', 2, 'day'],
+  ['Ferris wheel', 'Gentle', 1, 'gold'],
+  ['Carousel', 'Gentle', 1, 'day'],
+  ['Drop tower', 'Intense', 4, 'gold'],
+  ['Chair swing', 'Mild', 2, 'day'],
+  ['Free roam', 'On foot', 1, 'day'],
+]
+function meter(n) {
+  return (
+    '<span class="meter">' +
+    [1, 2, 3, 4, 5].map((i) => '<b class="' + (i <= n ? 'lit' : '') + '"></b>').join('') +
+    '</span>'
+  )
+}
+function stat(key, label, val, unit = '') {
+  return `<div class="stat"><small>${icon(key)}${label}</small><div>${val} <span>${unit}</span></div></div>`
+}
+export function setupSelector(list, start, vr, light) {
+  let selected = 0
+  const groups = [[0, 1, 2, 3, 4], [5, 6, 7, 8], [9]]
+  const nav = ['coasters', 'flats', 'explore']
+  const group = (i) => (i < 5 ? 0 : i < 9 ? 1 : 2)
+  const picture = (i) => 'url(assets/' + (list[i].ref?.key || 'park' + (i === 9 ? 5 : i)) + '.webp)'
+  const changeLight = () => light($('lighting').value === 'auto' ? data[selected][3] : $('lighting').value)
+  function choose(i) {
+    selected = i
+    const index = group(i),
+      ids = groups[index],
+      a = list[i],
+      r = a.ref,
+      [type, level, n] = data[i]
+    for (const [j, id] of nav.entries()) $(id).classList.toggle('active', index === j)
+    $('name').textContent = a.name
+    $('name').classList.toggle('wide', a.name.length > 7)
+    $('art').style.backgroundImage = picture(i)
+    $('category').innerHTML = meter(n) + '<em>' + level + '</em><i></i>' + type
+    $('stats').innerHTML = r
+      ? stat('speed', 'Top speed', Math.round(r.vMax * 3.6), 'km/h') +
+        stat('height', 'Height', r.maxH, 'm') +
+        stat('loop', 'Inversions', r.inversions)
+      : index === 1
+        ? stat('height', 'Ride height', [48, 3, 54, 13][i - 5], 'm') +
+          stat('clock', 'Cycle', [52, 14, 24, 8][i - 5], 'sec')
+        : stat('loop', 'Coasters', 5) + stat('height', 'Park rides', 4)
+    $('launch').textContent = i === 9 ? 'Explore park' : 'Ride now'
+    $('ride').disabled = false
+    $('sectionName').textContent = index === 1 ? 'Select ride' : 'Select coaster'
+    $('picker').hidden = index === 2
+    $('count').innerHTML = '<b>0' + (ids.indexOf(i) + 1) + '</b> / 0' + ids.length
+    if ($('cards').dataset.group !== String(index)) {
+      $('cards').dataset.group = index
+      $('cards').replaceChildren(
+        ...ids.map((j) => {
+          const el = document.createElement('button')
+          el.className = 'card'
+          el.style.backgroundImage = picture(j)
+          el.innerHTML = '<strong>' + list[j].name + '</strong>' + meter(data[j][2])
+          el.onclick = () => choose(j)
+          return el
+        }),
+      )
+    }
+    for (const [j, card] of [...$('cards').children].entries()) {
+      const active = ids[j] === i
+      card.classList.toggle('selected', active)
+      card.setAttribute('aria-pressed', active)
+      if (active && index !== 2) card.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+    changeLight()
+  }
+  function step(d) {
+    const ids = groups[group(selected)]
+    choose(ids[(ids.indexOf(selected) + d + ids.length) % ids.length])
+  }
+  document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
+  nav.forEach((id, j) => ($(id).onclick = () => choose(groups[j][0])))
+  $('prev').onclick = () => step(-1)
+  $('next').onclick = () => step(1)
+  $('ride').onclick = () => start(selected)
+  $('vr').onclick = () => vr(selected)
+  $('lighting').onchange = changeLight
+  choose(0)
+  return {
+    choose,
+    step,
+    get selected() {
+      return selected
+    },
+  }
+}

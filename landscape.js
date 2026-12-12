@@ -1,0 +1,209 @@
+import * as T from './assets/three.module.min.js'
+
+export function alpineValley(scene, renderer) {
+  const loader = new T.TextureLoader()
+  function photo(file) {
+    const t = loader.load('assets/' + file, () => {
+      renderer.shadowMap.needsUpdate = true
+    })
+    t.colorSpace = T.SRGBColorSpace
+    return t
+  }
+  const sky = photo('alps.jpg')
+  sky.mapping = T.EquirectangularReflectionMapping
+  scene.background = sky
+  scene.environment = sky
+  scene.environmentIntensity = 0.7
+  scene.fog = new T.FogExp2(0xb1c9d8, 0.00148)
+  const ambient = new T.HemisphereLight(0xd9eaff, 0x897256, 1.7)
+  const sun = new T.DirectionalLight(0xffe5be, 2.65)
+  sun.position.set(-310, 410, 300)
+  sun.target.position.set(5, 0, 98)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(2048, 2048)
+  Object.assign(sun.shadow.camera, { left: -490, right: 490, top: 490, bottom: -490, near: 5, far: 1150 })
+  sun.shadow.normalBias = 0.16
+  sun.shadow.bias = -0.00012
+  scene.add(ambient, sun, sun.target)
+  // Static scenery is baked once per lighting change.
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+  const grass = photo('grass.jpg')
+  grass.wrapS = grass.wrapT = T.RepeatWrapping
+  grass.repeat.set(128, 128)
+  grass.anisotropy = 4
+  // Undulating wooded foothills beyond the rides. Fade the far rim into the photographic valley.
+  function elevation(x, z) {
+    const d = Math.hypot(x, z - 75)
+    const envelope = T.MathUtils.smoothstep(d, 376, 574)
+    return (
+      envelope *
+      (48 + 17 * Math.sin(x * 0.031) + 10 * Math.cos(z * 0.048) + 6 * Math.sin(z * 0.09 + x * 0.074))
+    )
+  }
+  const land = new T.PlaneGeometry(1800, 1800, 100, 100).rotateX(-Math.PI / 2)
+  const points = land.attributes.position
+  for (let i = 0; i < points.count; i++) points.setY(i, elevation(points.getX(i), points.getZ(i)))
+  land.computeVertexNormals()
+  const turf = new T.MeshLambertMaterial({ map: grass, color: 0x92bd87, transparent: true })
+  turf.onBeforeCompile = (shader) => {
+    const decl = 'varying vec2 valleyXZ;\n'
+    shader.vertexShader =
+      decl +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvalleyXZ=position.xz;',
+      )
+    shader.fragmentShader =
+      decl +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+   diffuseColor.a*=1.-smoothstep(545.,755.,length(valleyXZ-vec2(0.,75.)));
+   #include <opaque_fragment>`,
+      )
+  }
+  const floor = new T.Mesh(land, turf)
+  floor.renderOrder = -1
+  floor.receiveShadow = true
+  scene.add(floor)
+
+  const lakeCenter = new T.Vector3(88, 0.25, 350)
+  const lake = new T.Mesh(
+    new T.CircleGeometry(1, 100),
+    new T.ShaderMaterial({
+      uniforms: { sky: { value: sky }, time: { value: 0 }, tint: { value: new T.Color(0xffffff) } },
+      vertexShader: `varying vec3 world;
+    void main(){world=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,
+      fragmentShader: `uniform sampler2D sky;uniform float time;uniform vec3 tint; varying vec3 world;
+    void main(){
+      vec3 eye=normalize(cameraPosition-world);
+      vec2 uv=world.xz;
+      float phase=sin(uv.x*1.6+sin(uv.y*2.1)+time)+cos(uv.y*3.4+sin(uv.x)-time*.72);
+      vec3 n=normalize(vec3(phase*.047,1.,.038*sin(uv.y*8.+phase*3.+time)));
+      vec3 dir=reflect(-eye,n);dir.y=max(.055,dir.y);
+      vec3 cloud=texture2D(sky,vec2(atan(dir.z,dir.x)*.159155+.5,asin(clamp(dir.y,0.,1.))*.31831+.5)).rgb;
+      float fresnel=pow(1.-clamp(dot(n,eye),0.,1.),3.);
+      vec3 water=mix(vec3(.003,.18,.202),cloud,.1+.59*fresnel);
+      water+=1.6*pow(max(0.,dot(dir,normalize(vec3(-.6,.65,.42)))),340.);
+      gl_FragColor=vec4(mix(tint*water,vec3(.32,.38,.41),smoothstep(130.,720.,distance(world,cameraPosition))*.68),1.);
+      #include <colorspace_fragment>
+    }`,
+    }),
+  )
+  lake.rotation.x = -Math.PI / 2
+  lake.scale.set(124, 93, 1)
+  lake.position.copy(lakeCenter)
+  scene.add(lake)
+
+  // A lightweight crossed-plane forest. Keep all branches outside track and path clearances.
+  const pineMat = new T.MeshBasicMaterial({ map: photo('pines.webp'), side: T.DoubleSide, alphaTest: 0.42 })
+  const trees = new T.InstancedMesh(new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), pineMat, 9200)
+  const stones = new T.InstancedMesh(
+    new T.DodecahedronGeometry(1),
+    new T.MeshStandardMaterial({ roughness: 0.96, flatShading: true }),
+    350,
+  )
+  const obj = new T.Object3D()
+  const tint = new T.Color()
+  function plant(blocked, rand) {
+    for (let i = 0; i < 350; i++) {
+      const a = rand(0, Math.PI * 2),
+        r = rand(0.985, 1.025)
+      obj.position.set(88 + 124 * r * Math.cos(a), -0.28, 350 + 93 * r * Math.sin(a))
+      obj.rotation.set(rand(0, 1), a, rand(0, 0.5))
+      obj.scale.set(rand(1, 3), rand(0.7, 1.7), rand(0.9, 2.6))
+      obj.updateMatrix()
+      stones.setMatrixAt(i, obj.matrix)
+      stones.setColorAt(i, tint.setScalar(rand(0.12, 0.42)))
+    }
+    stones.castShadow = stones.receiveShadow = true
+    scene.add(stones)
+    let k = 0
+    for (let i = 0; i < 9000 && k < 9200; i++) {
+      const x = rand(-535, 560),
+        z = rand(-388, 590)
+      if (Math.hypot(x, z - 75) > 570 || Math.hypot((x - 88) / 124, (z - 350) / 93) < 1.04 || blocked(x, z))
+        continue
+      const h = rand(7, 18),
+        angle = rand(0, 3.14)
+      obj.scale.set(h * 0.94, h, 1)
+      obj.position.set(x, elevation(x, z) - 0.2, z)
+      tint.setScalar(rand(0.55, 1.04))
+      for (const a of [angle, angle + Math.PI / 2]) {
+        obj.rotation.set(0, a, 0)
+        obj.updateMatrix()
+        trees.setMatrixAt(k, obj.matrix)
+        trees.setColorAt(k++, tint)
+      }
+    }
+    trees.count = k
+    trees.castShadow = true
+    scene.add(trees)
+  }
+  function light(mode) {
+    const night = mode === 'night',
+      gold = mode === 'gold'
+    sun.color.set(night ? 0xff827c : gold ? 0xffba75 : 0xffe8ce)
+    sun.intensity = night ? 0.92 : gold ? 3.35 : 2.8
+    ambient.color.set(night ? 0x929aff : gold ? 0xbad7ff : 0xe1edff)
+    ambient.intensity = night ? 1.12 : 1.75
+    scene.backgroundIntensity = night ? 0.18 : gold ? 0.87 : 1
+    scene.environmentIntensity = night ? 0.22 : 0.72
+    scene.fog.color.set(night ? 0x575582 : gold ? 0xcfc4b9 : 0xb7cddd)
+    pineMat.color.set(night ? 0x7174c0 : gold ? 0xffd4aa : 0xffffff)
+    lake.material.uniforms.tint.value.set(night ? 0x7764ae : gold ? 0xffc99c : 0xffffff)
+    renderer.shadowMap.needsUpdate = true
+  }
+  return {
+    plant,
+    light,
+    update: (t) => {
+      lake.material.uniforms.time.value = t
+    },
+  }
+}
+
+// Merge static components in their own parent space to keep draw calls down on headsets.
+export function batch(parent, exclude = new Set()) {
+  const groups = new Map()
+  for (const mesh of parent.children) {
+    if (
+      mesh.userData.dynamic ||
+      !mesh.isMesh ||
+      mesh.isInstancedMesh ||
+      mesh.material.map ||
+      exclude.has(mesh) ||
+      !mesh.geometry.index ||
+      mesh.material.isShaderMaterial
+    )
+      continue
+    const key = mesh.material.uuid
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(mesh)
+  }
+  for (const meshes of groups.values()) {
+    if (meshes.length < 2) continue
+    const positions = [],
+      normals = [],
+      indices = []
+    for (const mesh of meshes) {
+      mesh.updateMatrix()
+      const g = mesh.geometry.clone().applyMatrix4(mesh.matrix)
+      const base = positions.length / 3
+      for (const v of g.attributes.position.array) positions.push(v)
+      for (const v of g.attributes.normal.array) normals.push(v)
+      for (const i of g.index.array) indices.push(base + i)
+      parent.remove(mesh)
+      g.dispose()
+    }
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+    geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+    geo.setIndex(indices)
+    const merged = new T.Mesh(geo, meshes[0].material)
+    merged.castShadow = meshes.some((m) => m.castShadow)
+    merged.receiveShadow = true
+    parent.add(merged)
+  }
+}
