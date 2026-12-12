@@ -12,7 +12,17 @@ Coasterland is a browser-based 3D park with five roller coasters, four classic p
 2. Sit down facing forward, select a ride and press **Enter VR**. Accept the browser's immersive session prompt if it appears.
 3. Squeeze the grip to pause and open the park menu. The trigger also opens it on rides. Aim at an option and pull the trigger again to select. Squeeze the grip to resume. Choose **Leave VR** to return to the browser.
 
-The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The high-speed rides include strong banking, drops and inversions. Stop if you feel uncomfortable. For lower rendering load, choose **Settings → Graphics → Performance** before entering VR. Walk with the left stick and snap-turn with the right stick in Explore mode.
+### In the headset
+
+- **Seat** cycles through the front, middle and back of the train. Resume to see the new view. **Skip lift** goes straight to the crest when available.
+- **Recenter** places your head and controllers back in the seat. Look forward as you select it. Real head motion still works after centering.
+- Open **Settings** in VR to switch the comfort vignette, controller vibration, sound, lighting or the speed and G-force display. **Ride speed** cycles through 100%, 80% and 60% for coasters and park rides. The display shows simulated ride values at normal speed.
+- In **Explore**, use the left stick to walk and the right stick to snap-turn. To teleport, push the right stick forward and aim the right controller at a paved path. Release over a green marker to hop there. A red marker cancels the hop.
+- In **Carnival**, hold the trigger to see your throw from the controller and release to play. Duck Pond takes a quick trigger pull. Squeeze the grip to switch games.
+
+**Star Run** is an optional challenge on all five coasters. Switch it on beside **Enter VR** in a headset browser or on the **Coasters** page inside VR. After the lift, watch for a gold star and a left or right cue. While seated, raise that controller to shoulder height and hold it there until the star turns green. The score resets each lap. The best score for each coaster stays in this browser when storage is available. Use two tracked controllers for this mode.
+
+The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The high-speed rides include strong banking, drops and inversions. Stop if you feel uncomfortable. For lower rendering load, choose **Settings → Graphics → Performance** before entering VR. The game simplifies distant scenery in the headset and requests foveated rendering where supported.
 
 ## Attractions
 
@@ -64,7 +74,7 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-The tests write screenshots to `output/`. They exercise complete coaster circuits, each carnival game, walk-up entry, replays, camera modes and emulated VR menu and throwing interactions. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
+The tests write screenshots to `output/`. They exercise complete coaster circuits, each carnival game, walk-up entry, replays, camera modes and emulated headset input for seats, Star Run, throwing, teleportation and recentering. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
 
 ## Assets
 

@@ -1,0 +1,264 @@
+import * as T from './assets/three.module.min.js'
+import { label } from './models.js'
+
+const W = 1560,
+  H = 1050,
+  width = 1.8,
+  depth = 1.35
+const chalk = '#f5f9ff',
+  accent = '#ff5128',
+  mint = '#6afddc',
+  gold = '#ffce62'
+const cats = ['Coasters', 'Park rides', 'Carnival', 'Explore', 'Settings']
+const cards = [
+  [0, 1, 2, 3, 4],
+  [5, 6, 7, 8],
+  [10, 11, 12, 13],
+]
+export const seats = ['Front', 'Middle', 'Back']
+export function createPanel(parent, camera, list, status) {
+  const mat = label(W, H, () => {})
+  Object.assign(mat, { transparent: true, depthWrite: false, depthTest: false })
+  const mesh = new T.Mesh(new T.PlaneGeometry(width, (width * H) / W), mat)
+  mesh.visible = false
+  mesh.renderOrder = 1100
+  parent.add(mesh)
+  let tab = 0,
+    regions = [],
+    hover = new Set(),
+    loaded = false
+  const pictures = []
+  function load() {
+    if (loaded) return
+    loaded = true
+    for (const [i, a] of list.entries()) {
+      if (i === 9) continue
+      const image = new Image()
+      image.onload = () => {
+        pictures[i] = image
+        if (mesh.visible && cards[tab]?.includes(i)) draw()
+      }
+      image.src = 'assets/' + (a.ref?.key || 'park' + i) + '.webp'
+    }
+  }
+  function draw() {
+    if (!mesh.visible) return
+    regions = []
+    const s = status(),
+      cur = list[s.index],
+      r = cur.ref
+    mat.write((g) => {
+      g.clearRect(0, 0, W, H)
+      function box(x, y, w, h, r, fill, stroke) {
+        g.beginPath()
+        g.roundRect(x, y, w, h, r)
+        if (fill) {
+          g.fillStyle = fill
+          g.fill()
+        }
+        if (stroke) {
+          g.strokeStyle = stroke
+          g.lineWidth = 5
+          g.stroke()
+        }
+      }
+      function text(t, x, y, size, color = chalk, align = 'left', max = 1450, display = false) {
+        g.font = display
+          ? 'italic ' + size + 'px Display, Impact, sans-serif'
+          : '750 ' + size + 'px Inter, Arial'
+        g.fillStyle = color
+        g.textAlign = align
+        g.textBaseline = 'middle'
+        g.fillText(t, x, y, max)
+      }
+      function button(id, x, y, w, h, fill, stroke = null) {
+        regions.push({ id, x, y, w, h })
+        const hot = hover.has(id)
+        box(x, y, w, h, 19, hot ? '#285473' : fill, hot ? mint : stroke)
+      }
+      const bg = g.createLinearGradient(0, 0, 0, H)
+      bg.addColorStop(0, '#142a43')
+      bg.addColorStop(0.45, '#0c1b2a')
+      bg.addColorStop(1, '#07101c')
+      box(4, 4, W - 8, H - 8, 38, bg, '#435870')
+      // Match the park's mountain mark and slanted display type.
+      g.fillStyle = accent
+      for (const [x, y, size] of [
+        [39, 93, 60],
+        [88, 93, 42],
+      ]) {
+        g.beginPath()
+        g.moveTo(x, y)
+        g.lineTo(x + size * 0.58, y - size)
+        g.lineTo(x + size * 1.17, y)
+        g.lineTo(x + size * 0.8, y)
+        g.lineTo(x + size * 0.58, y - size * 0.38)
+        g.lineTo(x + size * 0.35, y)
+        g.fill()
+      }
+      text('COASTERLAND', 157, 69, 56, chalk, 'left', 350, true)
+      text('VR', 500, 69, 56, accent, 'left', 92, true)
+      text('PAUSED   /   ' + cur.name.toUpperCase(), 910, 68, 33, '#c5d5e5', 'center', 565)
+      button('resume', 1240, 29, 280, 83, accent)
+      text('▶   Resume', 1380, 70, 39, chalk, 'center')
+      cats.forEach((name, i) => {
+        const x = 40 + 299 * i
+        button('tab' + i, x, 139, 283, 87, tab === i ? '#e9f8ff' : '#1e354f')
+        text(name, x + 141, 184, 37, tab === i && !hover.has('tab' + i) ? '#0a2135' : chalk, 'center', 263)
+      })
+      function option(id, title, value, note, i, enabled) {
+        const x = 40 + (i % 3) * 499,
+          y = 252 + Math.floor(i / 3) * 261
+        button(id, x, y, 481, 242, enabled ? '#143e45' : '#1b3048', enabled ? '#367d80' : null)
+        text(title, x + 28, y + 48, 36)
+        text(value, x + 26, y + 120, 59, enabled ? mint : gold, 'left', 421, true)
+        text(note, x + 28, y + 198, 31, '#d4e0ed', 'left', 424)
+      }
+      if (tab === 4) {
+        option(
+          'comfort',
+          'Comfort vignette',
+          s.comfort ? 'On' : 'Off',
+          'Softens peripheral motion',
+          0,
+          s.comfort,
+        )
+        option('pace', 'Ride speed', s.pace + '%', 'Coasters and park rides', 1, s.pace !== 100)
+        option(
+          'haptics',
+          'Controller vibration',
+          s.haptics ? 'On' : 'Off',
+          'On supported devices',
+          2,
+          s.haptics,
+        )
+        option('audio', 'Park sound', s.muted ? 'Muted' : 'On', 'All sound effects', 3, !s.muted)
+        option('light', 'Scenery', s.light, 'Change time of day', 4, false)
+        option('dash', 'Coaster display', s.dash ? 'On' : 'Off', 'Speed, G-force and lap', 5, s.dash)
+      } else {
+        const n = tab === 0 ? 3 : 2
+        cards[tab].forEach((id, i) => {
+          const a = list[id],
+            w = n === 3 ? 481 : 730,
+            x = 40 + (i % n) * (w + 18),
+            y = 252 + Math.floor(i / n) * 261
+          const key = 'ride' + id,
+            active = id === s.index,
+            hot = hover.has(key)
+          button(key, x, y, w, 242, '#24384e')
+          g.save()
+          box(x, y, w, 242, 19)
+          g.clip()
+          const im = pictures[id]
+          if (im) {
+            const scale = Math.max(w / im.width, 242 / im.height)
+            g.drawImage(
+              im,
+              x + (w - im.width * scale) / 2,
+              y + (242 - im.height * scale) * 0.46,
+              im.width * scale,
+              im.height * scale,
+            )
+          }
+          const shade = g.createLinearGradient(x, y, x, y + 242)
+          shade.addColorStop(0, '#0010190a')
+          shade.addColorStop(0.44, '#0411216b')
+          shade.addColorStop(0.77, '#05111ded')
+          shade.addColorStop(1, '#05111d')
+          g.fillStyle = shade
+          g.fillRect(x, y, w, 242)
+          g.restore()
+          if (active || hot) {
+            box(x + 3, y + 3, w - 6, 236, 17, null, hot ? mint : accent)
+            const t = active ? 'RESTART' : tab === 2 ? 'PLAY' : 'RIDE'
+            box(x + 18, y + 17, 166, 49, 10, hot ? mint : accent)
+            text(t, x + 101, y + 43, 30, hot ? '#0e1b2b' : chalk, 'center')
+          }
+          text(a.name.toUpperCase(), x + 24, y + 136, 57, chalk, 'left', w - 55, true)
+          const caption = a.ref ? a.sub + '   /   ' + a.ref.maxH + ' m' : a.sub
+          text(caption, x + 25, y + 204, 32, '#d5e6fb', 'left', w - 51)
+        })
+        if (tab === 0)
+          option('stars', '★  Star Run', s.stars ? 'On' : 'Off', 'Raise the matching hand', 5, s.stars)
+      }
+      const actions = [
+        ['center', 'Recenter'],
+        r ? ['seat', 'Seat • ' + seats[s.seat]] : ['restart', 'Restart'],
+        r
+          ? s.canSkip
+            ? ['skip', 'Skip lift']
+            : ['pace', 'Speed • ' + s.pace + '%']
+          : ['audio', s.muted ? 'Unmute' : 'Mute'],
+        ['exit', 'Leave VR'],
+      ]
+      actions.forEach(([id, t], i) => {
+        const x = 40 + 375 * i
+        button(id, x, 790, 355, 108, '#1c3148')
+        text(t, x + 177, 845, 38, id === 'exit' ? '#ffb5a1' : chalk, 'center', 330)
+      })
+      text(
+        tab === 0 && s.stars
+          ? 'Star Run   /   Lift the indicated controller to shoulder height before each star passes.'
+          : 'Point and pull the trigger to choose    •    Squeeze the grip to resume',
+        780,
+        973,
+        31,
+        tab === 0 && s.stars ? gold : '#c0d3e9',
+        'center',
+        1470,
+      )
+    })
+  }
+  function open() {
+    load()
+    const a = list[status().index]
+    tab = a.kind === 'coaster' ? 0 : a.kind === 'game' ? 2 : 1
+    const angles = new T.Euler().setFromQuaternion(camera.quaternion, 'YXZ')
+    // Anchor once on opening. Head movements can then scan the panel freely.
+    angles.x = T.MathUtils.clamp(angles.x, -0.65, 0.55)
+    angles.z = 0
+    mesh.quaternion.setFromEuler(angles)
+    mesh.position.set(0, 0, -depth).applyQuaternion(mesh.quaternion).add(camera.position)
+    mesh.visible = true
+    hover.clear()
+    draw()
+  }
+  function focus(ids) {
+    const next = new Set(ids.filter(Boolean))
+    if (next.size === hover.size && Array.from(next).every((id) => hover.has(id))) return
+    hover = next
+    draw()
+  }
+  function hit(uv) {
+    if (!uv) return null
+    const x = uv.x * W,
+      y = (1 - uv.y) * H
+    return regions.find((b) => x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h)?.id || null
+  }
+  return {
+    mesh,
+    draw,
+    open,
+    focus,
+    hit,
+    load,
+    close() {
+      mesh.visible = false
+    },
+    tab(i) {
+      tab = i
+      hover.clear()
+      draw()
+    },
+    state() {
+      return {
+        page: cats[tab],
+        hover: [...hover],
+        buttons: regions.map((b) => ({
+          id: b.id,
+          at: [((b.x + b.w / 2 - W / 2) * width) / W, ((H / 2 - (b.y + b.h / 2)) * width) / W, -depth],
+        })),
+      }
+    },
+  }
+}

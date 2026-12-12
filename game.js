@@ -1,3 +1,5 @@
+import { createPanel, seats } from './vr-panel.js'
+import { createOnboard, handset } from './vr-ride.js'
 import { paving, promenade } from './promenade.js'
 import { games } from './booths.js'
 import { buildMidway } from './midway.js'
@@ -582,17 +584,22 @@ function buildCoaster(cfg) {
     mesh.receiveShadow = true
     scene.add(mesh)
     // Keep the full cross-section but use every fourth ring beyond the near field.
-    const far = []
-    for (let r = 0; r < rings; r += 4)
-      for (let k = 0; k < sides; k++) {
-        const a = r * sides,
-          b = ((r + 4) % rings) * sides,
-          next = (k + 1) % sides
-        far.push(a + k, b + k, a + next, a + next, b + k, b + next)
-      }
-    const distant = g.clone()
-    distant.setIndex(far)
-    rails.push({ mesh, near: g, distant })
+    function simplified(step) {
+      const far = []
+      for (let r = 0; r < rings; r += step)
+        for (let k = 0; k < sides; k++) {
+          const a = r * sides,
+            b = ((r + step) % rings) * sides,
+            next = (k + 1) % sides
+          far.push(a + k, b + k, a + next, a + next, b + k, b + next)
+        }
+      const simpler = new THREE.BufferGeometry()
+      simpler.setAttribute('position', g.attributes.position)
+      simpler.setAttribute('normal', g.attributes.normal)
+      simpler.setIndex(far)
+      return simpler
+    }
+    rails.push({ mesh, near: g, distant: simplified(4), skyline: simplified(8) })
     mesh.userData.dynamic = true
   }
   tube(-0.6, -0.2, 0.094, 8, 4, mats.rail)
@@ -778,6 +785,13 @@ function buildCoaster(cfg) {
       m.castShadow = false
       g.add(m)
     }
+    // Rear bulkhead and twin tail lamps are visible from following cars.
+    box(1.42, 0.36, 0.04, 0, 0.59, 1.056, MAT.dark, g)
+    box(1.36, 0.038, 0.055, 0, 0.669, 1.08, mats.trim, g)
+    for (const edge of [-1, 1]) {
+      box(0.17, 0.068, 0.048, edge * 0.548, 0.547, 1.081, glow, g)
+      for (const row of [1.12, 1.24, 1.36]) box(0.5, 0.028, 0.04, edge * 0.42, row, 0.417, mats.body, g)
+    }
     if (c === 0) {
       const bar = paint(0xb9c1c4)
       for (const x of [-0.42, 0.42]) {
@@ -794,8 +808,8 @@ function buildCoaster(cfg) {
           cyl(0.027, 0.027, 0.045, xx, 0.52, -1.207, bar, g).rotation.x = Math.PI / 2
         }
       }
-      batch(g)
     }
+    batch(g)
     scene.add(g)
     cars.push(g)
   }
@@ -835,8 +849,11 @@ function buildCoaster(cfg) {
   }
   const samples = P.filter((_, i) => i % 64 === 0)
   c.detail = function (eye) {
-    const near = samples.some((p) => p.distanceToSquared(eye) < 130 * 130)
-    for (const rail of rails) rail.mesh.geometry = near ? rail.near : rail.distant
+    const near = samples.some((p) => p.distanceToSquared(eye) < (inXR ? 60 ** 2 : 130 ** 2))
+    const showTrain = !inXR || cars[0].position.distanceToSquared(eye) < 165 ** 2
+    for (const car of cars) car.visible = showTrain
+    const far = inXR && !near && !samples.some((p) => p.distanceToSquared(eye) < 155 ** 2)
+    for (const rail of rails) rail.mesh.geometry = near ? rail.near : far ? rail.skyline : rail.distant
     for (const tie of ties) tie.visible = near
   }
   c.update = function (dt) {
@@ -926,10 +943,7 @@ const PATHS = [
 for (const [x1, z1, x2, z2, w] of PATHS) {
   const dx = x2 - x1,
     dz = z2 - z1
-  const m = new THREE.Mesh(
-    new THREE.BoxGeometry(w, 0.08, Math.hypot(dx, dz)),
-    paving(w, Math.hypot(dx, dz)),
-  )
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, Math.hypot(dx, dz)), paving(w, Math.hypot(dx, dz)))
   m.position.set((x1 + x2) / 2, 0.04, (z1 + z2) / 2)
   m.rotation.y = Math.atan2(dx, dz)
   m.receiveShadow = true
@@ -993,6 +1007,9 @@ scene.add(plaza)
     aw.rotation.x = 0.38
     box(3.4, 1.0, 0.1, 0, 1.95, -1.52, MAT.dark, g)
     box(3.6, 0.9, 0.5, 0, 0.45, -1.6, MAT.wood, g)
+    // Move fixed stalls into the common scenery batches.
+    for (const child of [...g.children]) scene.attach(child)
+    g.removeFromParent()
   }
 })()
 ;(function lamps() {
@@ -1066,6 +1083,8 @@ function blocked(x, z) {
 valley.plant(blocked, rand)
 batch(scene)
 
+const oneScale = V3(1, 1, 1),
+  legOrigin = V3()
 const people = (function () {
   const n = 80
   function capsule(x, y, z, r, h) {
@@ -1090,7 +1109,7 @@ const people = (function () {
     for (let j = 0; j < 2; j++) {
       q.setFromAxisAngle(X_AXIS, j ? step : -step)
       if (sp < 0) q.premultiply(backwards)
-      bodyMatrix.compose(V3(x + (j ? 0.094 : -0.094), 0.81, z), q, V3(1, 1, 1))
+      bodyMatrix.compose(legOrigin.set(x + (j ? 0.094 : -0.094), 0.81, z), q, oneScale)
       legs.setMatrixAt(i * 2 + j, bodyMatrix)
     }
   }
@@ -1144,11 +1163,10 @@ const vigMat = new THREE.ShaderMaterial({
   transparent: true,
   depthTest: false,
   depthWrite: false,
-  uniforms: { k: { value: 0 } },
-  vertexShader:
-    'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  uniforms: { k: { value: 0 }, fade: { value: 0 } },
+  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(uv*2.0-1.0,0.0,1.0);}',
   fragmentShader:
-    'varying vec2 vUv;uniform float k;void main(){float d=distance(vUv,vec2(0.5))*2.0;gl_FragColor=vec4(0.0,0.0,0.0,smoothstep(0.42,1.05,d)*k);}',
+    'varying vec2 vUv;uniform float k;uniform float fade;void main(){float d=distance(vUv,vec2(0.5))*2.0;gl_FragColor=vec4(0.0,0.0,0.0,max(fade,smoothstep(.55,1.25,d)*k));}',
 })
 const vig = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), vigMat)
 vig.position.z = -0.5
@@ -1168,7 +1186,11 @@ function initSound() {
     /* Keep the park playable without audio output. */
   }
 }
-const effect = (...args) => sound?.fx(...args)
+const effect = (...args) => {
+  sound?.fx(...args)
+  if (inXR && cur().kind === 'game' && (args[0] === 'score' || args[0] === 'prize'))
+    pulse(0.43, args[0] === 'prize' ? 200 : 76)
+}
 const listenerRight = V3()
 function updateAudio(a, v, onLift, dt) {
   if (!sound) return
@@ -1265,6 +1287,89 @@ function flatKin(a, tt) {
 }
 
 // ---------------------------------------------------------------- walking
+// The thumbstick previews a short hop along a park path. Release to move;
+// cancel by aiming away from the paving or by opening the menu.
+function pathHop() {
+  const marker = new THREE.Group()
+  scene.add(marker)
+  const paint = new THREE.MeshBasicMaterial({ color: 0x62ffe5, side: THREE.DoubleSide })
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.461, 36), paint)
+  ring.rotation.x = -Math.PI / 2
+  const pin = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.27, 8), paint)
+  pin.rotation.z = Math.PI
+  pin.position.y = 0.34
+  marker.add(ring, pin)
+  const trail = new THREE.InstancedMesh(new THREE.SphereGeometry(0.028, 6, 4), paint, 21)
+  trail.frustumCulled = false
+  scene.add(trail)
+  const pos = V3(),
+    m = new THREE.Matrix4(),
+    to = V3()
+  let valid = false,
+    active = false,
+    locked = false
+  marker.visible = trail.visible = false
+  function cancel() {
+    locked = active || locked
+    valid = active = marker.visible = trail.visible = false
+  }
+  function aim(hand) {
+    if (!controllerRay(hand?.c)) return cancel()
+    const ray = raycaster.ray
+    const d = ray.direction
+    // Parabolic arc intersects the walking plane at the positive root.
+    const v = 13 * d.y
+    const time = (v + Math.sqrt(Math.max(0, v * v + 19.62 * (ray.origin.y - 0.105)))) / 9.81
+    ray.at(13 * time, to)
+    const x = to.x,
+      z = to.z
+    const path = PATHS.some(([x1, z1, x2, z2, w]) => segDist(x, z, x1, z1, x2, z2) < w / 2 - 0.32)
+    const safe =
+      Math.hypot(x - 71, z - 110) > 5.88 &&
+      Math.hypot(x - 55, z - 110) > 10 &&
+      Math.hypot(x - 152, z - 40) > 11.8 &&
+      Math.hypot(x - 152, z - 122) > 7 &&
+      Math.hypot(x + 155, z + 125) > 6 &&
+      Math.hypot(x - 265, z + 115) > 6 &&
+      Math.hypot(x - 24, z - 240) > 6 &&
+      !games.some((g) => Math.abs(g.z - z) < 3 && Math.abs(g.x - x) < 0.6)
+    valid =
+      time > 0.05 &&
+      time < 1.72 &&
+      d.y < 0.54 &&
+      d.y > -0.94 &&
+      safe &&
+      (path || Math.hypot(x - 55, z - 110) < 29)
+    paint.color.setHex(valid ? 0x62ffe5 : 0xff5c40)
+    marker.position.set(x, 0.105, z)
+    marker.visible = trail.visible = active = true
+    for (let j = 0; j < 21; j++) {
+      const dt = ((j + 1) * time) / 22
+      ray.at(13 * dt, pos)
+      pos.y -= 4.905 * dt * dt
+      trail.setMatrixAt(j, m.makeTranslation(pos.x, pos.y, pos.z))
+    }
+    trail.instanceMatrix.needsUpdate = true
+  }
+  function update(stick) {
+    if (stick > -0.25) {
+      if (active && valid) {
+        walkPos.set(to.x, 0, to.z)
+        fade = 1
+        pulse(0.28, 62, 'right')
+      }
+      cancel()
+      locked = false
+    }
+    if (locked) return false
+    if (stick < -0.68 || active) aim(hands.find((h) => h.side === 'right'))
+    return active
+  }
+  return { update, cancel, state: () => (active ? { valid, target: to.toArray() } : null) }
+}
+const hop = pathHop()
+let lastNear = null
+
 function headBasis() {
   if (inXR) {
     riderCam.getWorldDirection(fwd)
@@ -1283,7 +1388,8 @@ function readXRInput() {
   vrMove.r = 0
   const session = renderer.xr.getSession()
   if (!session) return
-  let turnX = 0
+  let turnX = 0,
+    teleportY = 0
   for (const src of session.inputSources) {
     const gp = src.gamepad
     if (!gp || !gp.axes) continue
@@ -1291,15 +1397,21 @@ function readXRInput() {
     const dz = (v) => (Math.abs(v) < 0.15 ? 0 : v)
     if (src.handedness === 'right') {
       turnX = dz(ax[0])
+      teleportY = ax[1]
     } else {
       vrMove.r += dz(ax[0])
       vrMove.f += -dz(ax[1])
     }
   }
+  if (hop.update(teleportY)) {
+    vrMove.r = vrMove.f = 0
+    return
+  }
   if (Math.abs(turnX) > 0.7) {
     if (!turnLatched) {
       walkYaw -= (Math.sign(turnX) * Math.PI) / 6
       turnLatched = true
+      fade = 0.78
     }
   } else if (Math.abs(turnX) < 0.3) turnLatched = false
 }
@@ -1333,6 +1445,11 @@ function updateWalk(dt) {
       if (g.x > 42 && walkPos.x > g.x + 0.36) walkPos.x = g.x + 0.36
     }
   }
+  if (inXR) {
+    const near = midway.nearby(walkPos)
+    if (near && lastNear !== near) onboard.announce('Trigger to play   /   ' + near.name, 3)
+    lastNear = near
+  }
   const eye = inXR ? 1.6 : 1.7
   rig.position.set(walkPos.x, eye, walkPos.z)
   if (inXR) rig.quaternion.setFromAxisAngle(Y_AXIS, walkYaw)
@@ -1344,7 +1461,7 @@ function placeRig(dt) {
   const a = cur()
   if (a.kind === 'coaster') {
     const c = a.ref
-    c.sampleAt(c.s, tmpP, tmpQ)
+    c.sampleAt(c.s - (inXR ? vr.seat * 6 : 0), tmpP, tmpQ)
     rig.quaternion.copy(tmpQ)
     rig.position.copy(tmpP).add(tmpO.set(0.42, 1.36, 0).applyQuaternion(tmpQ))
   } else if (a.kind === 'flat') {
@@ -1367,18 +1484,20 @@ let flatEpoch = 0
 function updateRides(tt) {
   flatRides.update(tt - flatEpoch)
 }
+const peopleMatrix = new THREE.Matrix4()
 function updatePark(dt) {
   updateRides(t)
   valley.update(t)
-  const m = new THREE.Matrix4()
+  const m = peopleMatrix
   let dirty = false
   people.list.forEach((p, i) => {
     if (!p.walk) return
     const z = -70 + ((((p.z0 + 70 + t * p.sp) % 175) + 175) % 175)
+    p.z = z
     m.compose(
       tmpL.set(p.x, 0.036 * Math.abs(Math.sin(t * Math.abs(p.sp) * 6.7 + i)), z),
       p.sp < 0 ? people.backwards : qI,
-      V3(1, 1, 1),
+      oneScale,
     )
     people.bodies.setMatrixAt(i, m)
     people.heads.setMatrixAt(i, m)
@@ -1393,10 +1512,7 @@ function updatePark(dt) {
 }
 function updateCameras(dt) {
   const k = 1 - Math.exp(-5 * dt)
-  if (inXR) {
-    lookPivot.rotation.set(0, 0, 0)
-    return
-  }
+  if (inXR) return
   if (view === 'rider') {
     lookPivot.rotation.set(pitch, yaw, 0)
     return
@@ -1424,30 +1540,112 @@ function updateCameras(dt) {
   }
 }
 
-// ---------------------------------------------------------------- in-headset menu
-const menu = {
-  group: null,
-  mesh: null,
-  canvas: null,
-  ctx: null,
-  tex: null,
-  open: false,
-  hover: 0,
-  rows: [],
-}
-const controllers = [],
-  rays = []
-const raycaster = new THREE.Raycaster()
+// ---------------------------------------------------------------- headset controls
+const menu = { open: false }
+const vr = { seat: 0, stars: false, haptics: true, dash: true, pace: 100 }
+const panelVR = createPanel(lookPivot, riderCam, ATTRACTIONS, () => {
+  const c = cur().ref
+  return {
+    ...vr,
+    index: current,
+    comfort,
+    muted,
+    light: $('lighting').selectedOptions[0].textContent,
+    canSkip: c && !c.launch && c.idxAt(c.s) < c.iCrest,
+  }
+})
+const hands = [],
+  raycaster = new THREE.Raycaster()
+const onboard = createOnboard(rig, effect, pulse)
+const forwardRay = V3(),
+  headLocal = V3(),
+  headDirection = V3()
 let heldBy = null,
-  activeHand = null
-function controllerAim(c) {
+  activeHand = null,
+  centering = false,
+  fade = 0,
+  nextPulse = 0,
+  lastPhase = ''
+function pulse(amount, ms, side) {
+  if (!inXR || !vr.haptics) return
+  for (const h of hands) {
+    if (side && side !== h.side) continue
+    const pad = h.source?.gamepad
+    if (!pad) continue
+    try {
+      const motor = pad.hapticActuators?.[0]
+      const result = motor?.pulse
+        ? motor.pulse(amount, ms)
+        : pad.vibrationActuator?.playEffect?.('dual-rumble', {
+            duration: ms,
+            weakMagnitude: amount,
+            strongMagnitude: amount * 0.7,
+          })
+      result?.catch?.(() => {})
+    } catch {} // Devices can report haptics but decline an effect.
+  }
+}
+function ridePulse(a, speed, lift, dt) {
+  nextPulse -= dt
+  const c = a.ref,
+    phase = (t - flatEpoch) % 24
+  const state = c
+    ? c.hold > 0
+      ? 'station'
+      : lift
+        ? 'lift'
+        : c.idxAt(c.s) >= c.iBrake
+          ? 'brake'
+          : 'track'
+    : current === 7
+      ? phase < 12
+        ? 'lift'
+        : phase < 15
+          ? 'locked'
+          : phase < 17.82
+            ? 'drop'
+            : 'brake'
+      : ''
+  if (state !== lastPhase) {
+    if (state === 'brake' || state === 'drop') pulse(0.5, 180)
+    else if (state === 'locked' || lastPhase === 'station' || state === 'station') pulse(0.32, 92)
+    nextPulse = 0.32
+    lastPhase = state
+  }
+  if (nextPulse > 0) return
+  if (state === 'lift' && speed > 1) {
+    pulse(0.12, 27)
+    nextPulse = Math.max(0.16, 1.56 / speed)
+  } else if (state === 'track' && speed > 8) {
+    pulse(Math.min(0.24, 0.04 + speed * 0.002 + Math.abs(c.gA[c.idxAt(c.s)] - 1) * 0.033), 35)
+    nextPulse = Math.max(0.24, 8 / speed)
+  }
+}
+function recenter(frame) {
+  if (!inXR || !frame || !centering) return
+  const ref = renderer.xr.getReferenceSpace()
+  const pose = ref && frame.getViewerPose(ref)
+  if (!pose) return
+  const { position, orientation } = pose.transform
+  tmpQ.copy(orientation)
+  headDirection.set(0, 0, -1).applyQuaternion(tmpQ)
+  // Offset the camera and BOTH controller spaces together. Preserve real pitch, roll and leaning.
+  lookPivot.rotation.set(0, Math.atan2(headDirection.x, -headDirection.z), 0)
+  lookPivot.position.copy(position).negate().applyQuaternion(lookPivot.quaternion)
+  centering = false
+  fade = 1
+}
+function controllerRay(c) {
   if (!c?.visible) return false
   c.updateWorldMatrix(true, false)
   raycaster.set(
     tmpP.setFromMatrixPosition(c.matrixWorld),
-    tmpT.set(0, 0, -1).transformDirection(c.matrixWorld),
+    forwardRay.set(0, 0, -1).transformDirection(c.matrixWorld),
   )
-  return midway.aimRay(raycaster.ray)
+  return true
+}
+function controllerAim(c) {
+  return controllerRay(c) && midway.aimRay(raycaster.ray)
 }
 function playNearby() {
   const near = midway.nearby(walkPos)
@@ -1455,153 +1653,199 @@ function playNearby() {
   selectAttraction(ATTRACTIONS.indexOf(near))
   return true
 }
+function openMenu() {
+  if (!inXR) return
+  heldBy = null
+  midway.cancel()
+  hop.cancel()
+  menu.open = true
+  panelVR.open()
+  pulse(0.18, 42)
+  sound?.play(false)
+}
+function closeMenu() {
+  menu.open = false
+  panelVR.close()
+  for (const h of hands) {
+    h.ray.visible = h.dot.visible = false
+    h.hover = null
+  }
+  clock.getDelta()
+}
+function chooseVR(id) {
+  if (!id) return
+  if (id === 'resume') return closeMenu()
+  if (id === 'exit') return renderer.xr.getSession()?.end()
+  if (id === 'center') {
+    centering = true
+    closeMenu()
+    onboard.announce('View centered', 1.3)
+    return
+  }
+  if (id === 'tab3' || id === 'restart' || id.startsWith('ride')) {
+    const i = id === 'restart' ? current : id === 'tab3' ? 9 : Number(id.slice(4))
+    selectAttraction(i, true)
+    closeMenu()
+    return
+  }
+  if (id.startsWith('tab')) return panelVR.tab(Number(id.slice(3)))
+  if (id === 'seat') {
+    vr.seat = (vr.seat + 1) % 3
+    fade = 1
+    // Move the paused car view only on resume. The menu remains fixed during selection.
+  }
+  if (id === 'skip') {
+    skipLift()
+    fade = 1
+    return closeMenu()
+  }
+  if (id === 'comfort') setComfort(!comfort)
+  if (id === 'audio') setMuted(!muted)
+  if (id === 'stars') {
+    vr.stars = !vr.stars
+    $('stars').checked = vr.stars
+    syncStars()
+    onboard.reset(cur().ref, vr.stars)
+    onboard.announce(vr.stars ? '★  Raise the matching hand at each star' : 'Star Run off', 4)
+  }
+  if (id === 'dash') vr.dash = !vr.dash
+  if (id === 'haptics') vr.haptics = !vr.haptics
+  if (id === 'pace') vr.pace = vr.pace === 100 ? 80 : vr.pace === 80 ? 60 : 100
+  if (id === 'light') {
+    const control = $('lighting')
+    control.selectedIndex = (control.selectedIndex + 1) % control.length
+    control.onchange()
+  }
+  panelVR.draw()
+}
+function hit(h) {
+  if (!controllerRay(h.c)) return null
+  panelVR.mesh.updateWorldMatrix(true, false)
+  const p = raycaster.intersectObject(panelVR.mesh, false)[0]
+  h.ray.visible = true
+  h.ray.scale.z = p?.distance || 1.8
+  h.dot.visible = !!p
+  if (p) h.dot.position.z = -p.distance + 0.005
+  return panelVR.hit(p?.uv)
+}
 function buildMenu() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 1024
-  canvas.height = 896
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.12, 0.98),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }),
-  )
-  mesh.renderOrder = 1100
-  mesh.visible = false
-  rig.add(mesh)
-  Object.assign(menu, {
-    mesh,
-    group: mesh,
-    ctx: canvas.getContext('2d'),
-    tex,
-    rows: [...ATTRACTIONS.map((a) => a.name), 'Comfort', 'Leave VR'],
-  })
-  drawMenu()
   for (let i = 0; i < 2; i++) {
-    const c = renderer.xr.getController(i)
+    const c = renderer.xr.getController(i),
+      grip = renderer.xr.getControllerGrip(i)
     const ray = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints([V3(0, 0, 0), V3(0, 0, -1)]),
-      new THREE.LineBasicMaterial({ color: 0xff8255, transparent: true, depthTest: false }),
+      new THREE.LineBasicMaterial({
+        color: 0x82fff0,
+        transparent: true,
+        opacity: 0.7,
+        depthTest: false,
+        depthWrite: false,
+      }),
     )
+    const dot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.011, 12, 8),
+      new THREE.MeshBasicMaterial({
+        color: 0xfffff0,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    )
+    ray.visible = dot.visible = false
     ray.renderOrder = 1200
-    ray.visible = false
-    c.add(ray)
+    dot.renderOrder = 1201
+    c.add(ray, dot)
+    lookPivot.add(c, grip)
+    const h = { c, grip, ray, dot, side: null, source: null, hover: null, ...handset(grip) }
+    hands.push(h)
+    c.addEventListener('connected', (e) => {
+      h.source = e.data
+      h.side = e.data.handedness
+      h.model.visible = !!e.data.gripSpace
+      h.led.color.setHex(h.side === 'left' ? 0x69fddd : 0xff743f)
+      ray.material.color.copy(h.led.color)
+    })
     c.addEventListener('selectstart', () => {
-      if (!menu.open) {
-        if (cur().kind === 'game') {
-          if (heldBy === null && (controllerAim(c) || midway.phase === 'over')) {
-            heldBy = activeHand = c
-            midway.press()
-          }
-          return
-        }
-        if (playNearby()) return
-        openMenu()
+      if (!inXR) return
+      if (menu.open) {
+        pulse(0.23, 44, h.side)
+        chooseVR(hit(h))
         return
       }
-      const row = hit(c)
-      if (row === ATTRACTIONS.length) {
-        setComfort(!comfort)
-        drawMenu()
-      } else if (row === ATTRACTIONS.length + 1) renderer.xr.getSession()?.end()
-      else if (row >= 0) {
-        selectAttraction(row)
-        closeMenu()
-      } else closeMenu()
+      if (cur().kind === 'game') {
+        if (heldBy === null && (controllerAim(c) || midway.phase === 'over')) {
+          heldBy = activeHand = c
+          midway.press()
+          pulse(0.16, 34, h.side)
+        }
+        return
+      }
+      if (playNearby()) return
+      openMenu()
     })
     c.addEventListener('selectend', () => {
-      if (heldBy === c) {
-        if (!menu.open && cur().kind === 'game') {
-          controllerAim(c)
+      if (heldBy !== c) return
+      if (!menu.open && cur().kind === 'game') {
+        if (controllerAim(c)) {
           midway.release()
-        }
-        heldBy = null
+          pulse(0.27, 64, h.side)
+        } else midway.cancel()
       }
+      heldBy = null
     })
     c.addEventListener('disconnected', () => {
+      h.source = h.side = null
+      h.raised = false
       if (heldBy === c) {
         heldBy = null
         midway.cancel()
       }
+      if (activeHand === c) activeHand = null
     })
-    c.addEventListener('squeezestart', () => (menu.open ? closeMenu() : openMenu()))
-    rig.add(c)
-    controllers.push(c)
-    rays.push(ray)
+    c.addEventListener('squeezestart', () => {
+      if (inXR) menu.open ? closeMenu() : openMenu()
+    })
   }
-}
-function drawMenu() {
-  if (!menu.ctx) return
-  const g = menu.ctx
-  g.fillStyle = '#0b1420'
-  g.fillRect(0, 0, 1024, 896)
-  g.fillStyle = '#ff5026'
-  g.fillRect(0, 0, 1024, 10)
-  g.fillStyle = '#fff'
-  g.font = 'italic 900 48px Arial'
-  g.fillText('COASTERLAND VR', 36, 78)
-  g.font = '28px Arial'
-  g.fillText('Grip to resume', 782, 74)
-  menu.rows.forEach((name, i) => {
-    const x = 24 + (i % 2) * 496,
-      y = 116 + Math.floor(i / 2) * 96
-    g.fillStyle = menu.hover & (1 << i) ? '#d84119' : i === current ? '#40516a' : '#1c2a3b'
-    g.fillRect(x, y, 478, 89)
-    g.fillStyle = 'white'
-    g.font = 'bold 33px Arial'
-    g.fillText(i === ATTRACTIONS.length ? 'Comfort ' + (comfort ? 'on' : 'off') : name, x + 24, y + 40)
-    g.font = '25px Arial'
-    g.fillText(
-      ATTRACTIONS[i]?.sub ?? (i === ATTRACTIONS.length ? 'Toggle vignette' : 'Return to screen'),
-      x + 24,
-      y + 73,
-      440,
-    )
-  })
-  menu.tex.needsUpdate = true
-}
-function openMenu() {
-  heldBy = null
-  midway.cancel()
-  menu.mesh.position.copy(riderCam.position).add(tmpT.set(0, 0, -1.15).applyQuaternion(riderCam.quaternion))
-  menu.mesh.quaternion.copy(riderCam.quaternion)
-  menu.open = menu.mesh.visible = true
-  menu.hover = 0
-  rays.forEach((r) => (r.visible = true))
-  drawMenu()
-}
-function closeMenu() {
-  menu.open = menu.mesh.visible = false
-  rays.forEach((r) => (r.visible = false))
-}
-function hit(c) {
-  if (!c.visible) return -1
-  c.updateWorldMatrix(true, false)
-  menu.mesh.updateWorldMatrix(true, false)
-  raycaster.set(
-    tmpP.setFromMatrixPosition(c.matrixWorld),
-    tmpT.set(0, 0, -1).transformDirection(c.matrixWorld),
-  )
-  const h = raycaster.intersectObject(menu.mesh, false)[0]
-  rays[controllers.indexOf(c)].scale.z = h?.distance || 1.5
-  if (!h) return -1
-  const x = h.uv.x * 1024 - 24,
-    y = (1 - h.uv.y) * 896 - 116
-  if (x < 0 || x >= 992 || y < 0 || y >= 768 || x % 496 > 478 || y % 96 > 89) return -1
-  return 2 * Math.floor(y / 96) + Math.floor(x / 496)
 }
 function updatePointer() {
-  if (!menu.open) {
-    if (cur().kind === 'game') {
-      const hand = heldBy || activeHand || controllers.find((c) => c.visible)
-      if (!controllerAim(hand)) controllers.some(controllerAim)
+  if (menu.open) {
+    const ids = []
+    for (const h of hands) {
+      const id = hit(h)
+      if (id && h.hover !== id) pulse(0.095, 18, h.side)
+      h.hover = id
+      ids.push(id)
     }
+    panelVR.focus(ids)
     return
   }
-  const row = controllers.map(hit).reduce((mask, i) => (i < 0 ? mask : mask | (1 << i)), 0)
-  if (menu.hover !== row) {
-    menu.hover = row
-    drawMenu()
+  if (cur().kind === 'game') {
+    const hand = heldBy || activeHand || hands.find((h) => h.side === 'right' && h.c.visible)?.c
+    if (!controllerAim(hand) && !heldBy) hands.some((h) => controllerAim(h.c))
   }
+  if (vr.stars && cur().ref) {
+    for (const h of hands) {
+      const pose = h.grip.visible ? h.grip : h.c
+      h.raised = !!h.source && pose.visible && pose.position.y > riderCam.position.y - 0.205
+    }
+  }
+}
+function beginVRRide() {
+  fade = 1
+  lastPhase = ''
+  onboard.reset(cur().ref, vr.stars)
+  hop.cancel()
+  lastNear = null
+  if (cur().ref && vr.stars) onboard.announce('★  Raise the matching hand at each star', 5)
+  else if (cur().kind === 'walk') onboard.announce('Push right stick forward • Aim at path • Release', 6)
+  else if (cur().kind !== 'game') onboard.announce('Squeeze grip for the park menu', 3.8)
+}
+function headsetVisibility() {
+  const visible = renderer.xr.getSession()?.visibilityState === 'visible'
+  if (inXR && !visible && !menu.open) openMenu()
+}
+function requestCenter() {
+  centering = true
 }
 
 // ---------------------------------------------------------------- HUD
@@ -1662,7 +1906,8 @@ function updateHUD() {
 
 function tick(step) {
   if (!title.hidden && !inXR) return
-  const dt = step ?? Math.min(clock.getDelta(), 0.05)
+  const delta = step ?? Math.min(clock.getDelta(), 0.05)
+  const dt = delta * (inXR && (cur().ref || cur().kind === 'flat') ? vr.pace / 100 : 1)
   if (!paused && !menu.open) {
     t += dt
     for (const c of coasters) {
@@ -1673,7 +1918,7 @@ function tick(step) {
   }
   const a = cur()
   if (a.kind === 'flat') flatKin(a, t)
-  placeRig(dt)
+  if (!menu.open) placeRig(dt)
   updateCameras(dt)
   if (inXR) updatePointer()
   if (a.kind === 'game' && !paused && !menu.open) midway.update(dt)
@@ -1683,22 +1928,32 @@ function tick(step) {
     v = a.ref.v
     onLift = a.ref.onLift(a.ref.idxAt(a.ref.s))
   } else v = a.kind === 'walk' ? walkSpeed : hudSpeed
+  if (inXR && !menu.open && !paused) {
+    ridePulse(a, v, onLift, dt)
+    onboard.update(a, hands, dt, vr.dash, vr.stars, vr.seat)
+  }
   if (step === undefined || step === 0) updateAudio(a, v, onLift, dt)
   let wantK = 0
   if (comfort && !menu.open && (view === 'rider' || inXR)) {
-    if (a.kind === 'coaster')
+    if (a.kind === 'game') wantK = 0
+    else if (a.kind === 'coaster')
       wantK = clamp(a.ref.latA[a.ref.idxAt(a.ref.s)] / 16 + (v > 20 ? 0.12 : 0), 0, 0.85)
     else if (a.kind === 'walk') wantK = moving ? 0.55 : 0
     else wantK = clamp(v / 18, 0, 0.5)
   }
   vigK += (wantK - vigK) * Math.min(1, dt * 4)
   vigMat.uniforms.k.value = vigK
-  updateHUD()
-  if (step !== undefined && step !== 0) return
+  if (!menu.open) fade = Math.max(0, fade - delta * 3.3)
+  vigMat.uniforms.fade.value = menu.open ? 0 : fade
+  vig.visible = vigK > 0.001 || fade > 0
+  if (!inXR) updateHUD()
+  if (step !== undefined && (step !== 0 || inXR)) return
   const eye = inXR || view === 'rider' ? rig.position : freeCam.position
   midway.detail(eye)
-  flatRides.detail(eye)
+  flatRides.detail(eye, inXR)
   for (const c of coasters) c.detail(eye)
+  const showPeople = !inXR || people.list.some((p) => eye.distanceToSquared(tmpO.set(p.x, 1, p.z)) < 118 ** 2)
+  people.bodies.visible = people.heads.visible = people.legs.visible = people.hats.visible = showPeople
   renderer.render(scene, inXR || view === 'rider' ? riderCam : freeCam)
 }
 
@@ -1782,7 +2037,7 @@ function selectAttraction(i, fromTitle = false) {
     a.ref.place()
   }
   setPaused(false)
-  drawMenu()
+  if (inXR) beginVRRide()
 }
 
 function startRide(i) {
@@ -1842,9 +2097,11 @@ $('tSound').onclick = $('sound').onclick = () => setMuted(!muted)
 $('tComfort').onclick = () => setComfort(!comfort)
 $('tVR').onclick = () => enterVR(current)
 tView.onclick = () => setView(view === 'rider' ? 'chase' : view === 'chase' ? 'park' : 'rider')
-tSkip.onclick = () => {
+tSkip.onclick = skipLift
+function skipLift() {
   const c = cur().ref
   if (!c) return
+  if (inXR) onboard.reset(c, vr.stars)
   c.s = c.iCrest * c.ds
   c.v = c.spd[c.iCrest]
   c.hold = 0
@@ -1956,6 +2213,7 @@ async function enterVR(i) {
     return
   }
   initSound()
+  panelVR.load()
   let session
   try {
     session = await navigator.xr.requestSession('immersive-vr')
@@ -1974,6 +2232,12 @@ renderer.xr.addEventListener('sessionstart', () => {
   riderCam.far = 2600
   riderCam.updateProjectionMatrix()
   if (cur().kind === 'game') midway.begin(cur().id, true)
+  centering = true
+  vr.stars = $('stars').checked
+  renderer.xr.getSession()?.addEventListener('visibilitychange', headsetVisibility)
+  renderer.xr.getReferenceSpace()?.addEventListener('reset', requestCenter)
+  renderer.xr.setFoveation($('quality').value === 'lite' ? 0.85 : 0.45)
+  beginVRRide()
   setComfort(true)
   setView('rider')
   if (cur().ref) cur().ref.reset(4)
@@ -1981,6 +2245,11 @@ renderer.xr.addEventListener('sessionstart', () => {
 })
 renderer.xr.addEventListener('sessionend', () => {
   inXR = false
+  lookPivot.position.set(0, 0, 0)
+  lookPivot.quaternion.identity()
+  fade = vigK = 0
+  hop.cancel()
+  onboard.hide()
   heldBy = activeHand = null
   closeMenu()
   riderCam.position.set(0, 0, 0)
@@ -1992,11 +2261,26 @@ renderer.xr.addEventListener('sessionend', () => {
   renderer.setSize(innerWidth, innerHeight)
   showMenu()
 })
+function syncStars() {
+  $('starToggle').setAttribute('aria-pressed', String($('stars').checked))
+  $('starToggle').textContent = '★   Star Run   ' + ($('stars').checked ? 'on' : 'off')
+}
+$('stars').onchange = syncStars
+$('starToggle').onclick = () => {
+  $('stars').checked = !$('stars').checked
+  syncStars()
+}
 async function checkVR() {
   try {
     vrReady = !!(await navigator.xr?.isSessionSupported('immersive-vr'))
   } catch {}
   $('tVR').hidden = !vrReady
+  if (vrReady) {
+    $('vr').classList.add('primary')
+    $('ride').classList.remove('primary')
+    $('ride').before($('vr'))
+    $('headsetLaunch').hidden = false
+  }
   $('vrNote').textContent = vrReady
     ? 'Headset detected. Select a ride, then choose Enter VR.'
     : 'Open this page over HTTPS in a WebXR headset browser, such as Meta Quest Browser. Select a ride, then choose Enter VR. On this screen, choose Ride now.'
@@ -2020,6 +2304,24 @@ window.render_game_to_text = () => {
     muted,
     recordings: sound?.loaded(),
     inXR,
+    vr: inXR
+      ? {
+          seat: seats[vr.seat],
+          pace: vr.pace,
+          stars: vr.stars,
+          haptics: vr.haptics,
+          dash: vr.dash,
+          onboard: onboard.state(),
+          hop: hop.state(),
+          menu: menu.open ? panelVR.state() : undefined,
+          head: headLocal
+            .copy(riderCam.position)
+            .applyMatrix4(lookPivot.matrix)
+            .toArray()
+            .map((v) => +v.toFixed(3)),
+          hands: hands.filter((h) => h.source).map((h) => ({ side: h.side, raised: !!h.raised })),
+        }
+      : undefined,
     lighting: $('lighting').value,
     coordinates: 'metres, Y up, station faces +Z',
     position: rig.position.toArray().map((v) => +v.toFixed(2)),
@@ -2067,4 +2369,7 @@ window.coaster = {
     return { ...JSON.parse(window.render_game_to_text()), pos: rig.position.toArray(), menuOpen: menu.open }
   },
 }
-renderer.setAnimationLoop(() => tick())
+renderer.setAnimationLoop((time, frame) => {
+  recenter(frame)
+  tick()
+})

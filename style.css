@@ -280,6 +280,25 @@ h1.wide {
 .actions {
   gap: 14px;
 }
+#headsetLaunch {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: clamp(12px, 1.05vw, 18px);
+  text-shadow: 0 1px 5px #000;
+}
+#starToggle {
+  padding: 0.65em 1em;
+  border: 1px solid #ffcf7c;
+  color: #ffdf95;
+  border-radius: 9px;
+  background: #0e1926de;
+  transition: transform 0.16s;
+}
+#starToggle[aria-pressed='true'] {
+  background: #ffce62;
+  color: #071624;
+}
 .actions button {
   height: clamp(50px, 6.9vh, 76px);
   min-width: clamp(165px, 14vw, 245px);

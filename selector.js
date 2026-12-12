@@ -85,6 +85,7 @@ export function setupSelector(list, start, vr, light) {
               stat('clock', 'Cycle', [52, 14, 24, 40][i - 5], 'sec')
             : stat('loop', 'Coasters', 5) + stat('height', 'Park rides', 4)
     $('launch').textContent = index === 3 ? 'Play now' : i === 9 ? 'Explore park' : 'Ride now'
+    $('starToggle').hidden = !r
     $('ride').disabled = false
     $('sectionName').textContent =
       index === 3 ? 'Select game' : index === 1 ? 'Select ride' : 'Select coaster'

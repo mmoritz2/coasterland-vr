@@ -106,7 +106,9 @@ function wheel(scene) {
   const low = group(root)
   const cabins = cars.map((c, i) => drum(low, colors[i % 4], 0, 0, 0, 1.23, 1.46, 1.08, 8))
   return {
+    root,
     seat,
+    rotor,
     detail(eye) {
       const near = eye.distanceToSquared(root.position) < 95 ** 2
       low.visible = !near
@@ -276,6 +278,7 @@ function carousel(scene) {
   for (const h of horses) spin.add(h)
   const seat = group(horses[0], 0, 1.12, -0.19)
   return {
+    root,
     seat,
     detail(eye) {
       const near = eye.distanceToSquared(root.position) < 58 ** 2
@@ -369,6 +372,7 @@ function tower(scene) {
   const seat = group(car, -3.35, 1.64, 0)
   seat.rotation.y = PI / 2
   return {
+    root,
     seat,
     car,
     detail(eye) {
@@ -457,7 +461,10 @@ function swing(scene) {
   const seat = group(pivots[0], 0, -7.13, -0.06)
   // Integrate a smooth start, cruise, and coast to rest. The suspension leans into the turn.
   return {
+    root,
     seat,
+    top,
+    pivots,
     animate(t) {
       const u = t % 40
       const ramp = (x) => x * x * x * (1 - x * 0.5)
@@ -472,11 +479,95 @@ function swing(scene) {
     },
   }
 }
+
+// From across the park, draw the moving silhouettes. No chair links, tiny
+// bulbs or internal bracing, but keep each phase lined up with the real ride.
+function skyline(scene, rides) {
+  const roots = rides.map((r) => r.root)
+  const simple = roots.map((r) => group(scene, r.position.x, 0, r.position.z))
+  const [wheel, carousel, tower, swing] = simple
+  for (const s of [-1, 1]) {
+    for (const end of [-1, 1]) rod(wheel, blue, [s * 3, 0, 11 * end], [s * 2, 26, 0], 0.4, 0.58)
+    for (const r of [21, 22]) hoop(wheel, ivory, s * 1.42, 26, 0, r, 0.155, 48).rotation.set(0, PI / 2, 0)
+  }
+  weld(wheel)
+  const rim = group(wheel, 0, 26, 0)
+  for (let i = 0; i < 16; i++) {
+    const a = (i * tau) / 16,
+      y = 22 * cos(a),
+      z = 22 * sin(a)
+    rod(rim, ivory, [0, 0, 0], [0, y, z], 0.12)
+    rod(rim, ivory, [-1.55, y, z], [1.55, y, z], 0.13)
+    oval(rim, colors[i % 4], 0, y * 1.045, z * 1.045, 1.32)
+  }
+  weld(rim)
+  drum(carousel, oak, 0, 0.37, 0, 8.5, 0.74, 8.65)
+  drum(carousel, ruby, 0, 2.6, 0, 2.6, 4)
+  drum(carousel, gold, 0, 4.9, 0, 8.47, 1.03)
+  for (let j = 0; j < 24; j++) {
+    mesh(
+      carousel,
+      new T.CylinderGeometry(0.22, 8.5, 3.18, 1, 1, true, (j * tau) / 24, tau / 24),
+      j % 2 ? ivory : ruby,
+      0,
+      7.03,
+      0,
+    )
+    rod(
+      carousel,
+      ivory,
+      [5.9 * cos((j * tau) / 24), 0.71, 5.9 * sin((j * tau) / 24)],
+      [5.9 * cos((j * tau) / 24), 4.5, 5.9 * sin((j * tau) / 24)],
+      0.06,
+    )
+  }
+  weld(carousel)
+  for (const x of [-1, 1]) for (const z of [-1, 1]) box(tower, ruby, x * 1.1, 32, z * 1.1, 0.32, 64, 0.32)
+  for (let k = 0; k <= 16; k++) box(tower, ivory, 0, 1 + 3.85 * k, 0, 2.65, 0.22, 2.65)
+  box(tower, ruby, 0, 64, 0, 3.7, 2, 3.7)
+  weld(tower)
+  const lift = drum(tower, blue, 0, 2, 0, 3.3, 1.8, 3.6, 12)
+  drum(swing, petrol, 0, 6, 0, 1.17, 12, 1.37, 12)
+  const top = group(swing)
+  drum(top, gold, 0, 0.6, 0, 4.86, 1.2)
+  drum(top, ivory, 0, 2.55, 0, 0.3, 2.64, 4.86)
+  weld(top)
+  const chairs = group(top)
+  for (let i = 0; i < 14; i++) {
+    const a = (i * tau) / 14
+    rod(chairs, iron, [4.18 * cos(a), 0, 4.18 * sin(a)], [4.18 * cos(a), -8, 4.18 * sin(a)], 0.043)
+    box(chairs, colors[i % 4], 4.18 * cos(a), -7.85, 4.18 * sin(a), 0.78, 0.76, 0.72)
+  }
+  weld(chairs)
+  const rotor = rides[0].rotor,
+    realChair = rides[3].pivots[0],
+    realTop = rides[3].top
+  const ranges = [145, 84, 154, 99]
+  return (eye, xr) => {
+    for (let i = 0; i < 4; i++) {
+      const far = xr && eye.distanceToSquared(roots[i].position) > ranges[i] ** 2
+      simple[i].visible = far
+      roots[i].visible = !far
+    }
+    if (wheel.visible) rim.rotation.x = rotor.rotation.x
+    if (tower.visible) lift.position.y = rides[2].car.position.y
+    if (swing.visible) {
+      top.position.y = realTop.position.y
+      top.rotation.y = realTop.rotation.y
+      const angle = realChair.rotation.z
+      chairs.scale.set(1 + 1.9 * sin(angle), cos(angle), 1 + 1.9 * sin(angle))
+    }
+  }
+}
+
 export function buildRides(scene, towerY) {
   const rides = [wheel(scene), carousel(scene), tower(scene), swing(scene)]
+  const updateSkyline = skyline(scene, rides)
+  updateSkyline(null, false)
   return {
     rides,
-    detail(eye) {
+    detail(eye, xr) {
+      updateSkyline(eye, xr)
       for (const r of rides) r.detail?.(eye)
     },
     update(t) {

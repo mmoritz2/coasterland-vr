@@ -34,6 +34,10 @@
             <span data-icon="play"></span><span id="launch">Loading</span></button
           ><button id="vr"><span data-icon="vr"></span>Enter VR</button>
         </div>
+        <div id="headsetLaunch" hidden>
+          <button id="starToggle" aria-pressed="false">★ Star Run off</button>
+          <span>Grip opens the VR menu</span>
+        </div>
       </section>
       <section id="picker">
         <div id="rail">
@@ -75,6 +79,7 @@
       <h2 id="panelTitle">Settings</h2>
       <div id="options">
         <label>Park ambience<input id="ambience" type="range" min="0" max="100" value="80" /></label>
+        <label>VR Star Run<input type="checkbox" id="stars" /></label>
         <label>Comfort vignette<input type="checkbox" id="comfort" /></label>
         <label
           >Scenery<select id="lighting">
@@ -91,15 +96,16 @@
           </select></label
         >
         <p>
-          Drag to look around. Press 1, 2 or 3 for the front seat, chase camera or aerial view. Space
-          pauses, R restarts and Esc returns to the menu.
+          Drag to look around. Press 1, 2 or 3 for the front seat, chase camera or aerial view. Space pauses,
+          R restarts and Esc returns to the menu.
         </p>
       </div>
-      <p id="vrNote">Checking headset support…</p>
+      <p id="vrNote">Open this page in a WebXR headset browser to enter VR.</p>
       <p>
-        In VR, ride seated. In carnival games, aim with a controller and release the trigger to play. Use
-        the grip for the menu. On rides, the trigger opens the menu too. Point and trigger to select, or
-        squeeze the grip to resume. Walk with the left stick and turn with the right.
+        Ride seated in VR. In Star Run, raise the indicated controller to shoulder height. In carnival games,
+        aim and release the trigger. Squeeze the grip for the park menu or to resume. In Explore, walk with
+        the left stick, turn with the right, or push the right stick forward, point to a path and release to
+        teleport.
       </p>
     </dialog>
     <script type="module" src="game.js"></script>

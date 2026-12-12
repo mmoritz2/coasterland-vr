@@ -12,7 +12,7 @@ export function record(id) {
   }
 }
 
-// The ball and the cans share a 120 Hz rigid-body simulation. The stands have a narrow lip.
+// The ball and the cans share a 240 Hz rigid-body simulation. The stands have a narrow lip.
 function canAlley(play, fx) {
   const cans = [],
     template = canModel()
@@ -64,7 +64,7 @@ function canAlley(play, fx) {
     })
   }
   function step(dt, m) {
-    world.step(1 / 120, dt, 12)
+    world.step(1 / 240, dt, 24)
     if (orb) {
       m.position.copy(orb.position)
       m.quaternion.copy(orb.quaternion)
@@ -130,6 +130,7 @@ export function buildMidway(scene, fx) {
     delta = V(),
     normal = V()
   const ray = new T.Ray()
+  const releasePoint = V()
   let id = -1,
     booth,
     spec,
@@ -214,14 +215,19 @@ export function buildMidway(scene, fx) {
     booth.root.updateWorldMatrix(true, false)
     ray.copy(world).applyMatrix4(new T.Matrix4().copy(booth.root.matrixWorld).invert())
     if (ray.direction.z > -0.12) return false
+    if (xr) {
+      // The target ray originates at the controller. Keep the prop in front of
+      // the hand and clear of the counter, even with a low seated grip.
+      ray.at(id === 2 ? 0.17 : 0.13, releasePoint)
+      // Cradle the ball under the aiming line so the target stays visible.
+      releasePoint.x = clamp(releasePoint.x, -1.45, 1.45)
+      releasePoint.z = clamp(releasePoint.z, -0.85, -0.18)
+      releasePoint.y = clamp(releasePoint.y - (id === 2 ? 0.17 : 0.105), 1.12, 2.35)
+    }
     if (id === 0 || id === 3) {
       const y = id === 0 ? 1.27 : 1.04
       const k = ray.direction.y < -0.01 ? (y - ray.origin.y) / ray.direction.y : 100
-      const z = clamp(
-        ray.origin.z + ray.direction.z * k,
-        id === 0 ? -3.51 : -3.58,
-        id === 0 ? -1.76 : -1.51,
-      )
+      const z = clamp(ray.origin.z + ray.direction.z * k, id === 0 ? -3.51 : -3.58, id === 0 ? -1.76 : -1.51)
       ray.at((z - ray.origin.z) / ray.direction.z, aim)
       aim.y = y
     } else {
@@ -232,7 +238,8 @@ export function buildMidway(scene, fx) {
     return true
   }
   function trajectory() {
-    start.set(0.188, 1.285, -0.49)
+    if (xr && id !== 3) start.copy(releasePoint)
+    else start.set(0.188, 1.285, -0.49)
     dest.copy(aim)
     travel = [0.712, 0.358, 0.866, 0.257][id]
     if (id === 0) {
@@ -260,11 +267,17 @@ export function buildMidway(scene, fx) {
     }
     if (phase !== 'ready') return
     phase = 'aiming'
+    if (xr && id !== 3) {
+      projectile = [rings[spec.tries - left], small, large][id]
+      projectile.visible = true
+      projectile.position.copy(releasePoint)
+    }
     elapsed = 0
     feedback = ''
   }
   function cancel() {
     if (phase === 'aiming') {
+      if (xr && id !== 3) projectile.visible = false
       phase = 'ready'
       elapsed = 0
     }
@@ -443,6 +456,7 @@ export function buildMidway(scene, fx) {
       }
       guide.visible = true
       trajectory()
+      if (xr && phase === 'aiming' && id !== 3) projectile.position.copy(start)
       circle.position.copy(id === 0 ? dest : aim)
       dot.position.copy(circle.position)
       for (let i = 0; i < arc.length; i++) {
@@ -482,6 +496,7 @@ export function buildMidway(scene, fx) {
       prize: best >= spec.goal ? spec.prize : null,
       feedback,
       aim: pack(aim),
+      origin: xr && id !== 3 ? pack(start) : undefined,
       targets: positions.map(pack),
       coordinates: 'booth metres, +X right, +Y up, -Z away from player',
     }
