@@ -208,10 +208,11 @@ export function createOnboard(rig, fx, pulse) {
     const s = c.rowAt(seat * 6),
       i = c.idxAt(s)
     const speed = Math.round(c.v * 3.6),
-      gforce = c.hold > 0 ? '1.0' : c.gA[i].toFixed(1)
+      gforce = c.loadAt(i).toFixed(1)
     const info =
-      c.hold > 0
-        ? (c.hanging ? 'DROP ' : 'GO IN ') + Math.ceil(c.hold)
+      c.divePhase(i).toUpperCase() ||
+      (c.hold > 0
+        ? 'GO IN ' + Math.ceil(c.hold)
         : c.floating(i)
           ? 'ZERO G'
           : c.onLift(c.idxAt(c.s))
@@ -220,7 +221,7 @@ export function createOnboard(rig, fx, pulse) {
               ? 'REVERSE'
               : enabled
                 ? '★ ' + score + '/' + total
-                : 'LAP ' + (c.laps + 1)
+                : 'LAP ' + (c.laps + 1))
     const progress = Math.round(clamp((s - c.sStop) / (c.L - c.sStop), 0, 1) * 36)
     const key = [speed, gforce, info, progress].join()
     if (last === key) return

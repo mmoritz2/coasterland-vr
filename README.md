@@ -30,7 +30,7 @@ Fright Night starts on for new visitors. It adds a blood moon, bat swarms, pumpk
 
 **Star Run** is an optional challenge on all nine coasters. Switch it on beside **Enter VR** in a headset browser or on the **Coasters** page inside VR. After the climb, watch for a gold star and a left or right cue. While seated, raise that controller to shoulder height and hold it there until the star turns green. The score resets each lap. The best score for each coaster stays in this browser when storage is available. Use two tracked controllers for this mode.
 
-On **Recoil**, the front row faces out over the track you just traveled. On **Abyss**, choose the front seat and **Skip lift** to look straight down before the brakes release.
+On **Recoil**, the front row faces out over the track you just traveled. On **Abyss**, choose the front seat and **Skip lift** to look straight down into the tunnel. Try the back row for a delayed tip over the edge. The brakes catch twice.
 
 The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The high-speed rides include strong banking, drops and inversions. Stop if you feel uncomfortable. For lower rendering load, choose **Settings → Graphics → Performance** before entering VR. The game simplifies distant scenery in the headset and requests foveated rendering where supported.
 
@@ -41,7 +41,7 @@ The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The 
 | Redline | An 84 m climb above the station and a long plunge into the forest |
 | Orbit | A 158 km/h launch and two zero-G rolls in opposite directions |
 | Comet | Four long parabolic hills that give you airtime while the train stays upright |
-| Abyss | A 188 m summit, a hold facing nearly straight down, a 187 m first drop at up to 207 km/h and a second plunge |
+| Abyss | A 265 m summit, a 264 m drop into a glowing tunnel at up to 247 km/h, a 175 m second plunge through ten gates and a six-second zero-G hill with an inverted stall |
 | Recoil | A 194 km/h backward launch across the lake through glowing rings and a 125 m climb into a blind turn |
 | Skyhawk | Airtime, a vertical loop and a descending helix |
 | Blackwing | Five inversions, including a double corkscrew, under twilight lighting |

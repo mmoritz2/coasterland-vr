@@ -31,19 +31,48 @@ const assert = require('node:assert/strict')
     await choose('Abyss')
     await page.click('#tSkip')
     const summit = await advance(20)
-    assert.ok(summit.position[1] > 190)
+    assert.ok(summit.position[1] > 266)
     await shot('summit')
-    const cliff = await advance(5500)
+    const phase = (target, extra = 0) =>
+      page.evaluate(
+        ([target, extra]) => {
+          for (let i = 0; i < 600; i++) {
+            if (coaster.state.abyss === target) {
+              advanceTime(extra)
+              return coaster.state
+            }
+            advanceTime(100, false)
+          }
+          throw Error('Did not reach ' + target)
+        },
+        [target, extra],
+      )
+    const cliff = await phase('locked')
     assert.ok(cliff.hanging && cliff.kmh === 0 && cliff.forward[1] < -0.98)
     await shot('hanging')
     await page.keyboard.press('Space')
     assert.equal((await advance(5000)).progress, cliff.progress)
     await page.keyboard.press('Space')
-    const dive = await advance(3800)
+    const slip = await phase('slip', 350)
+    assert.ok(slip.kmh > 10 && slip.gForce === 0)
+    const caught = await phase('catch', 410)
+    assert.ok(
+      caught.kmh === 0 && caught.hanging && Math.abs(cliff.position[1] - caught.position[1] - 3.19) < 0.1,
+    )
+    const dive = await phase('dive', 1750)
     assert.ok(!dive.hanging && dive.kmh > 25 && dive.position[1] < cliff.position[1])
     await shot('diving')
-    await advance(3400)
+    const tunnel = await phase('tunnel', 950)
+    assert.ok(tunnel.kmh > 180)
+    await shot('diveTunnel')
+    await advance(2000)
     await shot('valley')
+    const gates = await phase('gates', 1150)
+    assert.ok(gates.kmh > 205 && gates.abyss === 'gates')
+    await shot('abyssGates')
+    const stall = await phase('stall', 3100)
+    assert.ok(stall.zeroG && stall.up[1] < -0.98 && stall.gForce < 0.05)
+    await shot('abyssStall')
     await page.click('#tMenu')
     await choose('Recoil')
     await advance(2400)
@@ -56,7 +85,7 @@ const assert = require('node:assert/strict')
     await advance(5600)
     await shot('backwards')
     for (const [id, peak] of [
-      [14, 206],
+      [14, 246],
       [15, 193],
     ]) {
       const lap = await page.evaluate((id) => {

@@ -1,4 +1,5 @@
 import { buildFright } from './fright.js'
+import { buildAbyss } from './abyss.js'
 import { createPanel, seats } from './vr-panel.js'
 import { createOnboard, handset } from './vr-ride.js'
 import { paving, promenade } from './promenade.js'
@@ -356,6 +357,14 @@ function buildCoaster(cfg) {
   for (let i = iLiftStart; i < crestLimit; i++) if (P[i].y > P[iCrest].y) iCrest = i
   const iCliff = cfg.cliff ? nearest(...cfg.cliff) : -1
   const lip = iCliff * ds
+  // First latch, a short gravity-driven slip, then the second latch.
+  const slipTime = 0.65,
+    catchTime = 0.35,
+    firstLock = 1.6,
+    lastLock = 1.25
+  const slipDistance = (G * slipTime * (slipTime + catchTime)) / 2
+  const release = lip + slipDistance
+  const holdTime = firstLock + slipTime + catchTime + lastLock
   const iBrake = Math.floor((L - cfg.brakeLen) / ds)
   const sStop = iStop * ds
 
@@ -363,12 +372,14 @@ function buildCoaster(cfg) {
   const vStation = 5.5,
     vMin = 2.2,
     loss = cfg.zeroG ? 0.022 : 0.15
-  let E = cfg.cliff ? G * P[iCliff].y + 0.5 * vMin ** 2 : G * P[iCrest].y + 0.5 * cfg.vLift ** 2
+  let E = cfg.cliff ? G * (P[iCliff].y - slipDistance) : G * P[iCrest].y + 0.5 * cfg.vLift ** 2
   for (let i = 0; i < M; i++) {
     if (cfg.cliff && i >= iLiftStart && i <= iCliff) {
       // Slow down before the crest. Creep forward until the restraint locks.
       const approach = Math.max(0, (iCrest - i) * ds)
       spd[i] = Math.min(cfg.vLift, Math.sqrt(6 ** 2 + 5 * approach), Math.sqrt(1 + 5 * (lip - i * ds)))
+    } else if (cfg.cliff && i * ds <= release && i > iCliff) {
+      spd[i] = Math.sqrt(2 * G * Math.min(i * ds - lip, ((release - i * ds) * slipTime) / catchTime))
     } else if (cfg.launch && i <= iCrest) {
       const d = Math.max(0, i * ds - sStop - 12)
       const thrust = vStation ** 2 + 2 * (cfg.acceleration || 6) * d
@@ -406,7 +417,7 @@ function buildCoaster(cfg) {
     Ax[i] = (v2 * (T[ip].x - T[im].x)) / (2 * ds)
     Ay[i] = G + (v2 * (T[ip].y - T[im].y)) / (2 * ds)
     Az[i] = (v2 * (T[ip].z - T[im].z)) / (2 * ds)
-    if (cfg.zeroG) {
+    if (cfg.zeroG || (cfg.cliff && i * ds > release)) {
       // Include acceleration along the tangent on the ballistic sections.
       const along = (spd[ip] ** 2 - spd[im] ** 2) / (4 * ds)
       Ax[i] += along * T[i].x
@@ -435,6 +446,7 @@ function buildCoaster(cfg) {
   const exit = wing ? nearest(28.5, 34.2, 232) : 0
   const roll = (lo, hi) => ({ start: nearest(...lo), end: nearest(...hi) })
   const twists = cfg.twists?.map(([start, end]) => roll(start, end)) || []
+  const stall = cfg.stall && roll(...cfg.stall)
   const rolls = wing ? [roll([22, 20.7, 142], [22, 20.7, 96]), roll([22, 6, 70], [22, 6, -26])] : []
   const N = [],
     B = []
@@ -452,6 +464,12 @@ function buildCoaster(cfg) {
     if (!invert) {
       const up = Y_AXIS.clone().addScaledVector(t, -t.y).normalize()
       a.addScaledVector(up, Math.max(0, 9 - a.dot(up)))
+      if (stall && i >= stall.start && i <= stall.end) {
+        // Roll in, hang inverted through the crest, then unwind along the same axis.
+        const u = (i - stall.start) / (stall.end - stall.start)
+        const phase = THREE.MathUtils.smoothstep(Math.min(u, 1 - u), 0, 0.39)
+        a.copy(up).applyAxisAngle(t, Math.PI * phase)
+      }
       for (const [j, twist] of twists.entries()) {
         if (i < twist.start || i > twist.end) continue
         const u = (i - twist.start) / (twist.end - twist.start)
@@ -845,6 +863,11 @@ function buildCoaster(cfg) {
     i1: nearest(...z.to) + 12,
     text: z.text,
   }))
+  const valley = cfg.cliff ? nearest(...cfg.zones[0].to) : 0
+  const tunnelStart = lip + 127,
+    tunnelEnd = valley * ds + 64
+  const gates = cfg.cliff && { start: nearest(...cfg.zones[2].to) * ds - 152, stride: 24, count: 10 }
+  const scenery = cfg.cliff && buildAbyss(scene, sampleAt, tunnelStart, tunnelEnd, gates)
   const c = {
     name: cfg.name,
     key: cfg.key,
@@ -866,6 +889,8 @@ function buildCoaster(cfg) {
     hold: 0,
     backwards: !!cfg.backwards,
     cliff: !!cfg.cliff,
+    firstDrop: cfg.cliff ? Math.round(P[iCrest].y - P[valley].y) : undefined,
+    tunnelEnd: cfg.cliff ? tunnelEnd : undefined,
     hanging: false,
     laps: 0,
     launch: !!cfg.launch,
@@ -892,6 +917,7 @@ function buildCoaster(cfg) {
     const showTrain = !inXR || cars[0].position.distanceToSquared(eye) < 165 ** 2
     for (const car of cars) car.visible = showTrain
     const far = inXR && !near && !samples.some((p) => p.distanceToSquared(eye) < 155 ** 2)
+    if (scenery) scenery.visible = !far
     for (const rail of rails) {
       rail.mesh.visible = !(far && rail.strip)
       rail.mesh.geometry = near ? rail.near : far ? rail.skyline : rail.distant
@@ -900,9 +926,21 @@ function buildCoaster(cfg) {
   }
   c.update = function (dt) {
     if (c.hold > 0) {
-      c.hold -= dt
+      c.hold = Math.max(0, c.hold - dt)
       c.v = 0
-      if (c.hold <= 0) c.hanging = false
+      if (c.hanging) {
+        // Integrate the slip and the brake analytically, including at reduced XR pace.
+        const elapsed = Math.max(0, holdTime - c.hold - firstLock)
+        if (elapsed < slipTime) {
+          c.s = lip + 0.5 * G * elapsed ** 2
+          c.v = G * elapsed
+        } else {
+          const left = Math.max(0, slipTime + catchTime - elapsed)
+          c.v = ((G * slipTime) / catchTime) * left
+          c.s = release - 0.5 * c.v * left
+        }
+        if (!c.hold) c.hanging = false
+      }
       return
     }
     let target = arrAt(spd, c.s)
@@ -913,7 +951,7 @@ function buildCoaster(cfg) {
     if (cfg.cliff && prev < lip && c.s >= lip) {
       c.s = lip
       c.hanging = true
-      c.hold = 2.75
+      c.hold = holdTime
       c.v = 0
     }
     if (c.s >= L) c.s -= L
@@ -930,10 +968,48 @@ function buildCoaster(cfg) {
     }
   }
   c.onLift = (i) => !cfg.launch && c.hold <= 0 && i > iLiftStart && i <= iCrest
-  c.floating = (i) => c.zeroG && c.hold <= 0 && c.gA[i] < 0.15 && zones.some((z) => i >= z.i0 && i <= z.i1)
+  c.gateAt = (i) => {
+    if (!gates) return -1
+    const gate = Math.floor((i * ds - gates.start + 8) / gates.stride)
+    return gate >= 0 && gate < gates.count ? gate : -1
+  }
+  c.clearView = () =>
+    c.cliff &&
+    ((c.s >= iCrest * ds - 24 && c.s <= tunnelEnd + 12) ||
+      (c.s >= gates.start - 42 && c.s <= gates.start + gates.stride * gates.count + 12) ||
+      (c.s >= stall.start * ds - 8 && c.s <= stall.end * ds + 20))
+  c.divePhase = (i) => {
+    if (!c.cliff) return ''
+    if (c.hanging) {
+      if (c.hold > holdTime - firstLock) return 'locked'
+      return c.hold > lastLock + catchTime ? 'slip' : 'catch'
+    }
+    if (c.s >= release && i * ds < tunnelStart) return 'dive'
+    if (i * ds >= tunnelStart && i * ds <= tunnelEnd) return 'tunnel'
+    if (c.gateAt(i) >= 0) return 'gates'
+    if (i >= stall.start && i <= stall.end) return 'stall'
+    return ''
+  }
+  c.loadAt = (i) => {
+    if (c.hold <= 0) return c.gA[i]
+    if (c.hanging && c.hold <= holdTime - firstLock && c.hold > lastLock)
+      return c.hold > lastLock + catchTime ? 0 : 1 + slipTime / catchTime
+    return 1
+  }
+  c.floating = (i) => {
+    if (c.hold > 0 || c.gA[i] >= 0.15) return false
+    if (c.cliff) return (i * ds > release && i < valley) || (i >= stall.start && i <= stall.end)
+    return c.zeroG && zones.some((z) => i >= z.i0 && i <= z.i1)
+  }
   c.msg = function (i) {
+    const phase = c.divePhase(i)
+    if (phase === 'locked') return 'Brakes locked…'
+    if (phase === 'slip') return 'Slip!'
+    if (phase === 'catch') return 'Caught!'
+    if (phase === 'tunnel') return 'Into the Abyss'
+    if (phase === 'gates') return 'Through the gates'
+    if (phase === 'stall') return 'Zero-G stall'
     if (c.floating(i)) return 'ZERO G'
-    if (c.hanging) return 'Drop in ' + Math.ceil(c.hold) + '…'
     if (c.hold > 0)
       return (c.backwards ? 'Reverse launch in ' : 'Boarding — dispatch in ') + Math.ceil(c.hold) + 's'
     if (c.backwards && i >= iStop && i < iCrest) return i < iLiftStart ? 'Reverse launch!' : 'Backwards climb'
@@ -1248,7 +1324,17 @@ function updateAudio(a, v, onLift, dt) {
   const camera = inXR || view === 'rider' ? riderCam : freeCam
   camera.updateWorldMatrix(true, false)
   listenerRight.setFromMatrixColumn(camera.matrixWorld, 0)
-  sound.update({ a, v, onLift, dt, t: t - flatEpoch, eye: rig.position, right: listenerRight, ambient })
+  sound.update({
+    a,
+    v,
+    onLift,
+    dt,
+    t: t - flatEpoch,
+    eye: rig.position,
+    right: listenerRight,
+    ambient,
+    seat: inXR ? vr.seat : 0,
+  })
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) sound?.play(false)
@@ -1667,18 +1753,18 @@ function pulse(amount, ms, side) {
 function ridePulse(a, speed, lift, dt) {
   nextPulse -= dt
   const c = a.ref
+  const row = c?.idxAt(c.rowAt(vr.seat * 6))
   const state = c
-    ? c.hold > 0
-      ? c.hanging
-        ? 'locked'
-        : 'station'
-      : c.floating(c.idxAt(c.s))
-        ? 'air'
-        : lift
-          ? 'lift'
-          : c.idxAt(c.s) >= c.iBrake
-            ? 'brake'
-            : 'track'
+    ? c.divePhase(row) ||
+      (c.hold > 0
+        ? 'station'
+        : c.floating(row)
+          ? 'air'
+          : lift
+            ? 'lift'
+            : c.idxAt(c.s) >= c.iBrake
+              ? 'brake'
+              : 'track')
     : a.motion?.pose(t - flatEpoch).phase || ''
   if (state !== lastPhase) {
     if (
@@ -1686,6 +1772,8 @@ function ridePulse(a, speed, lift, dt) {
       state === 'drop' ||
       state === 'launch' ||
       state === 'catch' ||
+      state === 'dive' ||
+      state === 'tunnel' ||
       state === 'sweep' ||
       lastPhase === 'locked' ||
       (c?.backwards && lastPhase === 'station')
@@ -1700,8 +1788,8 @@ function ridePulse(a, speed, lift, dt) {
   if (state === 'lift' && speed > 1) {
     pulse(0.12, 27)
     nextPulse = Math.max(0.16, 1.56 / speed)
-  } else if (state === 'track' && speed > 8) {
-    pulse(Math.min(0.24, 0.04 + speed * 0.002 + Math.abs(c.gA[c.idxAt(c.s)] - 1) * 0.033), 35)
+  } else if ((state === 'track' || state === 'tunnel' || state === 'gates') && speed > 8) {
+    pulse(Math.min(0.24, 0.04 + speed * 0.002 + Math.abs(c.gA[row] - 1) * 0.033), 35)
     nextPulse = Math.max(0.24, 8 / speed)
   }
 }
@@ -1968,7 +2056,7 @@ function updateHUD() {
       i = c.idxAt(c.s)
     speed = c.v * 3.6
     alt = Math.max(0, c.P[i].y - 3)
-    gForce = c.hold > 0 ? 1 : c.gA[i]
+    gForce = c.loadAt(i)
     message = c.msg(i)
     trackBar.hidden = false
     progEl.style.width = (c.s / c.L) * 100 + '%'
@@ -2214,6 +2302,7 @@ function skipLift() {
   if (!c) return
   if (inXR) onboard.reset(c, vr.stars)
   c.s = c.iCrest * c.ds
+  c.hanging = false
   c.v = c.spd[c.iCrest]
   c.hold = 0
   c.place()
@@ -2405,7 +2494,8 @@ for (const c of coasters) c.place()
 updatePark(0)
 window.render_game_to_text = () => {
   const a = ATTRACTIONS[title.hidden ? current : selector.selected],
-    c = a.ref
+    c = a.ref,
+    row = c?.idxAt(c.rowAt(inXR ? vr.seat * 6 : 0))
   return JSON.stringify({
     mode: !title.hidden ? 'selector' : menu.open ? 'xr-menu' : paused ? 'paused' : 'playing',
     name: a.name,
@@ -2438,8 +2528,9 @@ window.render_game_to_text = () => {
     coordinates: 'metres, Y up, station departs along +Z',
     facing: c ? (c.backwards ? 'backward' : 'forward') : undefined,
     hanging: c?.hanging,
-    gForce: c ? (c.hold > 0 ? 1 : c.gA[c.idxAt(c.s)]) : a.kind === 'flat' ? hudG : undefined,
-    zeroG: c ? c.floating(c.idxAt(c.s)) : a.motion?.pose(t - flatEpoch).phase === 'air' && hudG < 0.15,
+    abyss: c?.cliff ? c.divePhase(row) : undefined,
+    gForce: c ? c.loadAt(row) : a.kind === 'flat' ? hudG : undefined,
+    zeroG: c ? c.floating(row) : a.motion?.pose(t - flatEpoch).phase === 'air' && hudG < 0.15,
     up: c ? V3(0, 1, 0).applyQuaternion(rig.quaternion).toArray() : undefined,
     forward: c || a.motion ? V3(0, 0, -1).applyQuaternion(rig.quaternion).toArray() : undefined,
     motion:
@@ -2451,7 +2542,7 @@ window.render_game_to_text = () => {
     game: a.kind === 'game' && title.hidden ? midway.state() : undefined,
     progress: c ? +(c.s / c.L).toFixed(4) : null,
     laps: c?.laps,
-    message: c?.msg(c.idxAt(c.s)) ?? a.msg?.(t - flatEpoch),
+    message: c?.msg(row) ?? a.msg?.(t - flatEpoch),
     draws: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
   })

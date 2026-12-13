@@ -258,6 +258,7 @@ export function createSound() {
     }
   }
   let dist = 0,
+    lastGate = -1,
     countdown = '',
     prev = '',
     active = false,
@@ -268,11 +269,11 @@ export function createSound() {
     active = on
     target(mix.gain, on ? 1 : 0, 0.025)
   }
-  function update({ a, t, v, onLift, dt, eye, right, ambient }) {
+  function update({ a, t, v, onLift, dt, eye, right, ambient, seat }) {
     play(true)
     if (haunted) hauntedPark(dt, t, ambient)
     const c = a.ref,
-      i = c?.idxAt(c.s),
+      i = c?.idxAt(c.rowAt(seat * 6)),
       type = a.name,
       walk = a.kind === 'walk'
     const launch = c?.launch && i >= c.sStop / c.ds && i < (c.zeroG ? c.iLiftStart : c.iCrest)
@@ -282,17 +283,8 @@ export function createSound() {
       carousel = type === 'Carousel'
     const movement = a.motion?.pose(t)
     const state = c
-      ? c.hold > 0
-        ? c.hanging
-          ? 'locked'
-          : 'hold'
-        : c.floating(i)
-          ? 'air'
-          : i >= c.iBrake
-            ? 'brake'
-            : onLift
-              ? 'lift'
-              : 'run'
+      ? c.divePhase(i) ||
+        (c.hold > 0 ? 'hold' : c.floating(i) ? 'air' : i >= c.iBrake ? 'brake' : onLift ? 'lift' : 'run')
       : movement?.phase || ''
     const beat = state === 'locked' && movement ? Number(movement.message.at(-1)) || 0 : 0
     if (beat && beat !== countdown) {
@@ -308,7 +300,7 @@ export function createSound() {
       if (c || a.motion) fx('start')
     }
     if (state !== prev) {
-      if (state === 'air' && (c?.zeroG || type === 'Zero G')) {
+      if (state === 'stall' || (state === 'air' && (c?.zeroG || type === 'Zero G'))) {
         for (const [j, f] of [440, 659, 880].entries()) tone(f, 0.035, 1.5, 0.5 * j - 0.5, j * 0.12)
       }
       if (state === 'brake') fx('brake')
@@ -318,26 +310,47 @@ export function createSound() {
       if (state === 'drop') fx('release')
       if (state === 'locked' && tower) fx('tension')
       if (state === 'drop' || state === 'locked' || state === 'hold') fx('latch')
-      if (prev === 'locked' && c?.cliff && state === 'run') fx('release')
+      if (c?.cliff) {
+        if (state === 'locked') fx('heart')
+        if (state === 'slip') {
+          for (const side of [-1, 1]) {
+            const delay = side < 0 ? 0 : 0.095
+            hiss(2800, 1.3, 0.25, 0.12, side, delay)
+            tone(496, 0.056, 0.2, side, delay, 172)
+          }
+        }
+        if (state === 'catch') fx('latch')
+        if (state === 'dive') fx('release')
+        if (state === 'tunnel' || prev === 'tunnel') fx('pass')
+      }
       if (prev === 'hold' && c?.backwards && state === 'run') fx('reverse')
       if (prev === 'hold' && state === 'run') fx('start')
       dist = 0
       prev = state
     }
     const speed = walk || a.kind === 'game' ? 0 : v
+    const gate = state === 'gates' ? c.gateAt(i) : -1
+    if (gate >= 0 && gate !== lastGate) {
+      const pan = gate % 2 ? -0.91 : 0.91
+      hiss(920, 0.55, 0.23, 0.29, pan)
+      tone(211, 0.04, 0.34, pan, 0.015, 64)
+    }
+    lastGate = gate
     const fast = Math.min(speed / 36, 1.28),
-      lift = state === 'lift'
+      lift = state === 'lift',
+      tunnel = state === 'tunnel',
+      quiet = state === 'air' || state === 'stall'
     const motorOn = wheel || swing || carousel || lift || state === 'swing' || state === 'launch'
     target(motor.frequency, (launch ? 85 : motorOn ? 59 : 34) + speed * (launch ? 7 : motorOn ? 3.9 : 1.19))
     target(motorLevel.gain, Math.min(1, speed / 3) * (launch ? 0.048 : motorOn ? 0.02 : 0.014))
-    target(wind.g.gain, Math.min(1, speed / 28) * (0.21 + 0.02 * Math.sin(t * 3.7)))
-    target(wind.f.frequency, 210 + fast * 1600)
-    target(bearings.f.frequency, 59 + speed * 2.3)
     target(
-      bearings.g.gain,
-      state === 'air' ? 0.035 : c ? Math.min(1, speed / 20) * 0.64 : motorOn ? 0.37 : 0.036,
+      wind.g.gain,
+      Math.min(1, speed / 28) * (state === 'stall' ? 0.065 : 0.21 + 0.02 * Math.sin(t * 3.7)),
     )
-    target(friction.g.gain, c ? fast * (0.055 + 0.013 * Math.sin(t * 9)) : 0.002)
+    target(wind.f.frequency, 210 + fast * (tunnel ? 510 : 1600))
+    target(bearings.f.frequency, 59 + speed * (tunnel ? 1.3 : 2.3))
+    target(bearings.g.gain, quiet ? 0.035 : c ? Math.min(1, speed / 20) * 0.64 : motorOn ? 0.37 : 0.036)
+    target(friction.g.gain, c && state !== 'stall' ? fast * (0.055 + 0.013 * Math.sin(t * 9)) : 0.002)
     target(friction.f.frequency, 550 + fast * 1900)
     dist += v * dt
     const interval = walk ? 1.58 : lift ? 1.56 : 7.6
@@ -346,7 +359,13 @@ export function createSound() {
       const pan = 0.32 * Math.sin(t * 4.1)
       if (walk) fx('step', pan)
       else if (lift) fx('chain', pan)
-      else if (c && state !== 'air') fx('track', pan, 0.4 + fast * 0.64)
+      else if (c && !quiet) {
+        fx('track', pan, 0.4 + fast * 0.64)
+        if (tunnel) {
+          tone(183, 0.043, 0.31, -pan, 0.066, 85)
+          hiss(930, 2, 0.1, 0.19, -pan, 0.092)
+        }
+      }
     }
     if ((wheel || swing) && t - lastCreak > 2.17) {
       const direction = Math.sin(t)
@@ -376,7 +395,7 @@ export function createSound() {
     )
     if (loops.rush) {
       const rush = c ? Math.min(1.24, Math.max(0, (v - 19) / 22)) : a.motion ? Math.min(v / 38, 1.15) : 0
-      target(loops.rush.g.gain, ambient * rush * 0.215, 0.27)
+      target(loops.rush.g.gain, ambient * rush * (state === 'stall' ? 0.025 : 0.215), 0.27)
     }
   }
 

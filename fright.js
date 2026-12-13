@@ -200,8 +200,8 @@ function gates(root, tracks) {
     // Position each rib along the actual banked spline, including on inversions.
     for (const [j, distance] of [
       c.sStop + 27,
-      top + (c.cliff ? 120 : 24),
-      top + (c.iBrake * c.ds - top) * (0.44 + id * 0.033),
+      c.cliff ? c.tunnelEnd + 35 : top + 24,
+      c.cliff ? (c.zones[2].i0 + 65) * c.ds : top + (c.iBrake * c.ds - top) * (0.44 + id * 0.033),
     ].entries()) {
       const section = group(root)
       c.sampleAt(distance, section.position, section.quaternion)
@@ -472,10 +472,12 @@ export function buildFright(scene, rig, tracks, fx, rumble) {
         best = Number(localStorage.getItem('fright.' + a.name)) || 0
       } catch {}
     }
-    age += dt
     const game = a.kind === 'game',
       ride = a.ref
-    local.visible = !game
+    // Keep the view down the shaft and through the inverted hill clear in every row.
+    const clear = ride?.clearView()
+    if (!clear) age += dt
+    local.visible = !game && !clear
     // In Explore, a ghost arrives from the direction the player was facing.
     // Keep that direction fixed throughout the encounter so looking around can catch it.
     if (a.kind === 'walk' && !active) {
@@ -497,7 +499,7 @@ export function buildFright(scene, rig, tracks, fx, rumble) {
       }
     }
     lane.visible = rig.position.distanceToSquared(lane.position) < 70 ** 2
-    if (game) {
+    if (game || clear) {
       light.intensity = 0
       return
     }

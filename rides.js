@@ -166,20 +166,20 @@ export function newTracks(V3, loopPts, helixPts) {
     return { points, bend }
   }
   const dive = route()
-  dive.bend([0, 3, 43], [0, 40, 64], [0, 90, 91])
-  dive.bend([0, 140, 118], [0, 191, 144], [0, 191, 174])
-  // The train creeps round the lip, locks facing down, then releases.
-  dive.bend([0, 191, 183], [0, 184, 189.7], [0, 175, 190], 9)
-  dive.bend([0, 155, 190.67], [0, 135, 191.33], [0, 115, 192], 6)
-  dive.bend([0, 54, 194.03], [0, 4, 242], [0, 4, 306], 22)
-  dive.bend([0, 4, 370], [0, 48, 404], [0, 89, 445])
-  dive.bend([0, 130, 486], [42, 134, 548], [108, 134, 548])
-  dive.bend([174, 134, 548], [216, 130, 486], [216, 89, 445])
-  dive.bend([216, 48, 404], [216, 6, 370], [216, 6, 306])
-  dive.bend([216, 6, 250], [231, 49, 213], [231, 49, 155])
-  dive.bend([231, 49, 97], [224, 22, 78], [216, 22, 32])
-  dive.bend([208, 22, -14], [174, 48, -91], [108, 48, -91])
-  dive.bend([42, 48, -91], [0, 3, -74], [0, 3, -44])
+  dive.bend([0, 3, 43], [0, 56, 64], [0, 132, 91])
+  dive.bend([0, 208, 118], [0, 268, 144], [0, 268, 174])
+  dive.bend([0, 268, 183], [0, 261, 189.7], [0, 252, 190], 9)
+  dive.bend([0, 218, 191.13], [0, 184, 192.27], [0, 150, 193.4], 14)
+  dive.bend([0, 70, 196.06], [0, 4, 258], [0, 4, 341], 26)
+  dive.bend([0, 4, 424], [0, 55, 452], [0, 79, 486])
+  dive.bend([0, 121, 545.5], [0, 105, 627], [0, 154, 711])
+  dive.bend([0, 180, 755.6], [42, 181, 819], [108, 181, 819])
+  dive.bend([174, 181, 819], [216, 164, 780], [216, 119, 732])
+  dive.bend([216, 74, 684], [216, 6, 648], [216, 6, 564])
+  // Match the return hill to the train's energy after the two valleys.
+  const stall = floatHill(dive, 65.8, 216, 278, 168, 109, -1, 67, [-9, 9, 67])
+  dive.bend([216, 9, -76], [172, 47, -124], [108, 47, -124])
+  dive.bend([44, 47, -124], [0, 3, -78], [0, 3, -44])
   const abyss = track(
     'Abyss',
     'abyss',
@@ -187,15 +187,15 @@ export function newTracks(V3, loopPts, helixPts) {
     -124,
     0x00aafa,
     0x09234a,
-    13,
+    17.5,
     dive.points,
     [
-      [[0, 175, 190], [0, 4, 306], 'Vertical plunge'],
-      [[0, 89, 445], [216, 89, 445], 'Sky turn'],
-      [[216, 89, 445], [216, 6, 306], 'Second drop'],
-      [[216, 6, 306], [231, 49, 155], 'Airtime!'],
+      [[0, 252, 190], [0, 4, 341], 'Vertical plunge'],
+      [[0, 79, 486], [108, 181, 819], 'Sky turn'],
+      [[108, 181, 819], [216, 6, 564], 'Second drop'],
+      [...stall, 'Inverted stall'],
     ],
-    { brakeLen: 280, cliff: [0, 175, 190], glow: 0x6deaff, supportOffset: 13 },
+    { brakeLen: 305, cliff: [0, 252, 190], stall, inversions: 1, glow: 0x6deaff, supportOffset: 13 },
   )
   const reverse = route()
   reverse.points.push([0, 3, 45], [0, 3, 96], [0, 3, 146])

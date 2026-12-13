@@ -36,7 +36,7 @@ const data = [
   ['Can Smash', 'Power', 2, 'day'],
   ['Hoop Shot', 'Timing', 4, 'gold'],
   ['Duck Pond', 'Timing', 2, 'day'],
-  ['Dive coaster', 'Extreme', 5, 'gold'],
+  ['Dive & stall', 'Extreme', 5, 'gold'],
   ['Backward launch', 'Extreme', 5, 'gold'],
   ['Bungee launch', 'Extreme', 5, 'gold'],
   ['Giant pendulum', 'Extreme', 5, 'gold'],
@@ -103,7 +103,7 @@ export function setupSelector(list, start, vr, light) {
             (r.zeroG
               ? stat('loop', r.inversions ? 'Zero-G rolls' : 'Zero-G hills', r.floats)
               : r.cliff
-                ? stat('height', 'First drop', 187, 'm')
+                ? stat('height', 'First drop', r.firstDrop, 'm')
                 : r.backwards
                   ? stat('loop', 'Launch', 'Reverse')
                   : stat('loop', 'Inversions', r.inversions))

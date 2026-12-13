@@ -44,6 +44,8 @@ export function alpineValley(scene, renderer) {
     )
     const edge = Math.min(
       d,
+      // Cut a shallow pass for the low rails and gates on Abyss's second drop.
+      Math.hypot(2 * (x + 134), z - 492) + 390,
       Math.hypot(x - 255, z - 384) + 143,
       Math.hypot(x + 280, z + 106) + 199,
       outerTracks + 351,

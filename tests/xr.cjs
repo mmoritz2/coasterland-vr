@@ -140,7 +140,7 @@ const { chromium } = require('playwright'),
     const edge = await snap('cliffXR')
     assert.equal(edge.name, 'Abyss')
     assert.ok(edge.hanging && edge.kmh === 0 && edge.forward[1] < -0.98)
-    await advance(7700)
+    await advance(9500)
     const drop = await snap('plungeXR')
     assert.ok(!drop.hanging && drop.kmh > 140)
     await press('squeeze')
