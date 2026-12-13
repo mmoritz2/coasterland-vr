@@ -259,6 +259,7 @@ export function createSound() {
   }
   let dist = 0,
     lastGate = -1,
+    lastRing = -1,
     countdown = '',
     prev = '',
     active = false,
@@ -276,14 +277,16 @@ export function createSound() {
       i = c?.idxAt(c.rowAt(seat * 6)),
       type = a.name,
       walk = a.kind === 'walk'
-    const launch = c?.launch && i >= c.sStop / c.ds && i < (c.zeroG ? c.iLiftStart : c.iCrest)
+    const launch = c?.swing
+      ? ['reverse', 'boost'].includes(c.phaseAt(i))
+      : c?.launch && i >= c.sStop / c.ds && i < (c.zeroG ? c.iLiftStart : c.iCrest)
     const tower = type === 'Free Fall',
       swing = type === 'Sky Swing',
       wheel = type === 'Sky Wheel',
       carousel = type === 'Carousel'
     const movement = a.motion?.pose(t)
     const state = c
-      ? c.divePhase(i) ||
+      ? c.phaseAt(i) ||
         (c.hold > 0 ? 'hold' : c.floating(i) ? 'air' : i >= c.iBrake ? 'brake' : onLift ? 'lift' : 'run')
       : movement?.phase || ''
     const beat = state === 'locked' && movement ? Number(movement.message.at(-1)) || 0 : 0
@@ -305,6 +308,14 @@ export function createSound() {
       }
       if (state === 'brake') fx('brake')
       if (state === 'launch') fx('catapult')
+      if (state === 'reverse') fx('reverse')
+      if (state === 'hang') {
+        fx('latch')
+        fx('heart')
+      }
+      if (state === 'boost') fx('catapult')
+      if (state === 'spiral') fx('release')
+      if (state === 'roll') fx('pass')
       if (state === 'catch') fx('tension')
       if (state === 'sweep') fx('pass')
       if (state === 'drop') fx('release')
@@ -336,11 +347,21 @@ export function createSound() {
       tone(211, 0.04, 0.34, pan, 0.015, 64)
     }
     lastGate = gate
+    const ring = c?.ringAt?.(i) ?? -1
+    if (ring >= 0 && ring !== lastRing) {
+      for (const side of [-1, 1]) {
+        const delay = side < 0 ? 0 : 0.03
+        hiss(580 + speed * 7, 0.7, 0.23, 0.4, side, delay)
+        tone(395 + side * 7, 0.044, 0.59, side, delay, 89)
+      }
+    }
+    lastRing = ring
     const fast = Math.min(speed / 36, 1.28),
       lift = state === 'lift',
       tunnel = state === 'tunnel',
       quiet = state === 'air' || state === 'stall'
-    const motorOn = wheel || swing || carousel || lift || state === 'swing' || state === 'launch'
+    const motorOn =
+      wheel || swing || carousel || lift || state === 'swing' || state === 'launch' || state === 'boost'
     target(motor.frequency, (launch ? 85 : motorOn ? 59 : 34) + speed * (launch ? 7 : motorOn ? 3.9 : 1.19))
     target(motorLevel.gain, Math.min(1, speed / 3) * (launch ? 0.048 : motorOn ? 0.02 : 0.014))
     target(

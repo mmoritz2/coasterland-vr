@@ -309,5 +309,66 @@ export function newTracks(V3, loopPts, helixPts) {
     [hill1, hill2, hill3, hill4].map((pair, i) => [...pair, 'Airtime hill ' + (i + 1)]),
     { launch: 40, acceleration: 8.4, brakeLen: 165, glow: 0xffe07b, zeroG: true },
   )
-  return [red, bolt, lake, abyss, recoil, orbit, comet]
+  // Eclipse runs around the valley. The last approach is also the launch
+  // spike, traversed in reverse before the train accelerates through the station.
+  const sun = route()
+  sun.points.push([0, 3, 55], [0, 3, 131], [0, 3, 208], [0, 3, 265])
+  sun.bend([0, 3, 390], [0, 96, 481], [0, 214, 489], 28)
+  sun.bend([0, 295, 494.5], [0, 348, 516], [0, 348, 561], 21)
+  sun.bend([0, 348, 606], [0, 295, 627.5], [0, 214, 633], 21)
+  sun.bend([0, 96, 641], [0, 6, 732], [0, 6, 857], 28)
+  const plunge = [
+    [0, 348, 561],
+    [0, 96, 660],
+  ]
+  sun.bend([0, 6, 986], [-93, 107, 1070], [-222, 107, 1070], 27)
+
+  // Reuse the parabolic hill builder on the two east-west straights.
+  function crossHill(energy, z, x, height, width, direction, approach, exit) {
+    const swap = ([x, y, z]) => [z, y, x]
+    const cross = route()
+    cross.points.push(swap(sun.points.at(-1)))
+    const span = floatHill(cross, energy, z, x, height, width, direction, approach, exit)
+    sun.points.push(...cross.points.slice(1).map(swap))
+    return span.map(swap)
+  }
+  const north = crossHill(85, 1070, -632, 305, 121, -1, 94, [-1028, 113, 94])
+  sun.bend([-1157, 113, 1070], [-1250, 134, 977], [-1250, 134, 848], 27)
+  sun.bend([-1250, 134, 745], [-1250, 63, 718], [-1250, 63, 619], 22)
+  const midnight = floatHill(sun, 84.7, -1250, 192, 271, 128, -1, 105, [-176, 117, 80])
+  sun.bend([-1250, 117, -305], [-1157, 140, -398], [-1028, 140, -398], 27)
+  const dawn = crossHill(84.1, -398, -631, 299, 124, 1, 85, [-228, 146, 87])
+  sun.bend([-96, 146, -398], [0, 165, -346], [0, 165, -243], 27)
+  sun.bend([0, 165, -140], [0, 3, -169], [0, 3, -46], 28)
+  const eclipse = track(
+    'Eclipse',
+    'eclipse',
+    600,
+    -316,
+    0xff720a,
+    0x151320,
+    5,
+    sun.points,
+    [
+      [[0, 3, 265], [0, 348, 561], 'Solar ascent'],
+      [...plunge, 'Spiral dive'],
+      [[0, 96, 660], [0, 6, 857], 'Through the corona'],
+      [...north, 'Zero-G roll'],
+      [...midnight, 'Midnight stall'],
+      [...dawn, 'Final roll'],
+    ],
+    {
+      launch: 85.5,
+      acceleration: 10,
+      swingLaunch: 52,
+      brakeLen: 570,
+      glow: 0xffde74,
+      inversions: 4,
+      twists: [plunge, north, dawn],
+      stall: midnight,
+    },
+  )
+  eclipse.mats.body = 0x201a2c
+  eclipse.mats.trim = 0xf48713
+  return [red, bolt, lake, abyss, recoil, orbit, comet, eclipse]
 }

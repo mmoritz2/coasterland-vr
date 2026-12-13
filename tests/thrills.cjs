@@ -27,7 +27,7 @@ const assert = require('node:assert/strict')
       await shot(name)
       await page.click('#ride')
     }
-    assert.equal(await page.locator('#cards button').count(), 9)
+    assert.equal(await page.locator('#cards button').count(), 10)
     await choose('Abyss')
     await page.click('#tSkip')
     const summit = await advance(20)
@@ -147,6 +147,57 @@ const assert = require('node:assert/strict')
       assert.equal(ride.floats.length, count)
       assert.ok(ride.floats.every((time) => time > 3))
     }
+    await page.click('#tMenu')
+    await choose('Eclipse')
+    const backward = await advance(5100)
+    assert.equal(backward.eclipse, 'reverse')
+    assert.ok(backward.kmh > 110 && backward.forward[2] > 0 && backward.position[2] < -380)
+    await page.keyboard.press('Space')
+    const frozen = await state()
+    assert.deepEqual((await advance(4500)).position, frozen.position)
+    await page.keyboard.press('Space')
+    const circuit = await page.evaluate(() => {
+      coaster.select(21)
+      const phases = []
+      let speed = 0,
+        height = 0,
+        inverted = false,
+        rolls = 0,
+        maxLoad = 0
+      for (let i = 0; i < 1450; i++) {
+        advanceTime(100, false)
+        const s = coaster.state
+        if (s.eclipse && phases.at(-1) !== s.eclipse) phases.push(s.eclipse)
+        if (s.eclipse === 'hang' && (s.kmh || s.position[1] < 65)) throw Error('Launch hold moved')
+        if (s.up[1] < -0.05 && !inverted) {
+          rolls++
+          inverted = true
+        }
+        if (s.up[1] > 0.1) inverted = false
+        height = Math.max(height, s.position[1])
+        speed = Math.max(speed, s.kmh)
+        maxLoad = Math.max(maxLoad, s.gForce)
+        if (s.laps === 1) {
+          advanceTime(8200, false)
+          return { speed, height, phases, maxLoad, rolls, repeat: coaster.state.eclipse }
+        }
+      }
+    })
+    console.log('Eclipse', circuit)
+    assert.ok(circuit && circuit.speed >= 307 && circuit.height >= 348 && circuit.maxLoad < 5.2)
+    assert.equal(circuit.rolls, 4)
+    assert.deepEqual(circuit.phases, [
+      'reverse',
+      'hang',
+      'boost',
+      'ascent',
+      'spiral',
+      'corona',
+      'roll',
+      'stall',
+      'roll',
+    ])
+    assert.equal(circuit.repeat, 'reverse')
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

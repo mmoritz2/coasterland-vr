@@ -43,8 +43,9 @@ const data = [
   ['Launch pod', 'Extreme', 5, 'day'],
   ['Zero-G rolls', 'Extreme', 5, 'gold'],
   ['Airtime coaster', 'Intense', 4, 'day'],
+  ['Swing launch', 'Extreme', 5, 'gold'],
 ]
-export const coasterOrder = [0, 19, 20, 14, 15, 1, 2, 3, 4]
+export const coasterOrder = [0, 21, 19, 20, 14, 15, 1, 2, 3, 4]
 export const parkOrder = [7, 16, 17, 18, 5, 6, 8]
 const parkHighlights = {
   7: ['height', 'Drops', 2],
@@ -73,7 +74,11 @@ export function setupSelector(list, start, vr, light) {
       ? 'fright'
       : list[i].ref?.key || 'park' + (i === 9 ? 5 : i)) +
     '.webp)'
-  const changeLight = () => light($('lighting').value === 'auto' ? data[selected][3] : $('lighting').value)
+  const changeLight = () =>
+    light(
+      $('lighting').value === 'auto' ? data[selected][3] : $('lighting').value,
+      list[selected].ref?.key === 'eclipse',
+    )
   function choose(i) {
     selected = i
     const index = group(i),
@@ -118,7 +123,8 @@ export function setupSelector(list, start, vr, light) {
     $('sectionName').textContent =
       index === 3 ? 'Select game' : index === 1 ? 'Select ride' : 'Select coaster'
     $('picker').hidden = index === 2
-    $('count').innerHTML = '<b>0' + (ids.indexOf(i) + 1) + '</b> / 0' + ids.length
+    const twoDigits = (n) => String(n).padStart(2, '0')
+    $('count').innerHTML = '<b>' + twoDigits(ids.indexOf(i) + 1) + '</b> / ' + twoDigits(ids.length)
     if ($('cards').dataset.group !== String(index)) {
       $('cards').dataset.group = index
       $('cards').replaceChildren(

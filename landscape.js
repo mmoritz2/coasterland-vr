@@ -49,6 +49,8 @@ export function alpineValley(scene, renderer) {
       Math.hypot(x - 255, z - 384) + 143,
       Math.hypot(x + 280, z + 106) + 199,
       outerTracks + 351,
+      Math.hypot(x - 600, Math.max(0, Math.abs(z - 86) - 525)) + 322,
+      Math.hypot(x + 650, z - 303) + 368,
     )
     const envelope = T.MathUtils.smoothstep(edge, 376, 574)
     return (
@@ -56,7 +58,7 @@ export function alpineValley(scene, renderer) {
       (48 + 17 * Math.sin(x * 0.031) + 10 * Math.cos(z * 0.048) + 6 * Math.sin(z * 0.09 + x * 0.074))
     )
   }
-  const land = new T.PlaneGeometry(1800, 1800, 100, 100).rotateX(-Math.PI / 2)
+  const land = new T.PlaneGeometry(2304, 2304, 128, 128).rotateX(-Math.PI / 2)
   const points = land.attributes.position
   for (let i = 0; i < points.count; i++) points.setY(i, elevation(points.getX(i), points.getZ(i)))
   land.computeVertexNormals()
@@ -71,7 +73,7 @@ export function alpineValley(scene, renderer) {
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
-   diffuseColor.a*=1.-smoothstep(702.,860.,length(valleyXZ-vec2(0.,75.)));
+   diffuseColor.a*=1.-smoothstep(958.,1110.,length(valleyXZ));
    #include <opaque_fragment>`,
       )
   }
@@ -110,7 +112,7 @@ export function alpineValley(scene, renderer) {
 
   // A lightweight crossed-plane forest. Keep all branches outside track and path clearances.
   const pineMat = new T.MeshBasicMaterial({ map: photo('pines.webp'), side: T.DoubleSide, alphaTest: 0.42 })
-  const trees = new T.InstancedMesh(new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), pineMat, 9200)
+  const trees = new T.InstancedMesh(new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), pineMat, 17800)
   const stones = new T.InstancedMesh(
     new T.DodecahedronGeometry(1),
     new T.MeshStandardMaterial({ roughness: 0.96, flatShading: true }),
@@ -132,11 +134,7 @@ export function alpineValley(scene, renderer) {
     stones.castShadow = stones.receiveShadow = true
     scene.add(stones)
     let k = 0
-    for (let i = 0; i < 9000 && k < 9200; i++) {
-      const x = rand(-535, 560),
-        z = rand(-388, 590)
-      if (Math.hypot(x, z - 75) > 570 || Math.hypot((x - 88) / 124, (z - 350) / 93) < 1.04 || blocked(x, z))
-        continue
+    function pine(x, z) {
       const h = rand(7, 18),
         angle = rand(0, 3.14)
       obj.scale.set(h * 0.94, h, 1)
@@ -149,14 +147,29 @@ export function alpineValley(scene, renderer) {
         trees.setColorAt(k++, tint)
       }
     }
+    for (let i = 0; i < 9000 && k < 9200; i++) {
+      const x = rand(-535, 560),
+        z = rand(-388, 590)
+      if (Math.hypot(x, z - 75) > 570 || Math.hypot((x - 88) / 124, (z - 350) / 93) < 1.04 || blocked(x, z))
+        continue
+      pine(x, z)
+    }
+    // A narrow forest corridor around the two outermost drops.
+    for (let i = 0; i < 6000 && k < 17800; i++) {
+      const east = i % 3 !== 0
+      const x = east ? rand(536, 735) : rand(-762, -542)
+      const z = east ? rand(-563, 696) : rand(-370, 648)
+      if (Math.abs(x - 600) < 12 || blocked(x, z)) continue
+      pine(x, z)
+    }
     trees.count = k
     trees.castShadow = true
     scene.add(trees)
   }
-  function light(mode) {
+  function light(mode, eclipse) {
     const spooky = mode === 'fright'
     scene.background = spooky ? haunted : sky
-    scene.backgroundRotation.y = spooky ? -0.33 : 0
+    scene.backgroundRotation.y = spooky ? (eclipse ? -1.78 : -0.33) : 0
     lake.material.uniforms.sky.value = scene.background
     scene.fog.density = spooky ? 0.0043 : 0.00148
     const night = mode === 'night',

@@ -145,9 +145,12 @@ export function createPanel(parent, camera, list, status) {
         const compact = tab === 0
         const h = compact ? 162 : 242
         cards[tab].forEach((id, i) => {
-          const row = compact ? Math.floor(i / 3) : i < Math.ceil(cards[tab].length / 2) ? 0 : 1
-          const n = compact ? 3 : row ? Math.floor(cards[tab].length / 2) : Math.ceil(cards[tab].length / 2)
-          const col = compact ? i % 3 : row ? i - Math.ceil(cards[tab].length / 2) : i
+          const first = Math.ceil(cards[tab].length / (compact ? 3 : 2))
+          const remaining = cards[tab].length - first
+          const next = compact ? Math.ceil(remaining / 2) : remaining
+          const row = i < first ? 0 : i < first + next ? 1 : 2
+          const n = [first, next, remaining - next][row]
+          const col = i - [0, first, first + next][row]
           const a = list[id],
             w = n === 4 ? 356 : n === 3 ? 481 : 730,
             x = 40 + col * (w + 18),

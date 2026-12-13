@@ -408,9 +408,9 @@ h1.wide {
 }
 @media (min-width: 721px) {
   #cards[data-group="0"] .card strong {
-    font-size: min(1.45vw, 36px);
+    font-size: min(1.32vw, 36px);
   }
-  #cards[data-group="0"] {gap: 1vw}
+  #cards[data-group="0"] {gap: 0.82vw}
   #cards[data-group="0"] .card {padding: 0.9vw 0.68vw}
 }
 #hud {

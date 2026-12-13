@@ -210,7 +210,7 @@ export function createOnboard(rig, fx, pulse) {
     const speed = Math.round(c.v * 3.6),
       gforce = c.loadAt(i).toFixed(1)
     const info =
-      c.divePhase(i).toUpperCase() ||
+      c.phaseAt(i).toUpperCase() ||
       (c.hold > 0
         ? 'GO IN ' + Math.ceil(c.hold)
         : c.floating(i)
