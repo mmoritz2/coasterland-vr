@@ -282,12 +282,12 @@ h1.wide {
 }
 #headsetLaunch {
   display: flex;
-  gap: 16px;
+  gap: 10px;
   align-items: center;
   font-size: clamp(12px, 1.05vw, 18px);
   text-shadow: 0 1px 5px #000;
 }
-#starToggle {
+#headsetLaunch button {
   padding: 0.65em 1em;
   border: 1px solid #ffcf7c;
   color: #ffdf95;
@@ -298,6 +298,30 @@ h1.wide {
 #starToggle[aria-pressed='true'] {
   background: #ffce62;
   color: #071624;
+}
+#headsetLaunch #wingToggle {
+  border-color: #74f9e1;
+  color: #9cfff0;
+}
+#headsetLaunch #wingToggle[aria-pressed='true'],
+#headsetLaunch #handsToggle[aria-pressed='true'] {
+  border-color: #78f9e5;
+  color: #051922;
+  background: #78f9e5;
+}
+@media (max-width: 720px) {
+  #headsetLaunch:has(#wingToggle:not([hidden])) span {
+    display: none;
+  }
+}
+@media (max-width: 465px) {
+  #headsetLaunch {
+    gap: 4px;
+  }
+  #headsetLaunch button {
+    padding: 0.7em 0.52em;
+    font-size: 11px;
+  }
 }
 .actions button {
   height: clamp(50px, 6.9vh, 76px);
@@ -400,18 +424,22 @@ h1.wide {
   height: 11px;
   width: 4px;
 }
-#cards:is([data-group="0"], [data-group="1"]) .meter {
+#cards:is([data-group='0'], [data-group='1']) .meter {
   position: absolute;
   top: 12px;
   right: 12px;
   filter: drop-shadow(0 1px 3px #001028);
 }
 @media (min-width: 721px) {
-  #cards[data-group="0"] .card strong {
+  #cards[data-group='0'] .card strong {
     font-size: min(1.2vw, 36px);
   }
-  #cards[data-group="0"] {gap: 0.82vw}
-  #cards[data-group="0"] .card {padding: 0.9vw 0.68vw}
+  #cards[data-group='0'] {
+    gap: 0.82vw;
+  }
+  #cards[data-group='0'] .card {
+    padding: 0.9vw 0.68vw;
+  }
 }
 #hud {
   pointer-events: none;

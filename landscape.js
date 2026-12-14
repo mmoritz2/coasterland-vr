@@ -1,6 +1,6 @@
 import * as T from './assets/three.module.min.js'
 
-export function alpineValley(scene, renderer) {
+export function alpineValley(scene, renderer, park) {
   const loader = new T.TextureLoader()
   function photo(file) {
     const t = loader.load('assets/' + file, () => {
@@ -81,7 +81,7 @@ export function alpineValley(scene, renderer) {
   const floor = new T.Mesh(land, turf)
   floor.renderOrder = -1
   floor.receiveShadow = true
-  scene.add(floor)
+  park.add(floor)
 
   const lakeCenter = new T.Vector3(88, 0.25, 350)
   const lake = new T.Mesh(
@@ -109,7 +109,7 @@ export function alpineValley(scene, renderer) {
   lake.rotation.x = -Math.PI / 2
   lake.scale.set(124, 93, 1)
   lake.position.copy(lakeCenter)
-  scene.add(lake)
+  park.add(lake)
 
   // A lightweight crossed-plane forest. Keep all branches outside track and path clearances.
   const pineMat = new T.MeshBasicMaterial({ map: photo('pines.webp'), side: T.DoubleSide, alphaTest: 0.42 })
@@ -133,7 +133,7 @@ export function alpineValley(scene, renderer) {
       stones.setColorAt(i, tint.setScalar(rand(0.12, 0.42)))
     }
     stones.castShadow = stones.receiveShadow = true
-    scene.add(stones)
+    park.add(stones)
     let k = 0
     function pine(x, z) {
       const h = rand(7, 18),
@@ -165,8 +165,9 @@ export function alpineValley(scene, renderer) {
     }
     trees.count = k
     trees.castShadow = true
-    scene.add(trees)
+    park.add(trees)
   }
+  const normalColor = new T.Color()
   let normalFog
   function light(mode, eclipse) {
     const spooky = mode === 'fright'
@@ -196,6 +197,7 @@ export function alpineValley(scene, renderer) {
       pineMat.color.set(0x484179)
       lake.material.uniforms.tint.value.set(0xada2ff)
     }
+    normalColor.copy(scene.fog.color)
     normalFog = scene.fog.density
     renderer.shadowMap.needsUpdate = true
   }
@@ -203,9 +205,11 @@ export function alpineValley(scene, renderer) {
     plant,
     light,
     altitude: (aboveSea, y) => {
+      if (aboveSea) scene.fog.color.set(scene.background === haunted ? 0x875f89 : 0xadd4e9)
+      else scene.fog.color.copy(normalColor)
       if (normalFog)
         scene.fog.density = aboveSea
-          ? T.MathUtils.lerp(Math.min(normalFog, 0.0018), 0.00054, T.MathUtils.smoothstep(y, 80, 1000))
+          ? T.MathUtils.lerp(0.00112, 0.00051, T.MathUtils.smoothstep(y, 80, 1000))
           : normalFog
     },
     update: (t) => {

@@ -23,14 +23,19 @@ Fright Night starts on for new visitors. It adds a blood moon, bat swarms, pumpk
 ### In the headset
 
 - **Seat** cycles through the front, middle and back of the train. Resume to see the new view. **Skip lift** goes straight to the crest when available.
+- **Wing seat** cycles through the right wing, left wing and inside the train on all eleven coasters. You can choose a wing before entering VR or from **Coasters** in the grip menu. The wing has no floor. Look down to see the water or ground through the gap beside the train.
 - **Recenter** places your head and controllers back in the seat. Look forward as you select it. Real head motion still works after centering.
 - Open **Settings** in VR to switch the comfort vignette, controller vibration, sound, lighting or the speed and G-force display. **Ride speed** cycles through 100%, 80% and 60% for coasters and park rides. The display shows simulated ride values at normal speed.
 - In **Explore**, use the left stick to walk and the right stick to snap-turn. To teleport, push the right stick forward and aim the right controller at a paved path. Release over a green marker to hop there. A red marker cancels the hop.
 - In **Carnival**, hold the trigger to see your throw from the controller and release to play. Duck Pond takes a quick trigger pull. Squeeze the grip to switch games.
 
-**Star Run** is an optional challenge on all eleven coasters. Switch it on beside **Enter VR** in a headset browser or on the **Coasters** page inside VR. After the climb, watch for a gold star and a left or right cue. While seated, raise that controller to shoulder height and hold it there until the star turns green. The score resets each lap. The best score for each coaster stays in this browser when storage is available. Use two tracked controllers for this mode.
+**Hands up** starts on. On any coaster, Free Fall, Slingshot, Havoc or Zero G, stay seated and raise both controllers to shoulder height at 50 km/h or faster after the lift. Keep them up for 2, 5 or 10 seconds of ride time to earn bronze, silver or gold. Lower either controller to bank the streak. Your best time is saved per ride when browser storage is available.
 
-On **Stratos**, use the front row and **Skip lift** to start a mile above the water. The onboard display shows the climb and dive in feet. On **Eclipse**, try the front row for a clear view through the solar rings. The back row goes highest on the reverse launch. On **Recoil**, the front row faces out over the track you just traveled. On **Abyss**, choose the front seat and **Skip lift** to look straight down into the tunnel. Try the back row for a delayed tip over the edge. The brakes catch twice.
+**Star Run** replaces Hands up with a timing challenge on all eleven coasters. Switch it on beside **Enter VR** in a headset browser or on the **Coasters** page inside VR. After the climb, watch for a gold star and a left or right cue. While seated, raise that controller to shoulder height and hold it there until the star turns green. The score resets each lap. The best score for each coaster stays in this browser when storage is available. Both challenges use two tracked controllers and can be switched off.
+
+On [**Stratos**](https://mmoritz2.github.io/coasterland-vr/?ride=stratos), try the right wing in the front row. **Skip lift** starts you a mile above a whirlpool. Watch for the waterfalls in the canyon as the train pulls out of the dive. Switch on **Fright Night** to ride under the aurora.
+
+On **Eclipse**, try the front row for a clear view through the solar rings. The back row goes highest on the reverse launch. On **Recoil**, the front row faces out over the track you just traveled. On **Abyss**, choose the front seat and **Skip lift** to look straight down into the tunnel. Try the back row for a delayed tip over the edge. The brakes catch twice.
 
 The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The high-speed rides include strong banking, drops and inversions. Stop if you feel uncomfortable. For lower rendering load, choose **Settings → Graphics → Performance** before entering VR. The game simplifies distant scenery in the headset and requests foveated rendering where supported.
 
@@ -106,6 +111,6 @@ The tests write screenshots to `output/`. They exercise complete coaster circuit
 
 - Three.js r180, cannon-es 0.20.0, Inter and Anton are served locally. See their licenses in [assets](assets/).
 - [Alps Field](https://polyhaven.com/a/alps_field) by Andreas Mischok and [Grass Path 2](https://polyhaven.com/a/grass_path_2) from Poly Haven are CC0.
-- The promotional art, moonlit mountain panorama, pine cutout, prize shelves and carousel frieze were generated for Coasterland. The music-box tune and Fright Night sounds are synthesized in Web Audio.
+- The promotional art, moonlit mountain panorama, Stratos skies, pine cutout, prize shelves and carousel frieze were generated for Coasterland. The music-box tune and Fright Night sounds are synthesized in Web Audio.
 - Audio clips are trimmed and encoded from BigSoundBank CC0 field recordings. The park uses [Old merry-go-round](https://bigsoundbank.com/old-merry-go-round-s2674.html), [Attraction, flying chairs](https://bigsoundbank.com/attraction-flying-chairs-s1462.html) and [Rollercoaster, OzIris #1](https://bigsoundbank.com/rollercoaster-oziris-1-s1456.html). The games use [Tin can #3](https://bigsoundbank.com/tin-can-3-s0248.html) and [Ball Rebounds](https://bigsoundbank.com/ball-rebounds-s1045.html). Web Audio generates the other effects and mixes sounds as you move.
 

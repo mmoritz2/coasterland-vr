@@ -192,7 +192,7 @@ export function createOnboard(rig, fx, pulse) {
     star.rotation.z = hit ? u * 7 : 0.1 * Math.sin(u * 4)
     halo.scale.setScalar(hit ? 1.06 : 1.85 - 0.85 * u)
   }
-  function update(a, hands, dt, dash, enabled, seat) {
+  function update(a, hands, dt, dash, enabled, seat, wing) {
     const c = a.ref
     target.visible = false
     if (c && (c !== ride || c.laps !== lastLap)) reset(c, enabled)
@@ -202,6 +202,9 @@ export function createOnboard(rig, fx, pulse) {
     if (!c) return
     if (enabled) play(c, hands, dt)
     if (!dash) return
+    // Bolt the wing display to the inboard rail, leaving open air below the rider.
+    frame.position.set(-wing * 0.57, wing ? -0.251 : -0.404, wing ? -1.18 : -1.345)
+    frame.rotation.set(wing ? -0.19 : -0.29, wing * 0.44, 0, 'YXZ')
     lastUpdate -= dt
     if (lastUpdate > 0) return
     lastUpdate = 0.112
@@ -251,6 +254,9 @@ export function createOnboard(rig, fx, pulse) {
     reset,
     announce,
     hide,
+    get notice() {
+      return notice.visible
+    },
     state: () => ({
       score,
       total,

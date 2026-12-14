@@ -210,6 +210,15 @@ export function createPanel(parent, camera, list, status) {
         if (tab === 0) {
           button('stars', 40, 922, 445, 92, s.stars ? '#143e45' : '#1b3048', s.stars ? mint : null)
           text('★  Star Run   •   ' + (s.stars ? 'On' : 'Off'), 262, 969, 37, gold, 'center')
+          button('wing', 503, 922, 455, 92, s.wing ? '#143e45' : '#1b3048', s.wing ? mint : null)
+          text(
+            'Wing seat   •   ' + (s.wing > 0 ? 'Right' : s.wing < 0 ? 'Left' : 'Off'),
+            731,
+            969,
+            37,
+            mint,
+            'center',
+          )
         }
       }
       const actions = [
@@ -227,17 +236,28 @@ export function createPanel(parent, camera, list, status) {
         button(id, x, 790, 355, 108, '#1c3148')
         text(t, x + 177, 845, 38, id === 'exit' ? '#ffb5a1' : chalk, 'center', 330)
       })
-      text(
-        tab === 0 && s.stars
-          ? 'Lift the matching controller to shoulder height to collect a star.'
-          : 'Point and pull the trigger to choose    •    Squeeze the grip to resume',
-        tab === 0 ? 1005 : 780,
-        973,
-        31,
-        tab === 0 && s.stars ? gold : '#c0d3e9',
-        'center',
-        tab === 0 ? 984 : 1470,
-      )
+      if (tab === 0 || tab === 1) {
+        const x = tab === 0 ? 976 : 40
+        button('handsUp', x, 922, 544, 92, s.handsUp ? '#143e45' : '#1b3048', s.handsUp ? mint : null)
+        text(
+          'Hands up   •   ' + (s.handsUp ? 'On' : 'Off'),
+          x + 272,
+          953,
+          36,
+          s.handsUp ? mint : chalk,
+          'center',
+        )
+        text('Both controllers up at 50 km/h', x + 272, 993, 27, '#c0d3e9', 'center', 510)
+        if (tab === 1) text('Free Fall, Slingshot, Havoc and Zero G', 1048, 969, 33, chalk, 'center', 900)
+      } else
+        text(
+          'Point and pull the trigger to choose    •    Squeeze the grip to resume',
+          780,
+          973,
+          31,
+          '#c0d3e9',
+          'center',
+        )
     })
   }
   function open() {

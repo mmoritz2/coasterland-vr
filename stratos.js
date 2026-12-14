@@ -1,4 +1,5 @@
 import * as T from './assets/three.module.min.js'
+import { buildIslands } from './islands.js'
 import { V, group, mesh, box, rod, finish, label, weld } from './models.js'
 
 // Tileable value noise with a shared set of octaves for the spray and water.
@@ -57,6 +58,8 @@ function vapor(parent, random, field) {
   })
   material.transparent = true
   material.depthWrite = false
+  material.side = T.DoubleSide
+  material.forceSinglePass = true
   const wind = { value: 0 }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.wind = wind
@@ -66,22 +69,37 @@ function vapor(parent, random, field) {
         '#include <project_vertex>',
         `
       vec4 center = instanceMatrix[3];
-      float span = instanceMatrix[0].x;
       if (center.y>100.) center.x += 9.*sin(wind*.13+center.z);
       else center.y+=.32*sin(wind*4.+center.z);
-      vec4 mvPosition = modelViewMatrix*center;
-      mvPosition.xy += position.xy*vec2(span,instanceMatrix[1].y);
+      // Fixed crossed planes. Turning your head cannot rotate a cloud across the rails.
+      vec3 offset=mat3(instanceMatrix)*position;
+      vec4 mvPosition = modelViewMatrix*vec4(center.xyz+offset,1.);
       gl_Position=projectionMatrix*mvPosition;
       `,
       )
   }
-  const clouds = new T.InstancedMesh(new T.PlaneGeometry(1, 1), material, 260)
+  const clouds = new T.InstancedMesh(new T.PlaneGeometry(1, 1), material, 600)
   clouds.frustumCulled = false
   parent.add(clouds)
   const transform = new T.Matrix4()
   let count = 0
   function puff(x, y, z, w, h) {
-    clouds.setMatrixAt(count++, transform.makeScale(w, h, 1).setPosition(x, y, z))
+    const angle = random() * Math.PI
+    const scale = V(w, h, 1)
+    for (const tilt of [0, Math.PI / 2]) {
+      transform
+        .makeRotationFromEuler(new T.Euler(0, angle + tilt, 0))
+        .scale(scale)
+        .setPosition(x, y, z)
+      clouds.setMatrixAt(count++, transform)
+    }
+    if (y > 100) {
+      transform
+        .makeRotationFromEuler(new T.Euler(-Math.PI / 2, angle, 0, 'YXZ'))
+        .scale(scale)
+        .setPosition(x, y, z)
+      clouds.setMatrixAt(count++, transform)
+    }
   }
   // Three distinct decks with an open sightline down the centre of the drop.
   for (const height of [545, 968, 1330]) {
@@ -111,11 +129,13 @@ function vapor(parent, random, field) {
   clouds.count = count
   return (time, night) => {
     wind.value = time
-    material.color.set(night ? 0xb8afff : 0xfff5ed)
-    material.opacity = night ? 0.54 : 0.8
+    material.color.set(night ? 0x9dc7f6 : 0xfff5ed)
+    material.opacity = night ? 0.45 : 0.58
   }
 }
 
+// One continuous sky and ocean. Trace the sea plane from each eye, so the horizon
+// never ends at a square mesh boundary or a camera far plane, even at 5,280 feet.
 function ocean(parent, scene, field) {
   const foam = new T.DataTexture(
     Uint8Array.from(field, (x) => T.MathUtils.clamp(128 + 135 * x, 0, 255)),
@@ -128,61 +148,110 @@ function ocean(parent, scene, field) {
   foam.generateMipmaps = true
   foam.wrapS = foam.wrapT = T.RepeatWrapping
   foam.needsUpdate = true
+  const aurora = new T.TextureLoader().load('assets/aurora.webp')
+  const day = new T.TextureLoader().load('assets/daybreak.webp')
+  day.colorSpace = aurora.colorSpace = T.SRGBColorSpace
   const uniforms = {
     foam: { value: foam },
-    sky: { value: scene.background },
-    sun: { value: 1 },
+    sky: { value: day },
+    storm: { value: false },
+    brightness: { value: 1 },
     seconds: { value: 0 },
     haze: { value: scene.fog.color },
     density: { value: 0.001 },
   }
-  const sea = mesh(
+  const dome = mesh(
     parent,
-    new T.PlaneGeometry(9000, 9000),
+    new T.SphereGeometry(1, 32, 18),
     new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
       uniforms,
-      vertexShader: `varying vec3 point;
+      vertexShader: `varying vec3 ray;
     void main(){
-      point=(modelMatrix*vec4(position,1.)).xyz;
-      gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
+      ray=position;
+      vec4 clip=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+      gl_Position=clip.xyww;
     }`,
-      fragmentShader: `varying vec3 point;
+      fragmentShader: `varying vec3 ray;
     uniform sampler2D sky,foam;
     uniform vec3 haze;
-    uniform float density,seconds,sun;
+    uniform bool storm;
+    uniform float density,seconds,brightness;
+    vec3 above(vec3 d,float lod){
+      float h=asin(clamp(d.y,0.,1.));
+      float a=atan(-d.x,d.z)*.15915494;
+      float u=fract(a+.555);
+      float v=.074+h*.585;
+      vec3 cloud=textureLod(sky,vec2(u,v),lod).rgb;
+      if (u<.04) cloud=mix(textureLod(sky,vec2(1.-u,v),lod).rgb,cloud,smoothstep(0.,.04,u));
+      vec3 zenith=storm?vec3(.002,.006,.032):vec3(.002,.035,.158);
+      return brightness*mix(cloud,zenith,smoothstep(1.28,1.57,h));
+    }
     void main(){
-      vec3 ray=point-cameraPosition;
-      float d=length(ray);
-      vec3 dir=normalize(ray);
-      vec2 uv=point.xz;
-      float k=seconds*1.7;
-      float wave=sin(uv.x*1.1+uv.y*1.7+k)+sin(uv.y*2.3-uv.x*.4-k)+cos(uv.y*.4-uv.x*.7+k);
-      float broad=texture2D(foam,uv*.0031+vec2(k*.007,0.)).r*3.-1.5;
-      broad+=texture2D(foam,uv.yx*vec2(.013,.029)-vec2(0.,k*.018)).r*2.-1.;
-      float n=.11*(wave*(1.-smoothstep(25.,260.,d))+.55*broad);
-      vec3 r=reflect(dir,normalize(vec3(n*.55,1.,n)));
-      vec3 reflection=texture2D(sky,vec2(atan(r.z,r.x)*.159155+.5,asin(clamp(r.y,0.,1.))*.31831+.5)).rgb;
-      vec3 water=mix(sun*vec3(.005,.16,.205)*(1.+.13*broad),reflection,.16+.58*pow(1.-abs(dir.y),3.));
-      water+=sun*pow(max(0.,dot(r,normalize(vec3(.32,.32,.86)))),160.);
-      gl_FragColor=vec4(mix(water,haze,1.-exp(-density*d*density*d)),1.);
+      vec3 d=normalize(ray);
+      vec3 color;
+      if(d.y>=0.){
+        color=above(d,0.);
+      }else{
+        float dist=(cameraPosition.y+.32)/max(.000001,-d.y);
+        vec2 uv=cameraPosition.xz+dist*d.xz;
+        float k=seconds*1.4;
+        vec2 slope=texture2D(foam,uv*vec2(.016,.032)+vec2(k*.009,0.)).rr;
+        slope.y=texture2D(foam,uv.yx*vec2(.028,.05)-vec2(k*.013,0.)).r;
+        float farWave=texture2D(foam,uv*.002+vec2(0.,k*.0006)).r;
+        float ripple=(sin(uv.x*.7+uv.y*1.7+k)+sin(uv.y*2.3-uv.x*.4-k))*(1.-smoothstep(22.,145.,dist));
+        float detail=1.-smoothstep(25.,200.,dist);
+        vec2 n=(slope-.5)*(.08+.19*detail)+vec2(.033,.064)*ripple+.045*(farWave-.5);
+        vec3 r=reflect(d,normalize(vec3(n.x,1.,n.y)));
+        r.y=abs(r.y);
+        vec3 reflected=above(r,3.4-1.75*detail);
+        float fresnel=pow(1.-abs(d.y),4.);
+        float banks=texture2D(foam,uv*.00045).r;
+        vec3 sea=mix(vec3(.002,.023,.078),vec3(.004,.255,.317),smoothstep(.32,.87,banks));
+        sea*=.65+.56*farWave;
+        color=mix(sea,reflected,.17+.65*fresnel);
+        color+=vec3(.18,.8,1.)*smoothstep(.81,1.,slope.y+.11*ripple)*.42*detail;
+        color+=vec3(1.,.74,.47)*pow(max(0.,dot(r,normalize(vec3(.28,.34,.9)))),240.);
+        // A rotating tidal eye directly beneath the summit. Resolve the spiral in
+        // ocean coordinates so it stays anchored during the vertical drop.
+        vec2 toEye=uv-vec2(1050.,-110.);
+        float radius=length(toEye);
+        if(radius<335.){
+          float arc=atan(toEye.y,toEye.x)+log(1.+radius)*1.56-seconds*.115;
+          vec2 spiral=vec2(cos(arc),sin(arc))*(radius*.0017+.11);
+          float tide=texture2D(foam,spiral*vec2(1.4,2.)).r;
+          float froth=texture2D(foam,spiral*5.).r;
+          float crest=smoothstep(.38,.94,tide+.23*froth+.09*cos(arc*5.));
+          vec3 whirl=mix(vec3(.003,.054,.15),vec3(.008,.69,.78),crest);
+          whirl+=vec3(.65,1.,1.)*smoothstep(.73,.97,froth)*crest;
+          whirl*=smoothstep(8.,64.,radius);
+          color=mix(color,whirl,1.-smoothstep(168.,335.,radius));
+        }
+        color=mix(color,haze,.58*(1.-exp(-density*dist*.8)));
+        color=mix(color,above(vec3(d.x,0.,d.z),1.),1.-smoothstep(.0,.026,-d.y));
+      }
+      gl_FragColor=vec4(color,1.);
       #include <colorspace_fragment>
     }`,
     }),
-    1150,
-    -0.32,
-    510,
   )
-  sea.rotation.x = -Math.PI / 2
-  return (time, night) => {
-    uniforms.seconds.value = time
-    uniforms.sky.value = scene.background
-    uniforms.sun.value = night ? 0.27 : 1
-    uniforms.density.value = scene.fog.density
+  dome.frustumCulled = false
+  dome.renderOrder = 10
+  return {
+    foam,
+    update(time, night) {
+      uniforms.seconds.value = time
+      uniforms.storm.value = night || scene.backgroundIntensity < 0.5
+      uniforms.sky.value = uniforms.storm.value ? aurora : day
+      uniforms.brightness.value = night ? 1 : scene.backgroundIntensity
+      uniforms.density.value = scene.fog.density
+    },
   }
 }
 
-export function buildStratos(scene, sampleAt, points, peaks, ds, ox, oz) {
-  const root = group(scene),
+export function buildStratos(parent, scene, sampleAt, points, peaks, ds, ox, oz) {
+  const root = group(parent),
     steel = finish(0x20435b),
     bright = finish(0x9ac9d1)
   const glow = new T.MeshBasicMaterial({ color: 0x6efbff })
@@ -276,33 +345,14 @@ export function buildStratos(scene, sampleAt, points, peaks, ds, ox, oz) {
   const field = turbulence(random)
   const water = ocean(root, scene, field),
     fog = vapor(root, random, field)
-  const islands = new T.InstancedMesh(
-    new T.DodecahedronGeometry(1),
-    new T.MeshStandardMaterial({ roughness: 1, flatShading: true }),
-    520,
-  )
-  const m = new T.Object3D(),
-    color = new T.Color()
-  for (let i = 0; i < 520; i++) {
-    const a = (i / 520) * Math.PI * 2
-    m.position.set(
-      1400 + Math.cos(a) * (750 + 420 * random()),
-      -9,
-      580 + Math.sin(a) * (1770 + 470 * random()),
-    )
-    m.scale.set(34 + random() * 93, 24 + random() ** 2 * 215, 46 + random() * 112)
-    m.rotation.set(0.12 * random(), random() * Math.PI, 0.18 * random())
-    m.updateMatrix()
-    islands.setMatrixAt(i, m.matrix)
-    islands.setColorAt(i, color.set(0x35546b).multiplyScalar(0.56 + 0.7 * random()))
-  }
-  root.add(islands)
+  const falls = buildIslands(root, random, water.foam, scene)
   return {
     update(active, eye, time, night) {
       root.visible = active || eye.x > 840
       if (!root.visible) return
       fog(time, night)
-      water(time, night)
+      water.update(time, night)
+      falls(time, night)
     },
   }
 }

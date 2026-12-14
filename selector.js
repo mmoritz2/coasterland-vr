@@ -119,7 +119,8 @@ export function setupSelector(list, start, vr, light) {
               (parkHighlights[i] ? stat(...parkHighlights[i]) : '')
             : stat('loop', 'Coasters', coasterOrder.length) + stat('height', 'Park rides', parkOrder.length)
     $('launch').textContent = index === 3 ? 'Play now' : i === 9 ? 'Explore park' : 'Ride now'
-    $('starToggle').hidden = !r
+    $('wingToggle').hidden = $('starToggle').hidden = !r
+    $('handsToggle').hidden = !r && !list[i].motion
     $('ride').disabled = false
     $('sectionName').textContent =
       index === 3 ? 'Select game' : index === 1 ? 'Select ride' : 'Select coaster'
@@ -158,7 +159,8 @@ export function setupSelector(list, start, vr, light) {
   $('ride').onclick = () => start(selected)
   $('vr').onclick = () => vr(selected)
   $('lighting').onchange = changeLight
-  choose(0)
+  const ride = new URLSearchParams(location.search).get('ride')
+  choose(ride ? Math.max(0, list.findIndex((a) => a.ref?.key === ride)) : 0)
   return {
     choose,
     step,

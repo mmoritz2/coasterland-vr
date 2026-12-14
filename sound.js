@@ -270,7 +270,7 @@ export function createSound() {
     active = on
     target(mix.gain, on ? 1 : 0, 0.025)
   }
-  function update({ a, t, v, onLift, dt, eye, right, ambient, seat }) {
+  function update({ a, t, v, onLift, dt, eye, right, ambient, seat, frontPan, sidePan, wing }) {
     play(true)
     if (haunted) hauntedPark(dt, t, ambient)
     const c = a.ref,
@@ -360,6 +360,13 @@ export function createSound() {
       prev = state
     }
     const speed = walk || a.kind === 'game' ? 0 : v
+    // Wind comes from the direction of travel. On a wing, the wheels are inboard.
+    // Project both onto the listener's right ear as the player turns or banks.
+    const airPan = frontPan * (c?.backwards || state === 'reverse' ? -1 : 1)
+    const trackPan = -wing * sidePan
+    target(wind.p.pan, 0.63 * airPan)
+    target(bearings.p.pan, 0.71 * trackPan)
+    target(friction.p.pan, 0.56 * trackPan)
     const gate = state === 'gates' ? c.gateAt(i) : -1
     if (gate >= 0 && gate !== lastGate) {
       const pan = gate % 2 ? -0.91 : 0.91
@@ -400,7 +407,7 @@ export function createSound() {
     const interval = walk ? 1.58 : lift ? (c?.summit ? 11 : 1.56) : c?.summit ? 15 : 7.6
     if (dist > interval) {
       dist %= interval
-      const pan = 0.32 * Math.sin(t * 4.1)
+      const pan = 0.32 * Math.sin(t * 4.1) + 0.61 * trackPan
       if (walk) fx('step', pan)
       else if (lift) fx('chain', pan)
       else if (c && !quiet) {
@@ -438,6 +445,7 @@ export function createSound() {
       walk || swing || a.kind === 'game' ? 9600 : 3700,
     )
     if (loops.rush) {
+      target(loops.rush.p.pan, 0.49 * airPan - 0.24 * trackPan)
       const rush = c ? Math.min(1.24, Math.max(0, (v - 19) / 22)) : a.motion ? Math.min(v / 38, 1.15) : 0
       target(loops.rush.g.gain, ambient * rush * (state === 'stall' ? 0.025 : 0.215), 0.27)
     }
