@@ -101,6 +101,28 @@ function wheel(scene) {
     box(cab, leather, -0.48, -1.91, 0, 0.65, 0.18, 1.68)
     box(cab, col, -0.81, -1.63, 0, 0.15, 0.71, 1.67)
     box(cab, iron, -0.78, -1.22, 0, 0.15, 0.12, 1.7)
+    if (j === 0) {
+      // An inset timber deck, inner handrail and bolted door in the rider's cabin.
+      drum(cab, iron, 0, -1.98, 0, 1.247, 0.016, 1.247, 48)
+      for (let i = -7; i <= 7; i++) {
+        const z = i * 0.156,
+          span = Math.sqrt(1.21 ** 2 - (Math.abs(z) + 0.075) ** 2)
+        box(cab, oak, 0, -1.953, z, span * 2, 0.035, 0.148)
+        for (const s of [-1, 1]) oval(cab, chrome, s * (span - 0.049), -1.932, z, 0.014, 0.006, 0.014)
+      }
+      for (const r of [1.137, 1.248]) hoop(cab, ivory, 0, -1.935, 0, r, 0.024, 64)
+      hoop(cab, col, 0, -1.887, 0, 1.203, 0.055, 64)
+      for (const s of [-1, 1]) {
+        rod(cab, chrome, [0.98, -1.94, s * 0.46], [0.98, -1.46, s * 0.46], 0.026)
+        rod(cab, chrome, [0.83 * s, -1.46, 0.83], [0.83 * s, -1.46, -0.83], 0.03)
+        rod(cab, chrome, [0.83, -1.46, s * 0.83], [0.98, -1.46, s * 0.46], 0.03)
+        for (const x of [-0.83, 0.83]) drum(cab, iron, x, -1.46, s * 0.83, 0.063, 0.094)
+      }
+      rod(cab, chrome, [0.98, -1.46, -0.46], [0.98, -1.46, 0.46], 0.03)
+      rod(cab, leather, [0.98, -1.46, -0.28], [0.98, -1.46, 0.28], 0.036)
+      box(cab, iron, 0.956, -1.58, 0.446, 0.091, 0.127, 0.189)
+      box(cab, ivory, 0.895, -1.58, 0.446, 0.041, 0.04, 0.142)
+    }
     return weld(cab)
   })
   const seat = group(cars[0], -0.31, -1.09, 0)
@@ -111,6 +133,7 @@ function wheel(scene) {
     root,
     seat,
     rotor,
+    guests: cars.slice(1).map((c) => [c, -0.42, -1.72, 0, PI / 2]),
     detail(eye) {
       const near = eye.distanceToSquared(root.position) < 95 ** 2
       low.visible = !near
@@ -282,6 +305,7 @@ function carousel(scene) {
   return {
     root,
     seat,
+    guests: horses.filter((h, i) => i % 2 === 1).map((h) => [h, 0, 0.37, -0.05, PI, { saddle: true }]),
     detail(eye) {
       const near = eye.distanceToSquared(root.position) < 58 ** 2
       horses.forEach((h) => (h.visible = near))
@@ -331,6 +355,7 @@ function tower(scene) {
   return {
     root,
     seat: bank.seat,
+    guests: bank.guests,
     car,
     motion: freeFall,
     animate(t) {
@@ -368,13 +393,17 @@ function rideSeat(color, lamp) {
       pod,
       leather,
       [
-        [s * 0.25, 1.5, 0.19],
-        [s * 0.24, 1.51, -0.28],
-        [s * 0.273, 1.16, -0.45],
+        [s * 0.279, 1.421, 0.19],
+        [s * 0.266, 1.418, -0.28],
+        [s * 0.267, 1.16, -0.45],
         [s * 0.13, 0.86, -0.46],
       ],
-      0.075,
+      0.069,
     )
+    rod(pod, leather, [s * 0.25, 1.072, -0.584], [s * 0.25, 1.197, -0.584], 0.033)
+    for (const h of [1.06, 1.204]) drum(pod, color, s * 0.25, h, -0.584, 0.037, 0.014, 0.037, 10)
+    rod(pod, chrome, [s * 0.312, 1.387, 0.155], [s * 0.414, 1.387, 0.155], 0.069)
+    box(pod, leather, s * 0.128, 0.802, -0.476, 0.04, 0.158, 0.037)
     pipe(
       pod,
       chrome,
@@ -452,20 +481,6 @@ function swing(scene) {
       hoop(chair, iron, s * 0.37, -7.19, 0.076, 0.055, 0.014, 10).rotation.x = 0
     }
     rod(chair, iron, [-0.389, -7.75, -0.34], [0.389, -7.75, -0.34], 0.042)
-    if (j % 3 === 1) {
-      const skin = finish(j % 2 ? 0x96542d : 0xe0ac80)
-      oval(chair, blue, 0, -7.736, 0.044, 0.226, 0.36, 0.164)
-      oval(chair, skin, 0, -7.25, 0.045, 0.141, 0.171, 0.144)
-      oval(chair, oak, 0, -7.175, 0.077, 0.149, 0.122, 0.148)
-      for (const s of [-1, 1]) {
-        rod(chair, iron, [s * 0.112, -7.956, 0], [s * 0.129, -7.957, -0.39], 0.092, 0.118)
-        rod(chair, iron, [s * 0.129, -7.957, -0.39], [s * 0.148, -8.393, -0.45], 0.058, 0.092)
-        oval(chair, ivory, s * 0.15, -8.407, -0.507, 0.076, 0.065, 0.142)
-        rod(chair, blue, [s * 0.177, -7.524, 0.045], [s * 0.265, -7.782, -0.081], 0.062, 0.087)
-        rod(chair, skin, [s * 0.265, -7.782, -0.081], [s * 0.195, -7.712, -0.34], 0.041, 0.061)
-        oval(chair, skin, s * 0.195, -7.712, -0.34, 0.059)
-      }
-    }
     weld(chair)
     pivots.push(chair)
   }
@@ -476,6 +491,7 @@ function swing(scene) {
     seat,
     top,
     pivots,
+    guests: pivots.filter((p, i) => i % 3 !== 0).map((p) => [p, 0, -7.905, 0]),
     animate(t) {
       const u = t % 40
       const ramp = (x) => x * x * x * (1 - x * 0.5)

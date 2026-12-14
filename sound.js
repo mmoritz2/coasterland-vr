@@ -41,6 +41,9 @@ export function createSound() {
     bearings = layer(noise, 'bandpass', 94),
     friction = layer(noise, 'bandpass', 1300)
   bearings.f.Q.value = 1.55
+  loops.spray = layer(noise, 'bandpass', 2900)
+  loops.water = layer(noise, 'lowpass', 840)
+  loops.water.src.playbackRate.value = 0.78
   for (const name of ['crowd', 'carousel', 'rush', 'can', 'bounce']) {
     fetch('assets/' + name + '.mp3')
       .then((r) => r.arrayBuffer())
@@ -435,6 +438,8 @@ export function createSound() {
       target(loop.f.frequency, cutoff, 0.21)
     }
     local('carousel', 55, 110, 1.12, 21, 0, carousel ? 12500 : 3200)
+    local('spray', 71, 110, 0.155, 6.3, 0, 3100 + 235 * Math.sin(1.1 * t))
+    local('water', 71, 110, 0.32, 7.5, 0, 880 + 75 * Math.cos(1.84 * t))
     local(
       'crowd',
       43,

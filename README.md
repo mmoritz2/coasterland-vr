@@ -2,6 +2,8 @@
 
 [Play in a headset or desktop browser](https://mmoritz2.github.io/coasterland-vr/)
 
+[Walk the park](https://mmoritz2.github.io/coasterland-vr/?ride=explore) to start on the midway. Follow the flags past the games and food stands to the carousel and fountain. At coaster stations, watch the platform gates close and the dispatch lights change before the train leaves.
+
 ![Fright Night on Redline](assets/fright.webp)
 
 Coasterland is a browser-based 3D park with eleven roller coasters, seven park rides, four carnival games and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, location recordings, synthesized mechanical sounds and track banking calculated from each route.
@@ -111,6 +113,6 @@ The tests write screenshots to `output/`. They exercise complete coaster circuit
 
 - Three.js r180, cannon-es 0.20.0, Inter and Anton are served locally. See their licenses in [assets](assets/).
 - [Alps Field](https://polyhaven.com/a/alps_field) by Andreas Mischok and [Grass Path 2](https://polyhaven.com/a/grass_path_2) from Poly Haven are CC0.
-- The promotional art, moonlit mountain panorama, Stratos skies, pine cutout, prize shelves and carousel frieze were generated for Coasterland. The music-box tune and Fright Night sounds are synthesized in Web Audio.
+- The promotional art, moonlit mountain panorama, Stratos skies, pine cutout, prize shelves, guest portraits, concession interiors and carousel frieze were generated for Coasterland. The fountain, music-box tune and Fright Night sounds are synthesized in Web Audio.
 - Audio clips are trimmed and encoded from BigSoundBank CC0 field recordings. The park uses [Old merry-go-round](https://bigsoundbank.com/old-merry-go-round-s2674.html), [Attraction, flying chairs](https://bigsoundbank.com/attraction-flying-chairs-s1462.html) and [Rollercoaster, OzIris #1](https://bigsoundbank.com/rollercoaster-oziris-1-s1456.html). The games use [Tin can #3](https://bigsoundbank.com/tin-can-3-s0248.html) and [Ball Rebounds](https://bigsoundbank.com/ball-rebounds-s1045.html). Web Audio generates the other effects and mixes sounds as you move.
 

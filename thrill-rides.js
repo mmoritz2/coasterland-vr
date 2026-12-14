@@ -85,6 +85,13 @@ export function ringSeats(car, pod, count, radius, start, paint = amber) {
   })
   const pose = new T.Object3D(),
     offset = new T.Matrix4().makeTranslation(0, -0.67, 0)
+  const guests = []
+  for (let i = 1; i < count; i++) {
+    if (i % 3 === 0) continue
+    const visitor = group(car)
+    visitor.matrixAutoUpdate = false
+    guests.push([visitor, 0, 0.83, -0.145, Math.PI, { slot: i }])
+  }
   let last
   function tilt(angle) {
     if (angle === last) return
@@ -97,6 +104,10 @@ export function ringSeats(car, pod, count, radius, start, paint = amber) {
       pose.updateMatrix()
       pose.matrix.multiply(offset)
       for (const mesh of batch) mesh.setMatrixAt(i - 1, pose.matrix)
+    }
+    for (const [frame, , , , , info] of guests) {
+      batch[0].getMatrixAt(info.slot - 1, frame.matrix)
+      frame.matrixWorldNeedsUpdate = true
     }
     for (const mesh of batch) mesh.instanceMatrix.needsUpdate = true
   }
@@ -114,6 +125,7 @@ export function ringSeats(car, pod, count, radius, start, paint = amber) {
   return {
     seat: group(pivot, 0, 0.97, -0.22),
     tilt,
+    guests,
     detail(eye) {
       const near = car.getWorldPosition(pos).distanceToSquared(eye) < 72 ** 2
       proxy.visible = !near
@@ -200,6 +212,7 @@ export function buildSlingshot(scene, rideSeat) {
   return {
     root,
     seat,
+    guests: [[other, 0, 0.83, -0.145]],
     motion: slingshot,
     animate(t) {
       pose = slingshot.pose(t)
@@ -278,6 +291,7 @@ export function buildZeroPod(scene, rideSeat) {
   return {
     root,
     seat,
+    guests: row.guests,
     motion: zeroPod,
     animate(t) {
       pose = zeroPod.pose(t)
@@ -344,6 +358,7 @@ export function buildHavoc(scene, rideSeat) {
   return {
     root,
     seat: bank.seat,
+    guests: bank.guests,
     motion: havoc,
     animate(t) {
       pose = havoc.pose(t)

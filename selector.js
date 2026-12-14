@@ -160,7 +160,16 @@ export function setupSelector(list, start, vr, light) {
   $('vr').onclick = () => vr(selected)
   $('lighting').onchange = changeLight
   const ride = new URLSearchParams(location.search).get('ride')
-  choose(ride ? Math.max(0, list.findIndex((a) => a.ref?.key === ride)) : 0)
+  choose(
+    ride === 'explore'
+      ? list.findIndex((a) => a.kind === 'walk')
+      : ride
+        ? Math.max(
+            0,
+            list.findIndex((a) => a.ref?.key === ride),
+          )
+        : 0,
+  )
   return {
     choose,
     step,

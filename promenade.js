@@ -23,11 +23,15 @@ const brick = label(512, 512, (ctx, w, h) => {
   }
 }).map
 brick.wrapS = brick.wrapT = T.RepeatWrapping
-export function paving(w, d) {
-  const map = brick.clone()
-  map.repeat.set(w / 3.6, d / 3.6)
-  map.needsUpdate = true
-  return new T.MeshStandardMaterial({ map, roughness: 0.95 })
+brick.anisotropy = 4
+const stone = new T.MeshStandardMaterial({ map: brick, roughness: 0.95 })
+export function paving(g) {
+  // One world-aligned brick pattern keeps intersecting paths from shimmering.
+  const { position, uv } = g.attributes
+  for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / 3.6, -position.getZ(i) / 3.6)
+  const m = new T.Mesh(g, stone)
+  m.receiveShadow = true
+  return m
 }
 export function promenade(scene) {
   const g = group(scene)

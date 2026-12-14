@@ -1,3 +1,6 @@
+import { buildDistrict, shops } from './district.js'
+import { buildStation } from './station.js'
+import { createVisitors } from './visitors.js'
 import { buildFright } from './fright.js'
 import { buildAbyss } from './abyss.js'
 import { buildEclipse, swingLaunch } from './eclipse.js'
@@ -21,8 +24,7 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
 let seed = 107
 const rand = (a, b) => a + (b - a) * ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
-const Y_AXIS = V3(0, 1, 0),
-  X_AXIS = V3(1, 0, 0)
+const Y_AXIS = V3(0, 1, 0)
 const qI = new THREE.Quaternion()
 const lam = (c, extra) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, extra || {}))
 
@@ -88,22 +90,6 @@ function signTexture(text, bg, fg, w, h) {
   t.anisotropy = 8
   return t
 }
-function stripeTexture(color) {
-  const c = document.createElement('canvas')
-  c.width = 128
-  c.height = 32
-  const g = c.getContext('2d')
-  for (let i = 0; i < 8; i++) {
-    g.fillStyle = i % 2 ? '#fff7ea' : color
-    g.fillRect(i * 16, 0, 16, 32)
-  }
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.wrapS = THREE.RepeatWrapping
-  t.repeat.set(3, 1)
-  return t
-}
-
 // ---------------------------------------------------------------- building helpers
 function box(w, h, d, x, y, z, mat, parent, shadow) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat)
@@ -1002,7 +988,9 @@ function buildCoaster(cfg) {
     if (c.backwards) q.multiply(turn)
   }
   const samples = P.filter((_, i) => i % 64 === 0)
+  const station = buildStation(park, ox, oz, cfg, cars)
   c.detail = function (eye, riding) {
+    station(eye, c)
     const near = riding || samples.some((p) => p.distanceToSquared(eye) < (inXR ? 24 ** 2 : 130 ** 2))
     const showTrain = !inXR || cars[0].position.distanceToSquared(eye) < 165 ** 2
     for (const car of cars) car.visible = showTrain
@@ -1231,75 +1219,12 @@ const PATHS = [
 for (const [x1, z1, x2, z2, w] of PATHS) {
   const dx = x2 - x1,
     dz = z2 - z1
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, Math.hypot(dx, dz)), paving(w, Math.hypot(dx, dz)))
-  m.position.set((x1 + x2) / 2, 0.04, (z1 + z2) / 2)
-  m.rotation.y = Math.atan2(dx, dz)
-  m.receiveShadow = true
-  park.add(m)
+  const g = new THREE.BoxGeometry(w, 0.08, Math.hypot(dx, dz))
+  g.rotateY(Math.atan2(dx, dz)).translate((x1 + x2) / 2, 0.04, (z1 + z2) / 2)
+  park.add(paving(g))
 }
-const plaza = new THREE.Mesh(new THREE.CircleGeometry(30, 48), paving(60, 60))
-plaza.rotation.x = -Math.PI / 2
-plaza.position.set(55, 0.07, 110)
-plaza.receiveShadow = true
-park.add(plaza)
-;(function fountain() {
-  const g = new THREE.Group()
-  g.position.set(71, 0, 110)
-  park.add(g)
-  cyl(5, 5.4, 0.9, 0, 0.45, 0, MAT.white, g, 24)
-  const w = new THREE.Mesh(new THREE.CircleGeometry(4.6, 24), lam(0x5aa5e0))
-  w.rotation.x = -Math.PI / 2
-  w.position.y = 0.92
-  g.add(w)
-  cyl(0.6, 1.2, 2.6, 0, 1.3, 0, MAT.white, g, 12)
-  cyl(1.8, 1.8, 0.3, 0, 2.7, 0, MAT.white, g, 16)
-})()
-;(function entrance() {
-  const x = 42,
-    z = -78
-  for (const dx of [-10, 10]) box(2.6, 9.5, 2.6, x + dx, 4.75, z, MAT.cream)
-  box(23, 2.6, 3, x, 10.4, z, MAT.red)
-  const tex = signTexture('COASTERLAND', '#d8262c', '#ffd23f', 1024, 200)
-  for (const side of [-1, 1]) {
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(20, 2.2), new THREE.MeshLambertMaterial({ map: tex }))
-    s.position.set(x, 10.4, z + side * 1.55)
-    if (side < 0) s.rotation.y = Math.PI
-    park.add(s)
-  }
-  for (let i = 0; i < 7; i++)
-    box(0.5, 1.0, 0.1, x - 9 + i * 3, 12.2, z, lam([0xff5a2e, 0xffd23f, 0x35b0e8][i % 3]))
-  for (const dx of [-42, -32, -22, 22, 32, 42]) box(9, 1.2, 0.3, x + dx, 0.6, z, MAT.navy)
-})()
-;(function stalls() {
-  const cols = ['#d8262c', '#2a7fd6', '#2f9e5a', '#e08a1e', '#8a4fbf', '#d8262c']
-  for (let j = 0; j < 6; j++) {
-    const a = (j / 6) * Math.PI * 2 + 0.4
-    const x = 55 + Math.cos(a) * 27,
-      z = 110 + Math.sin(a) * 27
-    const g = new THREE.Group()
-    g.position.set(x, 0, z)
-    g.rotation.y = Math.PI / 2 - a
-    park.add(g)
-    box(4, 2.6, 3, 0, 1.3, 0, MAT.cream, g)
-    box(4.6, 0.2, 3.6, 0, 2.85, 0, MAT.wood, g)
-    const aw = box(
-      4.6,
-      0.12,
-      1.9,
-      0,
-      2.55,
-      -2.2,
-      new THREE.MeshLambertMaterial({ map: stripeTexture(cols[j]) }),
-      g,
-    )
-    aw.rotation.x = 0.38
-    box(3.4, 1.0, 0.1, 0, 1.95, -1.52, MAT.dark, g)
-    box(3.6, 0.9, 0.5, 0, 0.45, -1.6, MAT.wood, g)
-    // Move fixed stalls into the common scenery batches.
-    for (const child of [...g.children]) park.attach(child)
-    g.removeFromParent()
-  }
-})()
+park.add(paving(new THREE.CircleGeometry(30, 48).rotateX(-Math.PI / 2).translate(55, 0.07, 110)))
+const district = buildDistrict(park)
 ;(function lamps() {
   const spots = []
   for (let z = -70; z <= 100; z += 20) {
@@ -1376,81 +1301,7 @@ function blocked(x, z) {
 valley.plant(blocked, rand)
 batch(park)
 
-const oneScale = V3(1, 1, 1),
-  legOrigin = V3()
-const people = (function () {
-  const n = 80
-  function capsule(x, y, z, r, h) {
-    return new THREE.CapsuleGeometry(r, h, 2, 6).translate(x, y, z)
-  }
-  const bg = mergeGeos([
-    capsule(0, 1.1, 0, 0.195, 0.31),
-    ...[-0.224, 0.224].map((x) => capsule(x, 1.11, 0, 0.063, 0.32)),
-  ])
-  const hg = mergeGeos([
-    capsule(0, 1.584, 0, 0.137, 0.07),
-    ...[-0.227, 0.227].map((x) => capsule(x, 0.866, 0, 0.054, 0.218)),
-  ])
-  const cap = mergeGeos([capsule(0, 1.682, 0, 0.143, 0.012), bx(0.245, 0.028, 0.17, 0, 1.646, 0.122)])
-  const hats = new THREE.InstancedMesh(cap, lam(0xffffff), n)
-  const pants = mergeGeos([capsule(0, -0.341, 0, 0.082, 0.554), bx(0.154, 0.11, 0.256, 0, -0.67, 0.046)])
-  const legs = new THREE.InstancedMesh(pants, MAT.dark, n * 2)
-  const q = new THREE.Quaternion(),
-    bodyMatrix = new THREE.Matrix4()
-  function stride(i, x, z, sp, t) {
-    const step = sp ? Math.sin(t * Math.abs(sp) * 6.7 + i) * 0.42 : 0
-    for (let j = 0; j < 2; j++) {
-      q.setFromAxisAngle(X_AXIS, j ? step : -step)
-      if (sp < 0) q.premultiply(backwards)
-      bodyMatrix.compose(legOrigin.set(x + (j ? 0.094 : -0.094), 0.81, z), q, oneScale)
-      legs.setMatrixAt(i * 2 + j, bodyMatrix)
-    }
-  }
-  const backwards = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, Math.PI)
-  park.add(legs, hats)
-  const bodies = new THREE.InstancedMesh(bg, lam(0xffffff), n),
-    heads = new THREE.InstancedMesh(hg, lam(0xe8b894), n)
-  const list = []
-  const m = new THREE.Matrix4(),
-    col = new THREE.Color()
-  for (let i = 0; i < n; i++) {
-    let x,
-      z,
-      walk = false,
-      sp = 0
-    if (i < 28) {
-      x = 42 + rand(-3.5, 3.5)
-      z = rand(-70, 105)
-      walk = true
-      sp = rand(0.6, 1.2) * (Math.random() < 0.5 ? 1 : -1)
-    } else if (i < 62) {
-      const a = rand(0.55, 5.73),
-        r = rand(11, 24)
-      x = 55 + Math.cos(a) * r
-      z = 110 + Math.sin(a) * r
-    } else if (i < 72) {
-      x = rand(-4, 4) + (Math.random() < 0.5 ? -7 : 7)
-      z = rand(-32, 10)
-    } else {
-      x = 190 + rand(-4, 4) + (Math.random() < 0.5 ? -7 : 7)
-      z = rand(-92, -50)
-    }
-    list.push({ x, z, walk, sp, z0: z })
-    col.setHSL(rand(0, 1), 0.56, rand(0.22, 0.54))
-    heads.setColorAt(i, new THREE.Color().setScalar(rand(0.28, 1)))
-    bodies.setColorAt(i, col)
-    hats.setColorAt(i, col.multiplyScalar(0.65))
-    m.compose(V3(x, 0, z), sp < 0 ? backwards : qI, V3(1, 1, 1))
-    hats.setMatrixAt(i, m)
-    stride(i, x, z, sp, 0)
-    bodies.setMatrixAt(i, m)
-    heads.setMatrixAt(i, m)
-  }
-  bodies.castShadow = false
-  park.add(bodies, heads)
-  return { bodies, heads, legs, list, hats, stride, backwards }
-})()
-
+const people = createVisitors(scene, coasters, flatRides.rides, shops)
 // ---------------------------------------------------------------- comfort vignette (child of the rider camera, so it follows the headset)
 const vigMat = new THREE.ShaderMaterial({
   transparent: true,
@@ -1664,7 +1515,7 @@ function pathHop() {
       z = to.z
     const path = PATHS.some(([x1, z1, x2, z2, w]) => segDist(x, z, x1, z1, x2, z2) < w / 2 - 0.32)
     const safe =
-      Math.hypot(x - 71, z - 110) > 5.88 &&
+      district.clear(x, z) &&
       Math.hypot(x - 55, z - 110) > 10 &&
       Math.hypot(x - 152, z - 40) > 11.8 &&
       Math.hypot(x - 152, z - 122) > 7 &&
@@ -1774,7 +1625,10 @@ function updateWalk(dt) {
     const base = (keys.ShiftLeft || keys.ShiftRight ? 9 : 3.6) * Math.min(1, mag)
     walkSpeed = base
     const k = base / mag
-    walkPos.addScaledVector(fwd, mf * k * dt).addScaledVector(right, mr * k * dt)
+    const nextX = walkPos.x + (fwd.x * mf + right.x * mr) * k * dt
+    const nextZ = walkPos.z + (fwd.z * mf + right.z * mr) * k * dt
+    if (district.clear(nextX, walkPos.z)) walkPos.x = nextX
+    if (district.clear(walkPos.x, nextZ)) walkPos.z = nextZ
     walkPos.x = clamp(walkPos.x, -380, 410)
     walkPos.z = clamp(walkPos.z, -260, 255)
   }
@@ -1824,31 +1678,9 @@ let flatEpoch = 0
 function updateRides(tt) {
   flatRides.update(tt - flatEpoch)
 }
-const peopleMatrix = new THREE.Matrix4()
 function updatePark(dt) {
   updateRides(t)
   valley.update(t)
-  const m = peopleMatrix
-  let dirty = false
-  people.list.forEach((p, i) => {
-    if (!p.walk) return
-    const z = -70 + ((((p.z0 + 70 + t * p.sp) % 175) + 175) % 175)
-    p.z = z
-    m.compose(
-      tmpL.set(p.x, 0.036 * Math.abs(Math.sin(t * Math.abs(p.sp) * 6.7 + i)), z),
-      p.sp < 0 ? people.backwards : qI,
-      oneScale,
-    )
-    people.bodies.setMatrixAt(i, m)
-    people.heads.setMatrixAt(i, m)
-    people.stride(i, p.x, z, p.sp, t)
-    people.hats.setMatrixAt(i, m)
-    dirty = true
-  })
-  if (dirty) {
-    people.bodies.instanceMatrix.needsUpdate = people.hats.instanceMatrix.needsUpdate = true
-    people.heads.instanceMatrix.needsUpdate = people.legs.instanceMatrix.needsUpdate = true
-  }
 }
 function updateCameras(dt) {
   const k = 1 - Math.exp(-5 * dt)
@@ -2366,11 +2198,11 @@ function tick(step) {
     renderer.shadowMap.needsUpdate = true
   }
   valley.altitude(offshore, eye.y)
+  if (!offshore) district.update(eye, t, haunted || $('lighting').value === 'night')
   midway.detail(eye)
   flatRides.detail(eye, inXR)
   for (const c of coasters) if (!!c.summit === offshore) c.detail(eye, inXR && c === a.ref)
-  const showPeople = !inXR || people.list.some((p) => eye.distanceToSquared(tmpO.set(p.x, 1, p.z)) < 118 ** 2)
-  people.bodies.visible = people.heads.visible = people.legs.visible = people.hats.visible = showPeople
+  people.update(eye, t, offshore, inXR, a.kind === 'game', inXR || view === 'rider' ? riderCam : freeCam)
   renderer.render(scene, inXR || view === 'rider' ? riderCam : freeCam)
 }
 
@@ -2431,7 +2263,8 @@ function selectAttraction(i, fromTitle = false) {
       walkPos.set(42, 0, -62)
       walkYaw = yaw = Math.PI
     } else if (current !== i) {
-      walkPos.set(rig.position.x, 0, Math.min(255, rig.position.z))
+      if (district.clear(rig.position.x, rig.position.z))
+        walkPos.set(rig.position.x, 0, Math.min(255, rig.position.z))
       walkYaw = 0
     }
     walkStarted = true
@@ -2809,6 +2642,7 @@ window.render_game_to_text = () => {
     progress: c ? +Math.max(0, c.s / c.L).toFixed(4) : null,
     laps: c?.laps,
     message: c?.msg(row) ?? a.msg?.(t - flatEpoch),
+    crowd: people.state(),
     draws: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
   })

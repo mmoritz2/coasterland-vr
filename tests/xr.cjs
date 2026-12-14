@@ -65,6 +65,7 @@ const { chromium } = require('playwright'),
     console.log(JSON.stringify(init.vr))
     assert.ok(init.inXR)
     assert.ok(init.vr.onboard.display)
+    assert.ok(init.crowd.passengers > 0)
     await press('trigger')
     const stopped = await snap('panel')
     assert.ok(stopped.menuOpen)
@@ -282,6 +283,7 @@ const { chromium } = require('playwright'),
     await advance(630)
     const before = await state()
     assert.equal(before.kind, 'walk')
+    assert.ok(before.crowd.visitors >= 10 && before.crowd.close > 0)
     await page.evaluate(() => {
       const c = device.controllers.right
       c.position.set(0.22, device.position.y - 0.32, -0.35)

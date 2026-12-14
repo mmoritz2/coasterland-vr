@@ -137,6 +137,34 @@ export function stand(scene, spec) {
   const root = group(scene, x, 0, z)
   root.rotation.y = angle
   const shell = group(root)
+  const [attraction, tagline] = [
+    ['stratos', 'THE MILE HIGH DIVE'],
+    ['redline', 'RACE THE MOUNTAINS'],
+    ['abyss', 'BEYOND VERTICAL'],
+    ['recoil', 'BLAST BACKWARDS'],
+  ][id]
+  const poster = photo(attraction)
+  const posterTitle = label(768, 286, (ctx, w, h) => {
+    ctx.fillStyle = '#102035'
+    ctx.fillRect(0, 0, w, h)
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#ffcb70'
+    ctx.font = 'bold 43px Georgia'
+    ctx.fillText('✦   ' + tagline + '   ✦', w / 2, 241, w - 60)
+    word(ctx, attraction.toUpperCase(), w / 2, 104, 146, '#fff1cc', w - 48)
+  })
+  for (const side of [-1, 1]) {
+    const frame = group(shell, side * 2.752, 1.99, -2.72)
+    frame.rotation.y = (side * PI) / 2
+    box(frame, accent, 0, 0, 0, 3.24, 3.78, 0.064)
+    plate(frame, poster, 0, 0.522, 0.044, 2.98, 2.33)
+    plate(frame, posterTitle, 0, -1.172, 0.046, 2.98, 1.076)
+    for (const s of [-1, 1]) {
+      box(frame, gold, 1.5 * s, 0, 0.057, 0.061, 3.44, 0.048)
+      box(frame, gold, 0, 1.708 * s, 0.057, 3.04, 0.055, 0.048)
+      for (let i = -5; i <= 5; i++) oval(frame, bulb, i * 0.269, s * 1.805, 0.072, 0.038)
+    }
+  }
   box(shell, mahogany, 0, 0.06, -2.45, 5.62, 0.12, 5.94)
   box(shell, accent, 0, 1.94, -4.35, 5.4, 3.82, 0.18)
   plate(shell, prizes, 0, 1.94, -4.245, 5.25, 2.62)
