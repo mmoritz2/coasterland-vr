@@ -284,6 +284,7 @@ const { chromium } = require('playwright'),
     const before = await state()
     assert.equal(before.kind, 'walk')
     assert.ok(before.crowd.visitors >= 10 && before.crowd.close > 0)
+    assert.ok(before.crowd.models >= 8 && before.crowd.portraits >= 12)
     await page.evaluate(() => {
       const c = device.controllers.right
       c.position.set(0.22, device.position.y - 0.32, -0.35)

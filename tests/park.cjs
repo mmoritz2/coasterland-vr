@@ -80,6 +80,8 @@ const assert = require('node:assert')
     await page.keyboard.up('w')
     assert.ok((await state()).position[2] > -60)
     assert.ok((await state()).crowd.visitors >= 10)
+    const crowd = (await state()).crowd
+    assert.ok(crowd.models >= 8 && crowd.portraits >= 12)
     await page.keyboard.press('Escape')
     await page.click('#flats')
     await shot('flatMenu')

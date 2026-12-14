@@ -1,6 +1,6 @@
 import { buildDistrict, shops } from './district.js'
 import { buildStation } from './station.js'
-import { createVisitors } from './visitors.js'
+import { createVisitors } from './visitors.js?v=2'
 import { buildFright } from './fright.js'
 import { buildAbyss } from './abyss.js'
 import { buildEclipse, swingLaunch } from './eclipse.js'

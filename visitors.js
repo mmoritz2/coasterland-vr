@@ -2,472 +2,12 @@ import * as T from './assets/three.module.min.js'
 import { V, label, tau } from './models.js'
 
 const { sin, cos, PI } = Math
-const faces = new T.TextureLoader().load('assets/faces.webp')
-faces.colorSpace = T.SRGBColorSpace
-faces.anisotropy = 4
-
-// Joint coordinates are in metres. All the guests in each detail tier share a
-// single mesh, with independent poses, fabric colours and accessories.
-const skin = 0,
-  top = 1,
-  jeans = 2,
-  hair = 3,
-  accent = 4,
-  shoe = 5,
-  linen = 6,
-  trim = 7
-const body = 0,
-  head = 1,
-  pack = 12,
-  cap = 13,
-  ponytail = 14
-function figure(detail) {
-  const high = detail === 2,
-    near = detail > 0,
-    n = high ? 12 : near ? 7 : 5
-  const vertices = [],
-    features = [],
-    eyes = [],
-    triangles = []
-  // Each ring is [height, half width, half depth, forward offset, shade].
-  function form(joint, part, rows, x = 0, sides = n, sculpt = null) {
-    const first = vertices.length / 3
-    rows.forEach(([y, w, d, z = 0, tint = 1], k) => {
-      for (let j = 0; j < sides; j++) {
-        const angle = (tau * j) / sides,
-          a = sin(angle),
-          b = cos(angle)
-        const u = x + w * a
-        const face = sculpt && sculpt(u, y, b)
-        vertices.push(u, y, z + d * b + (face?.[3] || 0))
-        eyes.push(face?.[0] || 0, face?.[1] || 0, face?.[2] || 0)
-        features.push(joint, part, tint * (1 + 0.035 * sin(j * 8 + k * 4.4)), near ? 1 : 0)
-        if (!k) continue
-        const i = first + (k - 1) * sides + j,
-          next = first + (k - 1) * sides + ((j + 1) % sides)
-        triangles.push(i, next, i + sides, next, next + sides, i + sides)
-      }
-    })
-  }
-  function egg(j, p, x, y, z, w, h, d, segments = 7) {
-    form(
-      j,
-      p,
-      [
-        [-1, 0.02],
-        [-0.64, 0.78],
-        [0, 1],
-        [0.69, 0.76],
-        [1, 0.01],
-      ].map(([dy, r]) => [y + h * dy, w * r, d * r, z, 0.95 + dy * 0.14]),
-      x,
-      segments,
-    )
-  }
-  form(body, jeans, [
-    [-0.074, 0.125, 0.081],
-    [-0.01, 0.161, 0.109],
-    [0.074, 0.15, 0.113, 0, 0.65],
-  ])
-  form(
-    body,
-    top,
-    near
-      ? [
-          [0.012, 0.16, 0.111, 0, 0.57],
-          [0.027, 0.17, 0.122],
-          [0.064, 0.165, 0.126, 0, 0.87],
-          [0.1, 0.169, 0.123, 0.002, 1.04],
-          [0.17, 0.154, 0.113],
-          [0.29, 0.175, 0.123, 0.009],
-          [0.367, 0.19, 0.137, 0.006],
-          [0.442, 0.205, 0.115, -0.009],
-          [0.49, 0.173, 0.087, -0.009],
-          [0.515, 0.078, 0.073, -0.009, 0.68],
-        ]
-      : [
-          [0.015, 0.17, 0.112],
-          [0.24, 0.16, 0.117],
-          [0.44, 0.206, 0.117],
-          [0.52, 0.066, 0.077],
-        ],
-  )
-  form(
-    body,
-    skin,
-    [
-      [0.475, 0.076, 0.069, -0.004, 0.54],
-      [0.57, 0.057, 0.064, 0.006, 0.78],
-      [0.62, 0.064, 0.068, 0.013],
-    ],
-    0,
-    near ? 8 : 4,
-  )
-  if (near) {
-    form(
-      body,
-      trim,
-      [
-        [0.49, 0.094, 0.084, -0.005],
-        [0.517, 0.076, 0.074, -0.002],
-      ],
-      0,
-      n,
-    )
-    form(
-      body,
-      accent,
-      [
-        [0.045, 0.169, 0.127],
-        [0.056, 0.17, 0.128],
-      ],
-      0,
-      n,
-    )
-    // Padded day pack, piping and webbing, only worn when on foot.
-    egg(pack, accent, 0, 0.253, -0.168, 0.152, 0.235, 0.084, 9)
-    egg(pack, jeans, 0, 0.187, -0.223, 0.127, 0.109, 0.045, 8)
-    form(pack, linen, [
-      [0.203, 0.061, 0.006, -0.266],
-      [0.22, 0.061, 0.006, -0.264],
-    ])
-    for (const s of [-1, 1]) {
-      form(
-        pack,
-        jeans,
-        [
-          [0.135, 0.019, 0.014, 0.088],
-          [0.36, 0.027, 0.016, 0.118],
-          [0.48, 0.029, 0.022, 0.073],
-          [0.501, 0.027, 0.018, -0.004],
-        ],
-        0.112 * s,
-        6,
-      )
-      form(
-        pack,
-        jeans,
-        [
-          [0.345, 0.026, 0.019, -0.115],
-          [0.49, 0.027, 0.021, -0.069],
-          [0.501, 0.027, 0.018, -0.003],
-        ],
-        0.112 * s,
-        5,
-      )
-    }
-  }
-  // The jaw, cheekbones, bridge of the nose and eye sockets follow a frontal UV projection.
-  const skull = high
-    ? [
-        [0.002, 0.029, 0.049, 0.042],
-        [0.014, 0.05, 0.068, 0.025],
-        [0.044, 0.069, 0.082, 0.016],
-        [0.066, 0.077, 0.09, 0.012],
-        [0.082, 0.082, 0.092, 0.01],
-        [0.09, 0.084, 0.093, 0.009],
-        [0.109, 0.087, 0.093, 0.006],
-        [0.126, 0.089, 0.094, 0.004],
-        [0.143, 0.09, 0.097, 0.003],
-        [0.174, 0.09, 0.097],
-        [0.205, 0.078, 0.085],
-        [0.227, 0.048, 0.059],
-        [0.235, 0.006, 0.009],
-      ]
-    : [
-        [0, 0.04, 0.05, 0.031],
-        [0.052, 0.077, 0.09, 0.011],
-        [0.13, 0.091, 0.098],
-        [0.201, 0.083, 0.086],
-        [0.229, 0.034, 0.049],
-      ]
-  form(head, skin, skull, 0, high ? 28 : near ? 12 : 6, (x, y, b) => {
-    const nose = Math.exp(-((x * x) / 0.00016 + (y - 0.087) ** 2 / 0.00072))
-    const socket = Math.exp(-((Math.abs(x) - 0.034) ** 2 / 0.00021 + (y - 0.125) ** 2 / 0.0002))
-    const blend = T.MathUtils.smoothstep(b, 0.18, 0.66) * (1 - T.MathUtils.smoothstep(y, 0.177, 0.205))
-    return [0.502 + x * 3.49, 0.009 + y * 4.68, blend, (nose * 0.027 - 0.006 * socket) * blend]
-  })
-  // Hair line sweeps behind the ears.
-  form(
-    head,
-    hair,
-    [
-      [0.042, 0.045, 0.028, -0.063],
-      [0.107, 0.093, 0.071, -0.034],
-      [0.146, 0.098, 0.086, -0.025],
-      [0.199, 0.092, 0.106, -0.008],
-      [0.229, 0.076, 0.087, -0.004],
-      [0.251, 0.029, 0.041, 0.005],
-      [0.253, 0, 0],
-    ],
-    0,
-    n,
-  )
-  if (near) {
-    for (const s of [-1, 1]) egg(head, skin, s * 0.087, 0.101, -0.004, 0.014, 0.034, 0.024)
-    egg(ponytail, hair, 0.012, 0.052, -0.108, 0.063, 0.147, 0.052, 9)
-    egg(ponytail, hair, 0, 0.158, -0.1, 0.076, 0.066, 0.055)
-    form(cap, accent, [
-      [0.15, 0.104, 0.124, -0.003, 0.63],
-      [0.173, 0.104, 0.122, -0.003],
-      [0.234, 0.09, 0.093],
-      [0.266, 0.035, 0.046],
-      [0.269, 0, 0],
-    ])
-    egg(cap, accent, 0, 0.163, 0.115, 0.097, 0.009, 0.089, 10)
-    egg(cap, linen, 0, 0.203, 0.108, 0.019, 0.017, 0.007)
-    if (high) {
-      egg(head, hair, -0.031, 0.211, 0.041, 0.059, 0.041, 0.071, 9)
-      egg(head, hair, 0.024, 0.218, 0.053, 0.057, 0.036, 0.059, 9)
-    }
-  }
-  for (const [side, s] of [-1, 1].entries()) {
-    const thigh = side * 5 + 2,
-      shin = thigh + 1,
-      foot = thigh + 2,
-      arm = thigh + 3,
-      fore = thigh + 4
-    const m = high ? 9 : near ? 6 : 4
-    form(
-      thigh,
-      jeans,
-      near
-        ? [
-            [-0.46, 0.05, 0.058],
-            [-0.426, 0.068, 0.076],
-            [-0.37, 0.071, 0.079],
-            [-0.219, 0.087, 0.086],
-            [-0.083, 0.093, 0.108],
-            [0, 0.086, 0.102, 0, 0.69],
-            [0.045, 0.071, 0.077],
-          ]
-        : [
-            [-0.44, 0.067, 0.067],
-            [0, 0.094, 0.104],
-          ],
-      0,
-      m,
-    )
-    form(
-      shin,
-      jeans,
-      near
-        ? [
-            [-0.42, 0.052, 0.057],
-            [-0.39, 0.059, 0.062],
-            [-0.37, 0.053, 0.057],
-            [-0.19, 0.067, 0.077, -0.012],
-            [-0.097, 0.073, 0.076, -0.006],
-            [0, 0.066, 0.073],
-            [0.04, 0.059, 0.055],
-          ]
-        : [
-            [-0.418, 0.052, 0.055],
-            [-0.16, 0.071, 0.075],
-            [0, 0.069, 0.069],
-          ],
-      0,
-      m,
-    )
-    form(
-      foot,
-      shoe,
-      [
-        [-0.067, 0.061, 0.133, 0.053],
-        [-0.027, 0.057, 0.139, 0.055],
-        [0.032, 0.054, 0.073, 0.01],
-        [0.052, 0.041, 0.048],
-      ],
-      0,
-      m,
-    )
-    if (near) {
-      form(
-        foot,
-        linen,
-        [
-          [-0.083, 0.056, 0.127, 0.05, 0.58],
-          [-0.073, 0.064, 0.14, 0.053],
-          [-0.056, 0.064, 0.14, 0.053],
-        ],
-        0,
-        m,
-      )
-      if (high)
-        for (let k = 0; k < 3; k++)
-          egg(foot, linen, 0, 0.019 - 0.008 * k, 0.084 + k * 0.021, 0.034, 0.004, 0.004, 6)
-    }
-    form(
-      arm,
-      top,
-      near
-        ? [
-            [-0.205, 0.061, 0.062],
-            [-0.178, 0.073, 0.075],
-            [-0.071, 0.082, 0.084],
-            [0.01, 0.076, 0.078],
-            [0.05, 0.047, 0.052],
-            [0.059, 0.014, 0.02],
-          ]
-        : [
-            [-0.205, 0.062, 0.065],
-            [0, 0.078, 0.083],
-            [0.052, 0.026, 0.032],
-          ],
-      0,
-      m,
-    )
-    if (near)
-      form(
-        arm,
-        trim,
-        [
-          [-0.194, 0.068, 0.068],
-          [-0.18, 0.074, 0.076],
-        ],
-        0,
-        m,
-      )
-    form(
-      arm,
-      skin,
-      [
-        [-0.312, 0.042, 0.043],
-        [-0.255, 0.054, 0.054],
-        [-0.182, 0.057, 0.056, 0, 0.76],
-      ],
-      0,
-      m,
-    )
-    form(
-      fore,
-      skin,
-      [
-        [-0.283, 0.032, 0.033],
-        [-0.097, 0.048, 0.053],
-        [0, 0.047, 0.05],
-        [0.03, 0.039, 0.041],
-      ],
-      0,
-      m,
-    )
-    egg(fore, skin, 0, -0.321, 0.006, 0.031, 0.087, 0.048, m)
-    if (near) {
-      egg(fore, skin, -s * 0.022, -0.305, 0.041, 0.018, 0.049, 0.019, 5)
-      if (s === 1)
-        form(
-          fore,
-          accent,
-          [
-            [-0.25, 0.038, 0.038],
-            [-0.224, 0.04, 0.04],
-          ],
-          0,
-          m,
-        )
-    }
-  }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-  geo.setAttribute('part', new T.Float32BufferAttribute(features, 4))
-  geo.setAttribute('portrait', new T.Float32BufferAttribute(eyes, 3))
-  geo.setIndex(triangles)
-  geo.computeVertexNormals()
-  return geo
-}
-
-// Each row holds 15 joint transforms followed by eight linear colours with
-// the portrait number in the first alpha channel. No draw per guest or bone.
-const stride = 68,
-  capacity = 160
-function batch(scene, detail, limit) {
-  const values = new Float32Array(limit * stride * 4)
-  const poses = new T.DataTexture(values, stride, limit, T.RGBAFormat, T.FloatType)
-  const material = new T.MeshLambertMaterial({ color: 0xffffff })
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.poses = { value: poses }
-    shader.uniforms.faces = { value: faces }
-    shader.vertexShader =
-      `
-      uniform highp sampler2D poses;
-      attribute vec4 part;
-      attribute vec3 portrait;
-      varying vec3 albedo,faceUV;
-      varying vec4 outfit;
-      vec4 texel(int column) { return texelFetch(poses, ivec2(column, gl_InstanceID), 0); }
-    ` +
-      shader.vertexShader
-        .replace(
-          '#include <beginnormal_vertex>',
-          `
-      int j=int(part.x)*4;
-      mat4 joint=mat4(texel(j),texel(j+1),texel(j+2),texel(j+3));
-      vec3 objectNormal=mat3(joint)*normal;
-      int piece=int(part.y);
-      float style=texel(61).a;
-      bool sleeve=part.x==5. || part.x==10.;
-      bool elbow=part.x==6. || part.x==11.;
-      if(style==3. && (sleeve || (elbow && position.y>-.284))) piece=1;
-      if(style==2. && (part.x==3. || part.x==8.) && piece==2)piece=0;
-      outfit=vec4(position.xy,style,(part.x==0. && piece==1)?part.w:0.);
-      albedo=texel(60+piece).rgb*part.z;
-      float who=texel(60).a;
-      faceUV=vec3((vec2(mod(who,4.),1.-floor(who*.25))+portrait.xy)*vec2(.25,.5),portrait.z);
-    `,
-        )
-        .replace(
-          '#include <begin_vertex>',
-          `
-      vec3 local=position;
-      if(part.x==0. && position.y<.48) local.xz*=1.+texel(62).a*(1.-smoothstep(.12,.45,position.y));
-      if(style==3. && (sleeve || (elbow && position.y>-.284)))local.xz*=1.09;
-      vec3 transformed = (joint*vec4(local,1.)).xyz;
-    `,
-        )
-    shader.fragmentShader =
-      'uniform sampler2D faces; varying vec3 albedo,faceUV; varying vec4 outfit;\n' +
-      shader.fragmentShader
-        .replace(
-          '#include <color_fragment>',
-          `
-      vec3 dye=albedo;
-      if(outfit.w>.5){
-        vec2 p=outfit.xy;
-        int style=int(outfit.z+.5);
-        if(style==1 && abs(p.y-.342)<.05){
-          dye=mix(dye,vec3(.94,.9,.8),abs(p.y-.342)<.029?.82:.32);
-        }else if(style==2 && p.y<.39){
-          dye*=.77+.21*smoothstep(.06,.16,abs(fract(p.y*22.)-.5));
-        }else if(style==3 && abs(p.x)<.004) dye*=.43;
-        if(style==4 && abs(p.x+.095)<.046 && abs(p.y-.376)<.026)
-          dye=vec3(1.,.67,.19);
-      }
-      if(faceUV.z>.01) dye=mix(dye,texture2D(faces,faceUV.xy).rgb,faceUV.z);
-      diffuseColor.rgb*=dye;
-    `,
-        )
-        .replace(
-          '#include <opaque_fragment>',
-          `
-      outgoingLight+=dye*vec3(.31,.24,.20);
-      #include <opaque_fragment>
-    `,
-        )
-  }
-  const mesh = new T.InstancedMesh(figure(detail), material, limit)
-  mesh.frustumCulled = false
-  mesh.count = 0
-  scene.add(mesh)
-  return { mesh, values, poses, limit }
-}
-
-const capFit = new T.Matrix4().makeScale(1.07, 1.05, 1.08)
+import { wardrobeBatches, accessories, stride, capacity } from './guest-models.js'
 const torso = new T.Matrix4(),
   upper = new T.Matrix4(),
   lower = new T.Matrix4(),
   joint = new T.Matrix4()
-const euler = new T.Euler(),
-  vanish = new T.Matrix4().makeScale(0.0001, 0.0001, 0.0001)
+const euler = new T.Euler()
 function turn(out, parent, x, y, z, rx, ry = 0, rz = 0) {
   out.makeRotationFromEuler(euler.set(rx, ry, rz, 'YXZ')).setPosition(x, y, z)
   if (parent) out.premultiply(parent)
@@ -499,16 +39,13 @@ function animate(batch, p, t) {
     joint,
     torso,
     0,
-    0.54,
-    0.019,
+    0.581,
+    -0.013,
     0.012 + 0.043 * sin(phase * 1.31),
     0.27 * sin(0.57 * phase) - gait * 0.08,
     0.05 * idle,
   )
   neck.toArray(buffer, at + 16)
-  ;(p.cap ? upper.multiplyMatrices(neck, capFit) : vanish).toArray(buffer, at + 13 * 16)
-  ;(p.pony ? neck : vanish).toArray(buffer, at + 14 * 16)
-  ;(p.pack ? torso : vanish).toArray(buffer, at + 12 * 16)
   for (let side = 0; side < 2; side++) {
     const s = side ? 1 : -1,
       index = at + (side * 5 + 2) * 16
@@ -543,9 +80,14 @@ function animate(batch, p, t) {
     lower.toArray(buffer, index + 16)
     joint.toArray(buffer, index + 32)
     const up = seated ? p.up : side ? wave : 0
-    const arm = seated ? -0.4 : moving ? -0.02 - s * 0.42 * gait : -0.04 + 0.08 * sin(phase + s)
-    const flex = seated ? -1.12 : p.chat && !moving ? -0.73 + 0.37 * sin(phase + s) : -0.29
-    turn(upper, torso, s * 0.199, 0.424, 0.001, arm - up * 2.38, 0, s * (0.09 + up * 0.18))
+    const talking = p.chat && side === p.id % 2
+    const arm = seated ? -0.39 : moving ? 0.1 - s * 0.39 * gait : 0.053 + 0.105 * sin(phase + s)
+    const flex = seated
+      ? -1.18
+      : talking
+        ? -0.91 + 0.45 * sin(phase + s)
+        : -0.26 - 0.12 * cos(phase * 0.73 + s)
+    turn(upper, torso, s * 0.179, 0.438, 0, arm - up * 2.38, 0, s * (0.109 + up * 0.18))
     turn(
       lower,
       upper,
@@ -553,49 +95,59 @@ function animate(batch, p, t) {
       -0.287,
       0,
       flex * (1 - up) - up * 0.76,
-      s * (seated ? -0.15 : 0.03),
-      s * up * 0.15 * sin(phase * 2.7),
+      s * (seated ? -0.15 : -0.24),
+      s * (up * 0.15 * sin(phase * 2.7) - 0.07),
     )
     upper.toArray(buffer, index + 48)
     lower.toArray(buffer, index + 64)
   }
-  buffer.set(p.palette, at + 240)
+  buffer.set(p.palette, at + 192)
 }
 
-const skins = [0xd29476, 0xd09675, 0x794734, 0xe1a88b, 0xb57350, 0xb97a5b, 0xd19474, 0x966245]
-const hairColors = [0x49332b, 0x201a1b, 0x241c19, 0xb88955, 0x251a1a, 0x362625, 0x723f2f, 0x231b1c]
-const shirts = [
-  0x226765, 0xd64835, 0xeff0e3, 0xf5a842, 0x284766, 0x81568b, 0x1d3146, 0x64a9ad, 0xf78069, 0x96a255,
-  0x294991,
+// Stable identities across the park, seats and all three viewing distances.
+const skin = [
+  0xca9482, 0x855340, 0xd9a68c, 0xe0a48c, 0xc48c79, 0x875846, 0xc38e73, 0xc38a73, 0xa26c55, 0xe1a88f,
+  0x764b3c, 0xc98e78, 0xd58e76, 0x895740, 0xb27760, 0xc4826a, 0xd8977b, 0xd59c81, 0x82503c, 0xd39479,
+  0xc47e61, 0xc48668, 0xcc886d, 0xa76d54,
 ]
-const pants = [0x24334b, 0x465b71, 0xb19772, 0x38353e, 0x567997]
-function outfit(id, uniform) {
-  const face = (id * 5 + Math.floor(id / 7)) % 8
-  const palette = new Float32Array(32)
-  const shirt = uniform ? 0x007a82 : shirts[(id * 7 + Math.floor(id / 8)) % shirts.length]
-  const fabric = [
-    skins[face],
-    shirt,
-    pants[id % pants.length],
-    hairColors[face],
-    uniform ? 0xeab24d : shirts[(id * 3 + 2) % shirts.length],
-    id % 3 ? 0x2c2932 : 0xb97243,
-    0xfff6db,
-    id % 2 ? 0xe4dec9 : 0x16212e,
+const hair = [
+  0xd5ccc3, 0x1b1314, 0x1e1414, 0xbb5123, 0x271c1a, 0x201818, 0xb9ae9e, 0xb77c47, 0x21191c, 0xeac18a,
+  0xc1bcad, 0x211619, 0x9d4821, 0xaba398, 0x241619, 0x342123, 0x533329, 0x201a1b, 0x241c19, 0xc59154,
+  0x251a1a, 0x412722, 0x763123, 0x181416,
+]
+const men = [16, 5, 2, 14, 21, 18, 8, 7, 23, 12, 0, 10]
+const women = [17, 9, 13, 3, 15, 20, 4, 1, 22, 6, 11, 19]
+const tops = [
+  0x147584, 0xdb423e, 0xf6f1db, 0xffb124, 0x284766, 0xa86a9c, 0x27313a, 0x62b8b0, 0xed7e52, 0x9cba66,
+  0x294fba, 0xe24c7c, 0x542b52, 0x33785c,
+]
+const jeans = [0x192849, 0x557397, 0xad895e, 0x232632, 0x416497, 0x444637]
+function outfit(id, staff) {
+  const variant = (id * 5 + Math.floor(id / 12) * 3) % 12
+  const style = staff ? (id % 2 ? 1 : 2) : variant
+  const list = style % 2 ? women : men
+  const face = list[(id * 7 + Math.floor(id / 6) * 5 + Math.floor(id / 11)) % list.length]
+  const colors = [
+    skin[face],
+    staff ? 0x009a92 : tops[(id * 3 + Math.floor(id / 5)) % tops.length],
+    staff ? 0x18243f : jeans[(id * 7 + Math.floor(id / 4)) % jeans.length],
+    hair[face],
+    id % 4 ? 0x413c39 : 0xe5e1d6,
+    id % 3 ? 0xbb8755 : 0x613831,
   ]
-  fabric.forEach((c, i) => new T.Color(c).toArray(palette, i * 4))
+  const palette = new Float32Array(24)
+  colors.forEach((color, i) => new T.Color(color).toArray(palette, i * 4))
   palette[3] = face
-  palette[7] = uniform ? 4 : id % 4
-  palette[11] = uniform ? 0 : (((id * 17) % 11) - 3) * 0.033
   return {
     id,
+    style,
+    face,
+    staff,
     palette,
-    pony: [1, 3, 4, 6].includes(face),
-    cap: uniform || id % 5 === 1,
-    height: 0.925 + ((id * 47) % 41) * 0.0035,
-    width: 0.82 + ((id * 19) % 31) * 0.011,
     speed: 0,
     up: 0,
+    height: (style % 2 ? 0.96 : 1.014) + (((id * 43) % 27) - 13) * 0.004,
+    width: 0.91 + ((id * 17) % 21) * 0.009,
   }
 }
 
@@ -626,7 +178,8 @@ function boulevard(p, t) {
   }
 }
 export function createVisitors(scene, coasters, rides, shops) {
-  const tiers = [batch(scene, 0, capacity), batch(scene, 1, 48), batch(scene, 2, 16)]
+  const tiers = wardrobeBatches(scene)
+  const extras = accessories(scene)
   const guests = []
   function add(x, z, yaw, props = {}, staff = false) {
     const p = { ...outfit(guests.length + 1, staff), x, y: 0.083, z, yaw, ...props }
@@ -690,9 +243,8 @@ export function createVisitors(scene, coasters, rides, shops) {
       ...extra,
     })
     // High-backed swing chairs and shoulder restraints sit above the lap-bar seats.
-    p.height *= p.train || p.saddle ? 0.91 : 1.055
+    p.height = p.train || p.saddle ? 0.94 + (p.height - 1) * 0.6 : 1.082 + (p.height - 1) * 0.45
     p.width = Math.min(p.width, 0.93)
-    p.cap = false
   }
   for (const c of coasters) {
     const { x, z } = c.P[c.idxAt(c.sStop)]
@@ -776,11 +328,18 @@ export function createVisitors(scene, coasters, rides, shops) {
   const nearby = [],
     facing = V(),
     relative = V()
-  let passengers = 0
+  let passengers = 0,
+    close = 0,
+    medium = 0
+  const models = new Set(),
+    portraits = new Set()
   function update(eye, t, offshore, inXR, game, camera) {
     camera.getWorldDirection(facing)
+    extras.reset()
+    models.clear()
+    portraits.clear()
     for (const b of tiers) b.mesh.count = 0
-    passengers = shadows.count = cast.count = nearby.length = 0
+    close = medium = passengers = shadows.count = cast.count = nearby.length = 0
     penumbra.opacity = 0.35 * Math.min(1, scene.backgroundIntensity)
     for (const p of guests) {
       if (game || !!p.offshore !== offshore) continue
@@ -802,10 +361,13 @@ export function createVisitors(scene, coasters, rides, shops) {
     }
     nearby.sort((a, b) => a.d - b.d)
     for (const p of nearby) {
-      const tier =
-        p.d < 10 ** 2 && tiers[2].mesh.count < 16 ? 2 : p.d < 29 ** 2 && tiers[1].mesh.count < 48 ? 1 : 0
-      const b = tiers[tier]
+      const tier = p.d < 6.5 ** 2 && close < 10 ? 2 : p.d < 21 ** 2 && medium < 34 ? 1 : 0
+      const b = tiers[3 * p.style + tier]
       if (b.mesh.count >= b.limit) continue
+      models.add(p.style)
+      portraits.add(p.face)
+      if (tier === 2) close++
+      if (tier === 1) medium++
       if (p.mount) {
         matrix.multiplyMatrices(p.mount.matrixWorld, p.offset)
         passengers++
@@ -820,10 +382,12 @@ export function createVisitors(scene, coasters, rides, shops) {
       }
       matrix.scale(size.set(p.width, p.height, p.height))
       animate(b, p, t)
+      if (tier > 0) extras.attach(p, matrix, b)
       if (!p.mount && p.y < 0.1 && p.d < 24 ** 2 && cast.count < 48 * 7) silhouette(b)
       b.mesh.setMatrixAt(b.mesh.count++, matrix)
     }
     shadows.visible = !!shadows.count
+    extras.upload()
     shadows.instanceMatrix.needsUpdate = true
     cast.visible = cast.count > 0
     cast.instanceMatrix.needsUpdate = true
@@ -834,5 +398,14 @@ export function createVisitors(scene, coasters, rides, shops) {
       b.poses.needsUpdate = true
     }
   }
-  return { update, state: () => ({ visitors: shadows.count, passengers, close: tiers[2].mesh.count }) }
+  return {
+    update,
+    state: () => ({
+      visitors: shadows.count,
+      passengers,
+      close,
+      models: models.size,
+      portraits: portraits.size,
+    }),
+  }
 }
