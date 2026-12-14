@@ -289,7 +289,12 @@ export function createSound() {
       ? c.phaseAt(i) ||
         (c.hold > 0 ? 'hold' : c.floating(i) ? 'air' : i >= c.iBrake ? 'brake' : onLift ? 'lift' : 'run')
       : movement?.phase || ''
-    const beat = state === 'locked' && movement ? Number(movement.message.at(-1)) || 0 : 0
+    const beat =
+      state === 'edge'
+        ? Math.ceil(c.hold)
+        : state === 'locked' && movement
+          ? Number(movement.message.at(-1)) || 0
+          : 0
     if (beat && beat !== countdown) {
       tone(beat === 1 ? 976 : 650, 0.053, 0.16)
       tone(194, 0.061, 0.15, 0, 0, 83)
@@ -316,6 +321,21 @@ export function createSound() {
       if (state === 'boost') fx('catapult')
       if (state === 'spiral') fx('release')
       if (state === 'roll') fx('pass')
+      if (c?.summit) {
+        if (state === 'summit') fx('tension')
+        if (state === 'edge') {
+          fx('latch')
+          fx('heart')
+        }
+        if (state === 'dive') fx('release')
+        if (state === 'skim') {
+          for (const side of [-1, 1]) {
+            hiss(820, 0.6, 0.34, 1.75, side)
+            tone(119, 0.078, 1.8, side, 0, 32)
+          }
+        }
+        if (state === 'loop 1' || state === 'loop 2') fx('pass')
+      }
       if (state === 'catch') fx('tension')
       if (state === 'sweep') fx('pass')
       if (state === 'drop') fx('release')
@@ -368,13 +388,16 @@ export function createSound() {
       wind.g.gain,
       Math.min(1, speed / 28) * (state === 'stall' ? 0.065 : 0.21 + 0.02 * Math.sin(t * 3.7)),
     )
-    target(wind.f.frequency, 210 + fast * (tunnel ? 510 : 1600))
+    target(
+      wind.f.frequency,
+      210 + fast * (tunnel ? 510 : 1600) + (c?.summit ? Math.max(0, speed - 48) * 10 : 0),
+    )
     target(bearings.f.frequency, 59 + speed * (tunnel ? 1.3 : 2.3))
     target(bearings.g.gain, quiet ? 0.035 : c ? Math.min(1, speed / 20) * 0.64 : motorOn ? 0.37 : 0.036)
     target(friction.g.gain, c && state !== 'stall' ? fast * (0.055 + 0.013 * Math.sin(t * 9)) : 0.002)
     target(friction.f.frequency, 550 + fast * 1900)
     dist += v * dt
-    const interval = walk ? 1.58 : lift ? 1.56 : 7.6
+    const interval = walk ? 1.58 : lift ? (c?.summit ? 11 : 1.56) : c?.summit ? 15 : 7.6
     if (dist > interval) {
       dist %= interval
       const pan = 0.32 * Math.sin(t * 4.1)

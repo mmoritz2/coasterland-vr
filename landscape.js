@@ -52,10 +52,11 @@ export function alpineValley(scene, renderer) {
       Math.hypot(x - 600, Math.max(0, Math.abs(z - 86) - 525)) + 322,
       Math.hypot(x + 650, z - 303) + 368,
     )
-    const envelope = T.MathUtils.smoothstep(edge, 376, 574)
+    const envelope = T.MathUtils.smoothstep(edge, 376, 574) * (1 - T.MathUtils.smoothstep(x, 808, 977))
     return (
       envelope *
-      (48 + 17 * Math.sin(x * 0.031) + 10 * Math.cos(z * 0.048) + 6 * Math.sin(z * 0.09 + x * 0.074))
+        (48 + 17 * Math.sin(x * 0.031) + 10 * Math.cos(z * 0.048) + 6 * Math.sin(z * 0.09 + x * 0.074)) -
+      8 * T.MathUtils.smoothstep(x, 957, 1005)
     )
   }
   const land = new T.PlaneGeometry(2304, 2304, 128, 128).rotateX(-Math.PI / 2)
@@ -166,6 +167,7 @@ export function alpineValley(scene, renderer) {
     trees.castShadow = true
     scene.add(trees)
   }
+  let normalFog
   function light(mode, eclipse) {
     const spooky = mode === 'fright'
     scene.background = spooky ? haunted : sky
@@ -194,11 +196,18 @@ export function alpineValley(scene, renderer) {
       pineMat.color.set(0x484179)
       lake.material.uniforms.tint.value.set(0xada2ff)
     }
+    normalFog = scene.fog.density
     renderer.shadowMap.needsUpdate = true
   }
   return {
     plant,
     light,
+    altitude: (aboveSea, y) => {
+      if (normalFog)
+        scene.fog.density = aboveSea
+          ? T.MathUtils.lerp(Math.min(normalFog, 0.0018), 0.00054, T.MathUtils.smoothstep(y, 80, 1000))
+          : normalFog
+    },
     update: (t) => {
       lake.material.uniforms.time.value = t
     },

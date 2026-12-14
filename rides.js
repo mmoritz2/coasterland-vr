@@ -370,5 +370,67 @@ export function newTracks(V3, loopPts, helixPts) {
   )
   eclipse.mats.body = 0x201a2c
   eclipse.mats.trim = 0xf48713
-  return [red, bolt, lake, abyss, recoil, orbit, comet, eclipse]
+  // One international mile between the station rail and the flat summit.
+  const mile = route()
+  const summit = 3 + 1609.344
+  mile.bend([0, 3, 161], [0, 114, 233], [0, 249, 251], 25)
+  mile.bend([0, 654, 305], [0, 1090, 353], [0, 1450, 401], 54)
+  mile.bend([0, 1540, 413], [0, summit, 456], [0, summit, 516], 24)
+  mile.points.push([0, summit, 522], [0, summit, 528], [0, summit, 534], [0, summit, 540])
+  const lip = [0, summit - 27, 568]
+  mile.bend([0, summit, 555], [0, summit - 11, 567.2], lip, 14)
+  mile.bend([0, 1240, 585.2672], [0, 884, 603.05], [0, 554, 619.55], 55)
+  const base = [0, 3, 1196]
+  mile.bend([0, 246, 634.95], [0, 3, 889], base, 56)
+
+  // Integrate radius R(1 + k cos theta) against the tangent to make
+  // broad entries and tighter crowns. Offset the exit to clear the entry.
+  function verticalLoop(radius, shift) {
+    const start = mile.points.at(-1)
+    const [x, y, z] = start,
+      k = 0.56
+    const steps = Math.round(radius * 0.6)
+    for (let j = 1; j <= steps; j++) {
+      const u = j / steps,
+        angle = 2 * Math.PI * u
+      mile.points.push([
+        x + shift * u * u * (3 - 2 * u),
+        y + radius * (1 - Math.cos(angle) + 0.5 * k * Math.sin(angle) ** 2),
+        z + radius * (Math.sin(angle) + k * (angle / 2 + Math.sin(2 * angle) / 4)),
+      ])
+    }
+    return [start, mile.points.at(-1)]
+  }
+  const first = verticalLoop(346, 54)
+  for (let j = 1; j <= 32; j++) mile.points.push([54, 3, first[1][2] + 16.25 * j])
+  const second = verticalLoop(188, 46)
+  const far = second[1][2]
+  mile.bend([100, 3, far + 176], [234, 159, far + 310], [410, 159, far + 310], 32)
+  mile.bend([586, 159, far + 310], [720, 12, far + 176], [720, 12, far], 32)
+  mile.bend([720, 12, far - 127], [720, 130, 2295], [720, 130, 2160], 24)
+  mile.bend([720, 130, 2025], [720, 9, 1980], [720, 9, 1840], 24)
+  const barrel = floatHill(mile, 83, 720, 1380, 253, 165, -1, 113, [912, 12, 113])
+  mile.bend([720, 12, 758], [720, 145, 650], [720, 145, 497], 24)
+  mile.bend([720, 145, 344], [720, 28, 265], [720, 28, 110], 24)
+  mile.bend([720, 28, -93], [564, 91, -250], [360, 91, -250], 32)
+  mile.bend([156, 91, -250], [0, 3, -160], [0, 3, -49], 32)
+  const stratos = track(
+    'Stratos',
+    'stratos',
+    1050,
+    -730,
+    0x00bfd4,
+    0xdbffff,
+    83,
+    mile.points,
+    [
+      [lip, base, 'Mile dive'],
+      [...first, 'Thunder loop'],
+      [...second, 'Lightning loop'],
+      [...barrel, 'Zero-G roll'],
+    ],
+    { summit, brakeLen: 520, glow: 0x9fffff, inversions: 3, twists: [barrel] },
+  )
+  stratos.mats.body = 0x153b51
+  return [red, bolt, lake, abyss, recoil, orbit, comet, eclipse, stratos]
 }

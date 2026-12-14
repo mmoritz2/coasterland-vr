@@ -44,8 +44,9 @@ const data = [
   ['Zero-G rolls', 'Extreme', 5, 'gold'],
   ['Airtime coaster', 'Intense', 4, 'day'],
   ['Swing launch', 'Extreme', 5, 'gold'],
+  ['Mile-high dive', 'Extreme', 5, 'gold'],
 ]
-export const coasterOrder = [0, 21, 19, 20, 14, 15, 1, 2, 3, 4]
+export const coasterOrder = [0, 22, 21, 19, 20, 14, 15, 1, 2, 3, 4]
 export const parkOrder = [7, 16, 17, 18, 5, 6, 8]
 const parkHighlights = {
   7: ['height', 'Drops', 2],
@@ -104,7 +105,7 @@ export function setupSelector(list, start, vr, light) {
           stat('speed', 'Best', record(a.id), 'pts')
         : r
           ? stat('speed', 'Top speed', Math.round(r.vMax * 3.6), 'km/h') +
-            stat('height', 'Height', r.maxH, 'm') +
+            (r.summit ? stat('height', 'Height', '5,280', 'ft') : stat('height', 'Height', r.maxH, 'm')) +
             (r.zeroG
               ? stat('loop', r.inversions ? 'Zero-G rolls' : 'Zero-G hills', r.floats)
               : r.cliff

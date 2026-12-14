@@ -25,6 +25,7 @@ const encounterTimes = {
   orbit: [4.5, 14],
   comet: [4.5, 14],
   eclipse: [7, 13],
+  stratos: [12, 17],
   'Sky Wheel': [5, 13],
   Carousel: [4.2, 10],
   'Sky Swing': [5.7, 9.5],
@@ -201,7 +202,13 @@ function gates(root, tracks) {
     // Position each rib along the actual banked spline, including on inversions.
     for (const [j, distance] of [
       c.swing ? (c.zones[2].i1 + 95) * c.ds : c.sStop + 27,
-      c.swing ? (c.zones[3].i1 + 115) * c.ds : c.cliff ? c.tunnelEnd + 35 : top + 24,
+      c.summit
+        ? c.zones[1].i1 * c.ds + 172
+        : c.swing
+          ? (c.zones[3].i1 + 115) * c.ds
+          : c.cliff
+            ? c.tunnelEnd + 35
+            : top + 24,
       c.cliff ? (c.zones[2].i0 + 65) * c.ds : top + (c.iBrake * c.ds - top) * (0.44 + id * 0.033),
     ].entries()) {
       const section = group(root)

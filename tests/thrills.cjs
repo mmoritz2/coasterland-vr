@@ -27,17 +27,17 @@ const assert = require('node:assert/strict')
       await shot(name)
       await page.click('#ride')
     }
-    assert.equal(await page.locator('#cards button').count(), 10)
+    assert.equal(await page.locator('#cards button').count(), 11)
     await choose('Abyss')
     await page.click('#tSkip')
     const summit = await advance(20)
     assert.ok(summit.position[1] > 266)
     await shot('summit')
-    const phase = (target, extra = 0) =>
+    const phase = (target, extra = 0, ride = 'abyss') =>
       page.evaluate(
-        ([target, extra]) => {
+        ([target, extra, ride]) => {
           for (let i = 0; i < 600; i++) {
-            if (coaster.state.abyss === target) {
+            if (coaster.state[ride] === target) {
               advanceTime(extra)
               return coaster.state
             }
@@ -45,7 +45,7 @@ const assert = require('node:assert/strict')
           }
           throw Error('Did not reach ' + target)
         },
-        [target, extra],
+        [target, extra, ride],
       )
     const cliff = await phase('locked')
     assert.ok(cliff.hanging && cliff.kmh === 0 && cliff.forward[1] < -0.98)
@@ -198,6 +198,37 @@ const assert = require('node:assert/strict')
       'roll',
     ])
     assert.equal(circuit.repeat, 'reverse')
+    await page.click('#tMenu')
+    await choose('Stratos')
+    await page.click('#tSkip')
+    assert.equal((await state()).heightFt, 5280)
+    const mile = await phase('edge', 0, 'stratos')
+    assert.ok(mile.hanging && mile.kmh === 0 && mile.forward[1] < -0.99)
+    await page.keyboard.press('Space')
+    assert.equal((await advance(5000)).stratos, 'edge')
+    await page.keyboard.press('Space')
+    assert.ok((await phase('skim', 0, 'stratos')).kmh > 500)
+    await shot('stratosSkim')
+    const stratos = await page.evaluate(() => {
+      coaster.select(22)
+      const inverted = []
+      let height = 0,
+        speed = 0,
+        load = 0
+      for (let j = 0; j < 2250; j++) {
+        advanceTime(100, false)
+        const s = coaster.state
+        height = Math.max(height, s.heightFt)
+        speed = Math.max(speed, s.kmh)
+        load = Math.max(load, s.gForce)
+        if (s.up[1] < -0.95 && inverted.at(-1) !== s.stratos) inverted.push(s.stratos)
+        if (s.laps === 1) return { height, speed, load, inverted }
+      }
+    })
+    console.log('Stratos', stratos)
+    assert.equal(stratos.height, 5280)
+    assert.ok(stratos.speed >= 520 && stratos.load < 5.7)
+    assert.deepEqual(stratos.inverted, ['loop 1', 'loop 2', 'roll'])
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

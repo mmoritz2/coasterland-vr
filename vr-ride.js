@@ -209,8 +209,13 @@ export function createOnboard(rig, fx, pulse) {
       i = c.idxAt(s)
     const speed = Math.round(c.v * 3.6),
       gforce = c.loadAt(i).toFixed(1)
+    const phase = c.phaseAt(i)
     const info =
-      c.phaseAt(i).toUpperCase() ||
+      (c.summit && (phase === 'lift' || phase === 'dive' || phase === 'summit')
+        ? Math.round((c.P[i].y - 3) / 0.3048) + ' FT'
+        : '') ||
+      (phase === 'edge' ? 'DROP ' + Math.ceil(c.hold) : '') ||
+      phase.toUpperCase() ||
       (c.hold > 0
         ? 'GO IN ' + Math.ceil(c.hold)
         : c.floating(i)
