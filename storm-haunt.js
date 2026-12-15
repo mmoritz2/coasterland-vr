@@ -1,6 +1,6 @@
 import * as T from './assets/three.module.min.js'
 import { V, group, mesh, oval, rod, photo, weld, tau } from './models.js'
-import { lit } from './storm-world.js?v=skyfire'
+import { lit } from './storm-world.js?v=dread'
 
 const black = lit(0x090314),
   mouth = lit(0x4a0d1d),
@@ -113,9 +113,10 @@ function cranium(head, key) {
 }
 function specter(root, card) {
   const squid = card.key === 'kraken'
+  const dragon = card.key === 'dreadfall'
   const skin = new T.MeshStandardMaterial({
-    color: squid ? 0x20636e : card.key === 'blackout' ? 0xb69b95 : 0x4d354e,
-    emissive: squid ? 0x052a32 : 0x291324,
+    color: dragon ? 0x59768c : squid ? 0x20636e : card.key === 'blackout' ? 0xb69b95 : 0x4d354e,
+    emissive: dragon ? 0x0b1a26 : squid ? 0x052a32 : 0x291324,
     roughness: 0.63,
   })
   const head = group(root),
@@ -123,12 +124,40 @@ function specter(root, card) {
     wings = [],
     arms = []
   oval(head, skin, 0, 0.22, -0.18, 1.03, 0.89, 0.89)
-  cranium(head, card.key)
+  cranium(head, dragon ? 'blackout' : card.key)
   oval(jaw, skin, 0, -0.46, 0.42, 0.81, 0.27, 0.71)
   oval(jaw, mouth, 0, -0.32, 0.53, 0.71, 0.18, 0.58)
   oval(head, black, 0, -0.51, 0.12, 0.72, 0.56, 0.55)
   for (const s of [-1, 1]) {
-    if (!squid && card.key !== 'blackout') {
+    if (dragon) {
+      // A sweeping pair of ribbed horns with a receding row of cheek spines.
+      let prev = [s * 0.66, 0.72, -0.2]
+      for (let j = 1; j <= 18; j++) {
+        const u = j / 18,
+          a = u * 3.25
+        const next = [
+          s * (0.66 + 0.89 * Math.sin(a * 0.78)),
+          0.72 + 0.48 * (1 - Math.cos(a)) - 0.27 * u,
+          -0.2 - 1.03 * u,
+        ]
+        const r = 0.296 * (1 - u) ** 0.81
+        rod(head, j % 3 ? skin : ironHorn, prev, next, r + 0.007, r + 0.065, 9)
+        prev = next
+      }
+      for (let j = 0; j < 6; j++) {
+        const y = 0.73 - 0.17 * j
+        rod(
+          head,
+          skin,
+          [s * 0.75, y, 0.04],
+          [s * (1.26 + 0.05 * j), y + 0.48 - j * 0.06, -0.71],
+          0.003,
+          0.23,
+          8,
+        )
+      }
+      wings.push(wing(root, s, skin))
+    } else if (!squid && card.key !== 'blackout') {
       rod(head, skin, [s * 0.72, 0.68, -0.32], [s * 1.34, 1.25, -0.46], 0.2, 0.39, 12)
       rod(head, bone, [s * 1.34, 1.25, -0.46], [s * 1.17, 2.04, -0.13], 0.008, 0.203, 12)
       if (card.key === 'rift') wings.push(wing(root, s, skin))
@@ -143,7 +172,14 @@ function specter(root, card) {
   for (let i = -5; i <= 5; i++) {
     const x = i * 0.127,
       z = 1.042 - x * x * 1.1
-    rod(head, bone, [x, -0.35, z], [x, -0.59 - (Math.abs(i) === 4 ? 0.22 : 0), z + 0.066], 0.005, 0.078)
+    rod(
+      head,
+      bone,
+      [x, -0.35, z],
+      [x, -0.59 - (Math.abs(i) === 4 ? (dragon ? 0.44 : 0.22) : 0), z + 0.066],
+      0.005,
+      0.078,
+    )
     rod(jaw, bone, [x, -0.31, z], [x, -0.079, z + 0.04], 0.004, 0.07)
   }
   weld(head)
@@ -154,7 +190,38 @@ function specter(root, card) {
     arms.forEach((move) => move(t))
   }
 }
-export function haunting(seat, root, card) {
+const ironHorn = lit(0x263e57)
+
+// The guardian waits beyond the physical end of the track. Its apparent
+// size changes naturally as the car accelerates away from the open jaws.
+function guardian(root, card, track) {
+  const spike = track.frame(track.length)
+  const perch = group(root)
+  perch.position.copy(spike.p)
+  perch.quaternion.copy(spike.q)
+  const beast = group(perch)
+  beast.scale.setScalar(13)
+  const animate = specter(beast, card)
+  return (time, haunted, comfort, escape) => {
+    perch.visible = haunted && time > 79 && time < 143
+    if (!perch.visible) return
+    const since = Math.max(0, time - 115)
+    const jawTime = (escape ?? Math.min(time, 115)) + since
+    const attack = ease(jawTime, 109, 114.75)
+    const swoop = escape ? 1 - ease(since, 0, 1.1) : 1 - ease(since, 0.16, 1.8)
+    const dive = attack * swoop
+    const retreat = ease(since, 0.15, 5)
+    beast.position.set(
+      11 * Math.sin(time * 0.87) * (1 - dive) + 72 * retreat,
+      8 + 3 * Math.cos(time * 1.4) - 4 * dive,
+      -85 + (comfort ? 45 : 59) * dive - 80 * retreat,
+    )
+    beast.rotation.set(0.055, 0.23 * Math.sin(time) * (1 - dive), 0.163 * Math.sin(time * 1.61))
+    animate(time * 0.55, dive * (1 - ease(jawTime, 114.64, 114.85)))
+  }
+}
+export function haunting(seat, root, card, track) {
+  const boss = card.key === 'dreadfall' ? guardian(root, card, track) : null
   const monster = group(seat),
     animate = specter(monster, card)
   const marker = group(seat)
@@ -176,7 +243,8 @@ export function haunting(seat, root, card) {
         arms.push(tentacle(anchor, s * 0.25, lit(i % 2 ? 0x2f6567 : 0x325166), i))
       }
   }
-  return (t, target, haunted, comfort, xr) => {
+  return (t, target, haunted, comfort, xr, escape) => {
+    boss?.(t, haunted, comfort, escape)
     nest.visible = haunted
     if (haunted) arms.forEach((move) => move(t * 0.55))
     monster.visible = false

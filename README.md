@@ -6,7 +6,15 @@
 
 ![Fright Night on Redline](assets/fright.webp)
 
-Coasterland is a browser-based 3D park with fifteen roller coasters, ten park rides, four carnival games and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, location recordings, synthesized mechanical sounds and track banking calculated from each route.
+Coasterland is a browser-based 3D park with sixteen roller coasters, ten park rides, four carnival games and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, location recordings, synthesized mechanical sounds and track banking calculated from each route.
+
+## Dreadfall
+
+[Ride Dreadfall](https://mmoritz2.github.io/coasterland-vr/?ride=dreadfall) with **Fright Night** on for the full encounter. The brakes slip once before the real release. Pull either trigger when the seat says **Trigger to dive**. The train plunges 4,000 m through three cloud layers, runs through a tunnel and comes out 16 m above the sea. Look for the brake fins between the rails. You'll be back.
+
+After two loops the rails end high above the ocean. When **Trigger to escape** appears, wait as long as you dare. Pull either trigger before the jaws close to bank the displayed bonus. The train drops 2,800 m backwards through the same two loops. Both drops also release automatically. On a phone, tap either side. On a keyboard, press **D** or **K**.
+
+This is a fantasy coaster with a simulated peak speed around 821 km/h. Ride seated. Grip pauses the ride and opens speed and comfort controls. Fright Night off removes the creatures. Comfort reduces the banking and the approach of the guardian, and turns off the rain streaks. The two forward and two backwards inversions still turn you upside down.
 
 ## Skyfire and Night Flight
 
@@ -59,7 +67,7 @@ Take the orange train and beat the blue train through a 185 m climb, crater dive
 
 ## Park passport
 
-Open the passport beside the sound button to pick from 30 stamps. Finish a coaster lap, ride a full park ride cycle, hit a carnival game's target, win Inferno, finish Slipstream with nine rings or hit half the notes on Pulse. In [Explore](https://mmoritz2.github.io/coasterland-vr/?ride=explore), follow the three golden tickets down the midway to earn the walking stamp. Under the Inferno sign, press **E**, tap the prompt or pull a trigger to enter the race.
+Open the passport beside the sound button to pick from 31 stamps. Finish a coaster lap, ride a full park ride cycle, hit a carnival game's target, win Inferno, finish Slipstream with nine rings or hit half the notes on Pulse. In [Explore](https://mmoritz2.github.io/coasterland-vr/?ride=explore), follow the three golden tickets down the midway to earn the walking stamp. Under the Inferno sign, press **E**, tap the prompt or pull a trigger to enter the race.
 
 The VR menu marks completed attractions with checkmarks. This browser saves stamps, tickets, race wins and the fastest finish when local storage is available.
 
@@ -75,7 +83,7 @@ Fright Night starts on for new visitors. It adds a blood moon, bat swarms, pumpk
 
 1. Open the [game](https://mmoritz2.github.io/coasterland-vr/) in a WebXR browser such as Meta Quest Browser.
 2. Sit down facing forward, select a ride and press **Enter VR**. Accept the browser's immersive session prompt if it appears.
-3. Squeeze the grip to pause and open the park menu. The trigger launches and boosts in Slipstream, boosts in Inferno, plays the drums in Pulse, controls the four storm rides and opens the menu on the other rides. Aim at an option and pull the trigger again to select. Squeeze the grip to resume. Choose **Leave VR** to return to the browser.
+3. Squeeze the grip to pause and open the park menu. The trigger launches and boosts in Slipstream, boosts in Inferno, plays the drums in Pulse, controls the five storm rides and opens the menu on the other rides. Aim at an option and pull the trigger again to select. Squeeze the grip to resume. Choose **Leave VR** to return to the browser.
 
 ### In the headset
 
@@ -101,6 +109,7 @@ The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The 
 
 | Coaster | Highlight |
 | --- | --- |
+| Dreadfall | A 4,000 m plunge, a 2,800 m backwards drop and two loops in each direction |
 | Rift | Choose a tunnel or roll on a 2,400 m dive into a vertical loop |
 | Howl | Charge a reverse launch, hang above the ocean and dive into two loops |
 | Pulse | Drum in time with a neon roller coaster to build a multiplier and earn medals |
@@ -175,14 +184,14 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-The tests write screenshots to `output/`. They exercise Skyfire gestures, music and display settings, the four storm rides, route selection, controller gestures and saved scores, the Pulse charts, hand strokes, trigger hits and music pause, the Inferno and Slipstream races, hand and stick steering, slow motion, passport saves, complete coaster circuits, ghost hunting, both park modes, each carnival game, walk-up entry, replays, camera modes and emulated headset input for seats, Star Run, throwing, teleportation and recentering. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
+The tests write screenshots to `output/`. They exercise Skyfire gestures, music and display settings, the five storm rides, route selection, controller gestures and saved scores, the Pulse charts, hand strokes, trigger hits and music pause, the Inferno and Slipstream races, hand and stick steering, slow motion, passport saves, complete coaster circuits, ghost hunting, both park modes, each carnival game, walk-up entry, replays, camera modes and emulated headset input for seats, Star Run, throwing, teleportation and recentering. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
 
 ## Assets
 
 - Three.js r180, cannon-es 0.20.0, Inter and Anton are served locally. See their licenses in [assets](assets/).
 - The guest models use [MakeHuman and MPFB body geometry and rig data](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md#c-the-license-for-the-bundled-assets) and [CC0 system outfits, footwear, hair and hats packaged by HumanForge](https://github.com/abdulrehman043/humanforge/blob/main/LICENSE.ASSETS.md). The game fits these assets to 12 dressed characters, each with three mesh resolutions, and applies 24 original portraits. The baked models and clothing textures are in `assets/visitors.bin` and `assets/wardrobe.webp`.
 - [Alps Field](https://polyhaven.com/a/alps_field) by Andreas Mischok and [Grass Path 2](https://polyhaven.com/a/grass_path_2) from Poly Haven are CC0.
-- The four storm ride posters, volcanic panorama and creature face textures were generated for this game. The tracks, animated creatures, ocean and sound effects run in real time.
+- The five storm ride posters, volcanic panorama and creature face textures were generated for this game. The tracks, animated creatures, ocean and sound effects run in real time.
 - The two synchronized layers of Night Flight, [melody](assets/night-flight.mp3) and [rhythm](assets/night-drive.mp3), were synthesized for Coasterland. The fireworks and launch sequence use procedural particles.
 - The original Pulse soundtrack, **Neon Tide**, was synthesized for this game. The city uses procedural façades and a generated planetary panorama.
 - The promotional art, tropical sky and cliff textures, volcanic panorama and basalt texture, moonlit mountain panorama, Stratos skies, pine cutout, prize shelves, guest portraits, concession interiors and carousel frieze were generated for Coasterland. The fountain, music-box tune and Fright Night sounds are synthesized in Web Audio.

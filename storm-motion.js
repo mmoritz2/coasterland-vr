@@ -46,6 +46,17 @@ export const stormCards = [
     theme: 'night',
     mode: 'Giant pendulum',
   },
+  {
+    key: 'dreadfall',
+    name: 'Dreadfall',
+    sub: '4,000 m • Reverse loops',
+    drop: 4000,
+    length: 174,
+    rail: true,
+    tint: 0xff262d,
+    theme: 'night',
+    mode: 'Double rollback',
+  },
 ].map((c) => ({ ...c, kind: 'storm' }))
 
 // Hermite travel law with a speed at either end. Stalls, launches and
@@ -60,7 +71,7 @@ function distance(t, keys) {
   }
   return keys.at(-1)[1]
 }
-export function stormTrack(rift, side = 1) {
+export function stormTrack(rift, side = 1, dread = false) {
   // Start on the lip, pitch into a near-vertical drop and pull out
   // gradually. The two Rift exits are separated by a basalt ridge.
   const h = rift ? 2416 : 1116,
@@ -76,6 +87,72 @@ export function stormTrack(rift, side = 1) {
   function bez(a, b, c, d, n) {
     const curve = new T.CubicBezierCurve3(v(...a), v(...b), v(...c), v(...d))
     for (let j = points.length ? 1 : 0; j <= n; j++) add(curve.getPoint(j / n))
+  }
+  // A single rail all the way to the dead end. Returning through the same
+  // frames in reverse keeps the rider facing up the spike during the fall.
+  if (dread) {
+    bez([0, 4056, 92], [0, 4056, 45], [0, 4056, 2], [0, 4016, 0], 110)
+    const lip = length
+    bez([0, 4016, 0], [0, 3100, -46], [-88, 1950, -64], [-88, 1316, -260], 900)
+    bez([-88, 1316, -260], [-88, 545, -498], [-88, 16, -1020], [-88, 16, -1700], 825)
+    const valley = length
+    bez([-88, 16, -1700], [-88, 16, -1920], [-88, 16, -2140], [-88, 16, -2380], 220)
+    const first = length
+    loop(-88, -2380, 259, 1)
+    const apexExit = length
+    bez([-39, 16, -2402], [-39, 16, -2650], [50, 16, -2920], [50, 16, -3170], 300)
+    const second = length
+    loop(50, -3170, 199, -1)
+    const exit = length
+    bez([1, 16, -3192], [1, 16, -3892], [1, 452, -4450], [1, 1330, -4590], 800)
+    bez([1, 1330, -4590], [1, 1920, -4684], [1, 2420, -4730], [1, 2816, -4750], 590)
+    const keys = [
+      [0, 0],
+      [4, lip - 24, 20],
+      [6.7, lip - 3.6],
+      [7.45, lip - 3.6],
+      [8.3, lip],
+      [12, lip],
+      [28, lip + 1240, 155],
+      [45, valley, 201],
+      [49, first, 146],
+      [56, (first + apexExit) / 2, 72],
+      [63, apexExit, 146],
+      [68, second, 134],
+      [74, (second + exit) / 2, 70],
+      [80, exit, 142],
+      [88, exit + 1480, 202],
+      [109, length],
+      [115, length],
+      [136, exit + 1480, -204],
+      [144, exit, -145],
+      [149, (second + exit) / 2, -88],
+      [154, second, -147],
+      [159, apexExit, -149],
+      [164, (first + apexExit) / 2, -104],
+      [169, first, -152],
+      [174, valley + 216],
+    ]
+    return {
+      length,
+      lip,
+      split: -500,
+      valley,
+      first,
+      apexExit,
+      second,
+      exit,
+      travel: (t) => distance(t, keys),
+      frame(d, comfort) {
+        const pose = baseFrame(d)
+        const bank = -0.65 * Math.sin(tau * clamp((d - apexExit) / (second - apexExit), 0, 1))
+        const twist = 0.41 * Math.sin(tau * ease(d, lip + 180, valley - 480))
+        pose.q.multiply(
+          new T.Quaternion().setFromAxisAngle(v(0, 0, 1), (bank + twist) * (comfort ? 0.22 : 1)),
+        )
+        return pose
+      },
+    }
   }
   bez([0, h + 27, 103], [0, h + 27, 42], [0, h + 27, 5], [0, h, 0], 90)
   const lip = length
@@ -127,7 +204,7 @@ export function stormTrack(rift, side = 1) {
     }
     return points[lo].clone().lerp(points[hi], (d - arc[lo]) / (arc[hi] - arc[lo]))
   }
-  function frame(d, comfort = false) {
+  function baseFrame(d) {
     const p = center(d)
     const f = center(d + 3)
       .sub(center(d - 3))
@@ -135,6 +212,10 @@ export function stormTrack(rift, side = 1) {
     const x = v(1, 0, 0).addScaledVector(f, -f.x).normalize()
     const up = v().crossVectors(x, f)
     const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, up, f.negate()))
+    return { p, q }
+  }
+  function frame(d, comfort = false) {
+    const { p, q } = baseFrame(d)
     const bank = -0.54 * Math.sin(tau * clamp((d - apexExit) / (second - apexExit), 0, 1))
     const roll = rift && side === 1 ? tau * ease(d, split + 460, valley - 330) : 0
     q.multiply(new T.Quaternion().setFromAxisAngle(v(0, 0, 1), comfort ? bank * 0.26 : bank + roll))

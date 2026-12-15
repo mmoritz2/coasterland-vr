@@ -1,6 +1,6 @@
 import * as T from './assets/three.module.min.js'
 import { label } from './models.js'
-import { coasterOrder, parkOrder } from './selector.js?v=skyfire'
+import { coasterOrder, parkOrder } from './selector.js?v=dread'
 
 const W = 1560,
   H = 1050,
@@ -35,7 +35,8 @@ export function createPanel(parent, camera, list, status) {
         pictures[i] = image
         if (mesh.visible && cards[tab]?.includes(i)) draw()
       }
-      image.src = 'assets/' + (a.key || a.ref?.key || 'park' + i) + '.webp'
+      image.src =
+        'assets/' + (a.key || a.ref?.key || 'park' + i) + '.webp' + (a.key === 'kraken' ? '?v=dread' : '')
     }
   }
   function draw() {

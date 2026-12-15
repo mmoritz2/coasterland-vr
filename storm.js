@@ -1,17 +1,40 @@
 import * as T from './assets/three.module.min.js'
 import { V, group, mesh, box, label, iron } from './models.js'
-import { stormTrack, stormPose } from './storm-motion.js'
-import { stormWorld, car, lit } from './storm-world.js?v=skyfire'
-import { haunting } from './storm-haunt.js?v=skyfire'
+import { stormTrack, stormPose } from './storm-motion.js?v=dread'
+import { stormWorld, car, lit } from './storm-world.js?v=dread'
+import { haunting } from './storm-haunt.js?v=dread'
 
 const island = 17200
 const waves = {
+  dreadfall: [0.9, 16, 25, 34, 49, 64, 75, 86, 96, 121, 131, 140, 152, 165.5],
   rift: [1.2, 16, 27, 39, 53],
   howl: [7, 15, 21, 32, 43, 55, 65],
   blackout: [7.5, 24.8, 31.2, 40.4],
   kraken: [4, 14, 24, 34, 44, 54],
 }
 const cues = {
+  dreadfall: [
+    [0, 'Dispatch', 'start'],
+    [6.7, 'Hold', 'latch'],
+    [7.45, 'Brake slip', 'snap'],
+    [8.3, 'On the brink', 'latch'],
+    [12, '4,000 m dive', 'release'],
+    [23, 'Cloud break', 'thunder'],
+    [39.4, 'The throat', 'pass'],
+    [45, 'Sea skim', 'nitro'],
+    [49, 'First loop', 'tension'],
+    [63, 'Banked sweep', 'pass'],
+    [68, 'Second loop', 'tension'],
+    [80, 'Spike launch', 'catapult'],
+    [97, 'Last climb', 'thunder'],
+    [109, 'Dead end', 'latch'],
+    [115, 'Backwards drop', 'reverse'],
+    [133, 'Falling blind', 'pass'],
+    [144, 'Reverse loop 1', 'nitro'],
+    [154, 'Backwards sweep', 'pass'],
+    [159, 'Reverse loop 2', 'tension'],
+    [169, 'Magnetic brakes', 'brake'],
+  ],
   rift: [
     [0, 'Dispatch', 'start'],
     [6.9, 'On the edge', 'latch'],
@@ -103,15 +126,20 @@ function aimed(pose, pivot, target) {
 }
 export function createStorm(scene, card, fx, pulse) {
   const { key, length } = card,
+    dread = key === 'dreadfall',
     rift = key === 'rift',
     howl = key === 'howl',
     tower = key === 'blackout'
   const root = group(scene, island),
     seat = group(root)
-  const tracks = rift ? [stormTrack(true, -1), stormTrack(true, 1)] : howl ? [stormTrack(false)] : []
+  const tracks = rift
+    ? [stormTrack(true, -1), stormTrack(true, 1)]
+    : howl || dread
+      ? [stormTrack(false, 1, dread)]
+      : []
   const world = stormWorld(root, card, tracks)
   car(seat, card)
-  const haunt = haunting(seat, root, card),
+  const haunt = haunting(seat, root, card, tracks[0]),
     panel = display(seat, card)
   const storage = 'coasterland.storm.' + key
   const events = waves[key]
@@ -149,7 +177,7 @@ export function createStorm(scene, card, fx, pulse) {
     lowest = Infinity
     stepNo = -1
     lastBeat = -1
-    control = { route: 0, charge: 0, next: -1, swing: [], release: null }
+    control = { route: 0, charge: 0, next: -1, swing: [], release: null, escape: null }
     encounters = events.map((start) => ({
       start,
       side: Math.random() < 0.5 ? -1 : 1,
@@ -184,6 +212,8 @@ export function createStorm(scene, card, fx, pulse) {
   }
   function choice() {
     if (done) return 'retry'
+    if (dread && time >= 8.3 && time < 12) return 'dive'
+    if (dread && time >= 109 && time < 115) return 'escape'
     if (rift && time >= 7 && time < 12) return 'fork'
     if (howl && time < 6 && control.charge < 8) return 'charge'
     if (tower && time >= 17 && time < 24) return 'release'
@@ -205,7 +235,18 @@ export function createStorm(scene, card, fx, pulse) {
       }
       return
     }
-    if (action === 'fork') {
+    if (action === 'dive') {
+      control.release = time
+      time = 12
+      score += 200
+      say('Brake released   +200')
+    } else if (action === 'escape') {
+      control.escape = time
+      const bonus = Math.round(100 + (time - 109) * 100)
+      score += bonus
+      time = 115
+      say('Escaped   +' + bonus, 2)
+    } else if (action === 'fork') {
       control.route = side
       control.release = time
       time = 12
@@ -283,11 +324,18 @@ export function createStorm(scene, card, fx, pulse) {
       fx(sound)
       pulse(sound === 'release' ? 0.63 : 0.23, sound === 'release' ? 235 : 69)
     }
-    if (['fork', 'release'].includes(choice()) || (howl && time >= 21 && time < 25)) {
-      const n = Math.floor(time * 1.7)
+    if (['fork', 'release', 'dive', 'escape'].includes(choice()) || (howl && time >= 21 && time < 25)) {
+      const n = Math.floor(time * 1.7 + (dread && time >= 109 ? (time - 109) ** 2 * 0.12 : 0))
       if (n !== lastBeat) {
         fx('heart')
         lastBeat = n
+      }
+    }
+    if (dread && scary && time >= 110 && !control.escape) {
+      if (time - dt < 110) fx('growl')
+      if (time >= 114.68 && time - dt < 114.68) {
+        fx('snap')
+        pulse(comfort ? 0.23 : 0.66, 208)
       }
     }
     updateTarget(dt, hands, camera, pivot)
@@ -320,6 +368,9 @@ export function createStorm(scene, card, fx, pulse) {
     const locked = !!target?.locked
     let prompt = card.name.toUpperCase() + '   /   ' + stage
     if (done) prompt = hits + ' of ' + events.length + '    •    ' + Math.round(peak * 3.6) + ' km/h'
+    else if (action === 'dive') prompt = (xr ? 'Trigger' : 'Tap') + ' to dive   ' + Math.ceil(12 - time)
+    else if (action === 'escape')
+      prompt = (xr ? 'Trigger' : 'Tap') + ' to escape   +' + Math.round(100 + (time - 109) * 100)
     else if (action === 'fork') prompt = 'L  Tunnel    /    R  Roll'
     else if (action === 'charge')
       prompt = 'Pull ' + sideName(control.next) + '   •   ' + control.charge + '/8'
@@ -350,6 +401,8 @@ export function createStorm(scene, card, fx, pulse) {
       next: control.next,
       boosts: control.swing.filter(Boolean).length,
       release: control.release,
+      escape: control.escape,
+      reverseLoops: dread ? Number(time >= 154) + Number(time >= 169) : 0,
       target: target && !target.missed && !target.cleared ? target.side : 0,
       locked,
       scary,
@@ -372,8 +425,8 @@ export function createStorm(scene, card, fx, pulse) {
     rig.position.copy(pose.p)
     rig.position.x += island
     rig.quaternion.copy(pose.q)
-    world(pose, time)
-    haunt(time, target, haunted, comfort, xr)
+    world(pose, time, comfort, speed)
+    haunt(time, target, haunted, comfort, xr, control.escape)
     if (time >= renderAt || done) {
       panel(state(), xr)
       renderAt = time + 0.067
@@ -390,7 +443,15 @@ export function createStorm(scene, card, fx, pulse) {
       return speed
     },
     get reverse() {
-      return howl && time < 21
+      return (howl && time < 21) || (dread && time >= 115 && !done)
+    },
+    get tunnel() {
+      return (
+        !!path() &&
+        (dread || (rift && control.route === -1)) &&
+        pose.d > path().valley - 975 &&
+        pose.d < path().valley - 405
+      )
     },
     get complete() {
       return done && hits >= 2

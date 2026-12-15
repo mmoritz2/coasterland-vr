@@ -155,6 +155,9 @@ const { chromium } = require('playwright'),
     await press('squeeze')
     await point('fright')
     await point('resume')
+    // The Resume button is above eye level. Park the pointing hand before
+    // the random left/right target so a right-hand raise cannot clear it.
+    await pose(0, 0)
     s = await at(55)
     assert.ok(!s.storm.scary && s.storm.target)
     await snap('krakenCalm')

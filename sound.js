@@ -197,6 +197,30 @@ export function createSound() {
   function fx(event, pan = 0, strength = 1) {
     const k = 0.94 + Math.random() * 0.12
     switch (event) {
+      case 'snap':
+        for (const s of [-1, 1]) {
+          const delay = s < 0 ? 0 : 0.042
+          hiss(1740, 1, 0.25, 0.13, s, delay)
+          tone(264, 0.07, 0.32, s, delay, 56)
+          tone(973, 0.018, 0.45, s, delay, 742)
+        }
+        break
+      case 'thunder':
+        for (const s of [-1, 1]) {
+          hiss(1300, 0.6, 0.18, 0.35, s, s < 0 ? 0 : 0.17)
+          hiss(191, 1.4, 0.53, 2.9, -s, s < 0 ? 0.25 : 0.39)
+          tone(82 + s * 3, 0.055, 2.6, s, 0.21, 27)
+        }
+        break
+      case 'growl':
+        for (const s of [-1, 1]) {
+          hiss(270, 2.2, 0.43, 3.4, s * 0.55)
+          for (let i = 0; i < 8; i++) {
+            const f = (61 + s * 2.1) * (1 + (i % 3))
+            tone(f, 0.043, 1.19, s, i * 0.43, f * (0.65 + 0.12 * i))
+          }
+        }
+        break
       case 'comet':
         hiss(1750, 1.2, 0.073 * strength, 0.75, pan)
         tone(530 * k, 0.021 * strength, 0.62, pan, 0, 1130)
@@ -551,7 +575,8 @@ export function createSound() {
       dist = 0
       prev = state
     }
-    const speed = walk || a.kind === 'game' ? 0 : (a.storm ? Math.min(92, v) : v) * Math.sqrt(rate)
+    const track = !!c || a.rail
+    const speed = walk || a.kind === 'game' ? 0 : (a.storm ? Math.min(114, v * 0.51) : v) * Math.sqrt(rate)
     // Wind comes from the direction of travel. On a wing, the wheels are inboard.
     // Project both onto the listener's right ear as the player turns or banks.
     const airPan = frontPan * (a.storm?.reverse || c?.backwards || state === 'reverse' ? -1 : 1)
@@ -594,7 +619,7 @@ export function createSound() {
     lastRing = ring
     const fast = Math.min(speed / 36, 1.28),
       lift = state === 'lift',
-      tunnel = state === 'tunnel',
+      tunnel = state === 'tunnel' || a.storm?.tunnel,
       quiet = state === 'air' || state === 'stall'
     const motorOn =
       !!a.flight ||
@@ -617,18 +642,27 @@ export function createSound() {
       210 + fast * (tunnel ? 510 : 1600) + (c?.summit ? Math.max(0, speed - 48) * 10 : 0),
     )
     target(bearings.f.frequency, 59 + speed * (tunnel ? 1.3 : 2.3))
-    target(bearings.g.gain, quiet ? 0.035 : c ? Math.min(1, speed / 20) * 0.64 : motorOn ? 0.37 : 0.036)
-    target(friction.g.gain, c && state !== 'stall' ? fast * (0.055 + 0.013 * Math.sin(t * 9)) : 0.002)
+    target(
+      bearings.g.gain,
+      quiet ? 0.035 : track ? Math.min(1, speed / 20) * (tunnel ? 0.84 : 0.64) : motorOn ? 0.37 : 0.036,
+    )
+    target(friction.g.gain, track && state !== 'stall' ? fast * (0.055 + 0.013 * Math.sin(t * 9)) : 0.002)
     target(friction.f.frequency, 550 + fast * 1900)
     dist += v * dt
-    const interval = walk ? 1.58 : lift ? (c?.summit ? 11 : 1.56) : c?.summit ? 15 : 7.6
+    const interval = walk ? 1.58 : lift ? (c?.summit ? 11 : 1.56) : a.rail ? 21.2 : c?.summit ? 15 : 7.6
     if (dist > interval) {
       dist %= interval
       const pan = 0.32 * Math.sin(t * 4.1) + 0.61 * trackPan
       if (walk) fx('step', pan)
       else if (lift) fx('chain', pan)
-      else if (c && !quiet) {
+      else if (track && !quiet) {
         fx('track', pan, 0.4 + fast * 0.64)
+        // Rear bogie passes the same expansion joint after the wheelbase.
+        if (v > 3) {
+          const wait = Math.min(0.27, 1.84 / v)
+          tone(128 + fast * 21, 0.021 * fast, 0.125, -pan, wait, 63)
+          hiss(1160, 1.7, 0.058 * fast, 0.067, -pan, wait)
+        }
         if (tunnel) {
           tone(183, 0.043, 0.31, -pan, 0.066, 85)
           hiss(930, 2, 0.1, 0.19, -pan, 0.092)
@@ -654,6 +688,12 @@ export function createSound() {
     local('carousel', 55, 110, 1.12, 21, 0, carousel ? 12500 : 3200)
     local('spray', 71, 110, 0.155, 6.3, 0, 3100 + 235 * Math.sin(1.1 * t))
     local('water', 71, 110, 0.32, 7.5, 0, 880 + 75 * Math.cos(1.84 * t))
+    if (a.storm) {
+      const proximity = Math.max(0, 1 - eye.y / 91)
+      target(loops.water.g.gain, ambient * (0.085 + proximity * 0.36))
+      target(loops.spray.g.gain, ambient * (0.043 + proximity * fast * 0.21))
+      target(loops.spray.p.pan, 0.47 * airPan)
+    }
     local(
       'crowd',
       43,

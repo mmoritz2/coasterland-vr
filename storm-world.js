@@ -1,4 +1,5 @@
 import { stormTrim } from './cabins.js'
+import { brakeHouse, squall, structure, vapour } from './squall.js'
 import * as T from './assets/three.module.min.js'
 import {
   V,
@@ -17,7 +18,12 @@ import {
   tau,
 } from './models.js'
 export const lit = (color) => new T.MeshBasicMaterial({ color })
-const steel = lit(0x434557),
+const steel = new T.MeshStandardMaterial({
+    color: 0x697889,
+    roughness: 0.37,
+    metalness: 0.34,
+    emissive: 0x0c1017,
+  }),
   shadow = lit(0x161828),
   warn = lit(0xffb22e),
   ice = lit(0xb2f9ff)
@@ -25,19 +31,20 @@ const { clamp, smootherstep: ease } = T.MathUtils
 
 let sky, basalt
 function ocean(root, key) {
-  const night = key === 'howl' || key === 'kraken'
+  const night = key === 'howl' || key === 'kraken' || key === 'dreadfall'
   sky ??= photo('tempest')
-  sky.depthWrite = sky.fog = false
-  sky.side = T.BackSide
-  const dome = mesh(root, new T.SphereGeometry(5100, 70, 40), sky)
-  dome.rotation.y = night ? 0.02 : 3.04
-  dome.renderOrder = -110
   const time = { value: 0 }
+  // Intersect each eye ray with the sea rather than drawing a finite
+  // square of water. At the four-kilometre lip even the corners of a
+  // headset's field of view can be well beyond the camera's far plane.
   const sea = new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
     uniforms: {
       clouds: { value: sky.map },
+      noiseMap: { value: vapour() },
       time,
-      spin: { value: dome.rotation.y },
+      spin: { value: night ? 0.02 : 3.04 },
       cold: { value: night ? 1 : 0 },
     },
     vertexShader: `varying vec3 w;void main(){
@@ -45,26 +52,38 @@ function ocean(root, key) {
     gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
     }`,
     fragmentShader: `
-    varying vec3 w; uniform sampler2D clouds;uniform float spin,time,cold;
+    varying vec3 w; uniform sampler2D clouds,noiseMap;uniform float spin,time,cold;
+    vec3 skyColor(vec3 r){
+      vec2 uv=vec2(fract(.75-(atan(r.x,-r.z)+spin)*.159155),.5+asin(clamp(r.y,-1.,1.))*.31831);
+      return texture2D(clouds,uv).rgb;
+    }
     void main(){
       vec3 eye=normalize(w-cameraPosition);
-      vec2 p=w.xz*.046;
-      float d=distance(w,cameraPosition);
-      float chop=sin(p.x+time+.41*sin(p.y))*.038+.037*sin(p.y*4.3-time*1.7);
-      float detail=sin(33.*p.y+sin(p.x*9.)+2.1*time)+sin(7.*p.y-time+sin(p.x));
-      float wave=chop+(.025+.034*(1.-smoothstep(100.,1800.,d)))*detail;
-      vec3 r=reflect(eye,normalize(vec3(wave*.65,1.,wave)));
-      vec2 uv=vec2(fract(.75+(atan(r.x,-r.z)+spin)*.159155),.5+asin(clamp(r.y,-1.,1.))*.31831);
-      vec3 tint=texture2D(clouds,uv).rgb;
-      vec3 water=mix(vec3(.006,.041,.063),vec3(.002,.072,.092),cold)
-        +vec3(.06,.16,.17)*smoothstep(.079,.15,wave)*.49;
-      vec3 c=mix(water,tint,.16+.69*pow(1.-abs(eye.y),3.));
-      c=mix(c,mix(vec3(.26,.114,.11),vec3(.075,.149,.21),cold),.35*smoothstep(1800.,5200.,d));
+      vec3 c=skyColor(eye);
+      if(eye.y<-.006){
+        float d=cameraPosition.y/-eye.y;
+        vec2 p=(cameraPosition.xz+eye.xz*d)*vec2(.0013,.0042);
+        float detail=1.-smoothstep(135.,1300.,d);
+        float gust=texture2D(noiseMap,p*.17+vec2(-time*.001,0.)).r-.5;
+        float chop=texture2D(noiseMap,p+vec2(gust*.007,time*.006)).r-.5;
+        float ripple=texture2D(noiseMap,3.7*p-vec2(.013*time,0.)).r-.5;
+        float wave=.13*gust+(.08+.09*detail)*chop+.085*ripple*detail;
+        vec3 r=reflect(eye,normalize(vec3(.22*gust-.09*chop,1.,wave)));
+        vec3 water=mix(vec3(.006,.041,.063),vec3(.002,.061,.085),cold);
+        water+=vec3(.21,.31,.35)*smoothstep(.073,.15,wave);
+        vec3 surf=mix(water,skyColor(r),.16+.69*pow(1.-abs(eye.y),3.));
+        vec3 mist=mix(vec3(.27,.113,.108),vec3(.074,.145,.204),cold);
+        surf=mix(surf,mist,.82*smoothstep(1700.,9400.,d));
+        c=mix(c,surf,smoothstep(.006,.085,-eye.y));
+      }
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`,
   })
-  const water = mesh(root, new T.PlaneGeometry(11300, 11300), sea)
+  const dome = mesh(root, new T.SphereGeometry(5100, 56, 32), sea)
+  dome.renderOrder = -110
+  const water = mesh(root, new T.PlaneGeometry(12300, 12300), new T.MeshBasicMaterial({ colorWrite: false }))
+  water.renderOrder = -109
   water.rotation.x = -Math.PI / 2
   let seed = 734
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
@@ -84,7 +103,7 @@ function ocean(root, key) {
     const w = 91 + rand() * 223,
       h = 125 + rand() ** 2 * 765
     const x = (i % 2 ? 1 : -1) * (w * 1.45 + 370 + rand() * 1520)
-    const z = 680 - rand() * 4700
+    const z = 680 - rand() * (key === 'dreadfall' ? 6800 : 4700)
     m.makeRotationY(rand() * tau)
       .scale(V(w, h, w))
       .setPosition(x, h * 0.38, z)
@@ -100,7 +119,7 @@ function ocean(root, key) {
       h = w * (0.55 + rand() * 1.4)
     const x = (i % 2 ? 1 : -1) * (w * 1.6 + 60 + rand() * 340)
     const z = 700 - rand() * (key === 'kraken' || key === 'blackout' ? 1550 : 3250)
-    const hidden = (key === 'rift' || key === 'howl') && z < -200
+    const hidden = (key === 'rift' || key === 'howl' || key === 'dreadfall') && z < -200
     if (hidden) m.makeScale(0.01, 0.01, 0.01).setPosition(x, -40, z)
     else m.makeScale(w, h, w).setPosition(x, h * 0.3, z)
     reefs.setMatrixAt(i, m)
@@ -122,10 +141,16 @@ function ocean(root, key) {
 function linework(root, track, side, hanging) {
   const sections = []
   const { valley, split, apexExit, length } = track
-  const glow = lit(side < 0 ? 0xff5024 : 0x39ebff)
+  const dread = !!track.first
+  const glow = lit(dread ? 0xff3236 : side < 0 ? 0xff5024 : 0x39ebff)
   const level = hanging ? 1.52 : -1.52
   const painted = lit(hanging ? 0x60bddd : 0xb76645)
-  const rail = lit(hanging ? 0x467495 : 0x963b2b)
+  const rail = new T.MeshStandardMaterial({
+    color: hanging ? 0x4cb3d5 : dread ? 0xd52238 : 0xb23a24,
+    metalness: 0.33,
+    roughness: 0.21,
+    emissive: hanging ? 0x0a202b : 0x2e0a05,
+  })
   const start = side > 0 && !hanging ? split : 0
   for (let low = start; low < length; low += 440) {
     const g = group(root),
@@ -168,8 +193,19 @@ function linework(root, track, side, hanging) {
       support.position.copy(p)
       support.quaternion.copy(q)
       box(support, steel, 0, level * 1.103, 0, 2.09, 0.17, 0.34)
+      for (const s of [-1, 1]) {
+        box(support, rail, s * 0.48, level * 1.152, 0, 1.04, 0.124, 0.244).rotation.z =
+          -s * Math.sign(level) * 0.36
+        if (j % 8 === 0) box(support, warn, s * 1.004, level * 1.103, 0, 0.135, 0.195, 0.355)
+      }
       const tunnel = side < 0 && d > valley - 975 && d < valley - 405
-      if (tunnel || (j % 24 === 0 && (d < split - 80 || d > split + 440))) {
+      if (
+        tunnel ||
+        (d > track.lip + 25 &&
+          j % 24 === 0 &&
+          (d < split - 80 || d > split + 440) &&
+          (!dread || d < valley || d > track.exit + 340))
+      ) {
         if (tunnel) {
           const wall = mesh(support, new T.CylinderGeometry(8.5, 8.5, 5.87, 18, 1, true), wallLining)
           wall.rotation.x = Math.PI / 2
@@ -189,7 +225,11 @@ function linework(root, track, side, hanging) {
           for (const s of [-1, 1]) box(support, steel, s * 12, -4.07, 0, 0.56, 8.4, 0.69)
         }
       }
-      if (j % 22 === 0 && d > apexExit + 50 && (d < track.second - 40 || d > track.exit + 35)) {
+      if (
+        j % 22 === 0 &&
+        d > apexExit + 50 &&
+        (d < track.second - 40 || (d > track.exit + 35 && (!dread || d < track.exit + 1580)))
+      ) {
         const xx = p.x + (hanging ? 4 : 0)
         drum(g, steel, xx, (p.y - 1) * 0.5, p.z, 0.61, p.y + (hanging ? 4 : -2.5), 1.14, 8)
         if (hanging) box(g, steel, p.x + 2, p.y + 2.23, p.z, 5, 0.79, 0.85)
@@ -200,7 +240,7 @@ function linework(root, track, side, hanging) {
   }
   // Numbered gantries are at physical elevations on each descent.
   const signs = []
-  for (let altitude = hanging ? 1000 : 2400; altitude >= 200; altitude -= 200) {
+  for (let altitude = dread ? 3800 : hanging ? 1000 : 2400; altitude >= 200; altitude -= 200) {
     let a = track.lip,
       b = valley
     for (let i = 0; i < 20; i++) {
@@ -228,6 +268,20 @@ function linework(root, track, side, hanging) {
     box(marker, steel, 0, 8.4, 0, 23, 0.62, 0.67)
     signs.push([marker, a])
   }
+  // See the complete silhouette even from the top of the spike. Thick,
+  // low-detail distant spines replace the near rail and ladder meshes.
+  const distant = group(root)
+  for (let d = start; d < length; d += 28) {
+    const a = track.frame(d),
+      b = track.frame(Math.min(length, d + 28))
+    const under = ({ p, q }) =>
+      V(0, level * 1.24, 0)
+        .applyQuaternion(q)
+        .add(p)
+        .toArray()
+    rod(distant, steel, under(a), under(b), 0.218, 0.218, 5)
+  }
+  weld(distant)
   return (d) => {
     for (const [g, z] of signs) g.visible = Math.abs(z - d) < 450
     for (const [g, lo, hi] of sections) g.visible = d >= lo - 880 && d <= hi + 1220
@@ -297,12 +351,24 @@ function pendulum(root) {
 export function stormWorld(root, card, tracks) {
   const { key } = card
   const sea = ocean(root, key)
+  const weather = squall(root, card)
+  const brake = key === 'dreadfall' || key === 'rift' ? brakeHouse(root, tracks[0], card) : null
   const lines = tracks.map((track, i) => linework(root, track, key === 'howl' || i ? 1 : -1, key === 'howl'))
+  const plants = tracks.map((track, i) => structure(root, track, card, i === 0))
   const lift = key === 'blackout' ? tower(root) : null
   const arm = key === 'kraken' ? pendulum(root) : null
-  return (pose, t) => {
+  return (pose, t, comfort) => {
     sea(pose.p, t)
+    const track = tracks[0]
+    const covered =
+      track &&
+      (key === 'dreadfall' || (key === 'rift' && pose.p.x < 0)) &&
+      pose.d > track.valley - 975 &&
+      pose.d < track.valley - 405
+    weather(pose.p, t, comfort, covered || (key === 'blackout' && t < 7))
+    brake?.(pose.d, t)
     lines.forEach((draw) => draw(pose.d))
+    plants.forEach((draw) => draw(pose.p, t))
     lift?.(t, pose.p.y)
     arm?.(pose.angle)
   }
@@ -314,7 +380,7 @@ export function car(seat, card) {
   const hanging = card.key === 'howl'
   box(chassis, leather, 0, -0.71, 0.08, 0.78, 0.134, 0.74)
   box(chassis, iron, 0, -0.1, 0.32, 0.72, 1.19, 0.11)
-  if (card.key === 'rift') box(chassis, iron, 0, -1.04, -0.29, 1.3, 0.28, 1.68)
+  if (card.key === 'rift' || card.key === 'dreadfall') box(chassis, iron, 0, -1.04, -0.29, 1.3, 0.28, 1.68)
   for (const s of [-1, 1]) {
     const x = s * 0.426
     box(chassis, steel, x, -0.51, -0.23, 0.192, 0.22, 1.04)

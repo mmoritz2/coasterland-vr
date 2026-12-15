@@ -1,4 +1,4 @@
-import { stormCards } from './storm-motion.js'
+import { stormCards } from './storm-motion.js?v=dread'
 import { record } from './midway.js?v=skyfire'
 const $ = (id) => document.getElementById(id)
 const paths = {
@@ -53,7 +53,7 @@ const data = [
   ['Rhythm coaster', 'Extreme', 5, 'night'],
   ...stormCards.map((c) => [c.mode, 'Extreme', 5, c.theme]),
 ]
-export const coasterOrder = [0, 26, 27, 25, 23, 22, 21, 19, 20, 14, 15, 1, 2, 3, 4]
+export const coasterOrder = [0, 30, 26, 27, 25, 23, 22, 21, 19, 20, 14, 15, 1, 2, 3, 4]
 export const parkOrder = [24, 28, 29, 7, 16, 17, 18, 5, 6, 8]
 const story = [
   'Race through the pines and dive under the track.',
@@ -86,6 +86,7 @@ const story = [
   'Alternate left and right eight times to charge the launch.',
   'Wait out the false drop, then release the cage yourself.',
   'Boost at the bottom of each swing to go over the top.',
+  'Dive 4,000 m. Drop backwards through both loops.',
 ]
 const parkHighlights = {
   7: ['height', 'Drops', 2],
@@ -135,7 +136,7 @@ export function setupSelector(list, start, vr, light, passport) {
     (i === 0 && document.body.classList.contains('fright')
       ? 'fright'
       : list[i].key || list[i].ref?.key || 'park' + (i === 9 ? 5 : i)) +
-    '.webp)'
+    (i === 29 ? '.webp?v=dread)' : '.webp)')
   const changeLight = () =>
     light(
       $('lighting').value === 'auto' ? data[selected][3] : $('lighting').value,
@@ -155,9 +156,12 @@ export function setupSelector(list, start, vr, light, passport) {
     $('passportButton').title = 'Park passport · ' + passport.count() + ' stamps'
     $('fright').hidden = a.kind === 'rhythm'
     const show = $('skyfire').checked && !a.rhythm && !a.flight && a.kind !== 'game'
-    $('vrQuick').textContent = show
-      ? 'Raise both hands for fireworks · Grip for menu'
-      : 'Grip for menu · Hold A or X for slow motion'
+    $('vrQuick').textContent =
+      a.key === 'dreadfall'
+        ? 'Trigger to dive or escape · Grip for menu'
+        : show
+          ? 'Raise both hands for fireworks · Grip for menu'
+          : 'Grip for menu · Hold A or X for slow motion'
     $('brief').textContent = i === 0 && show ? 'Race through the sparks and dive into the pines.' : story[i]
     $('embers').hidden = a.kind === 'flight' || a.kind === 'rhythm'
     $('name').textContent = a.name
@@ -199,7 +203,9 @@ export function setupSelector(list, start, vr, light, passport) {
             'm',
           ) +
           stat('clock', 'Up to', a.length, 'sec') +
-          stat('loop', a.rail ? 'Coaster' : 'Ride', 'VR')
+          (a.key === 'dreadfall'
+            ? stat('loop', 'Inversions', 4)
+            : stat('loop', a.rail ? 'Coaster' : 'Ride', 'VR'))
         : a.kind === 'rhythm'
           ? stat('loop', 'Tempo', 128, 'BPM') +
             stat('height', 'Drop', 185, 'm') +

@@ -1,8 +1,9 @@
 import { dispatch, midwayLights } from './marquee.js'
 import { cabin, runway, glove } from './cabins.js'
+import { railEquipment } from './machinery.js'
 import { skyfire } from './skyfire.js'
-import { stormCards } from './storm-motion.js'
-import { createStorm } from './storm.js?v=skyfire'
+import { stormCards } from './storm-motion.js?v=dread'
+import { createStorm } from './storm.js?v=dread'
 import { createPulse } from './pulse.js'
 import { createFlight } from './slipstream.js'
 import { buildDistrict, shops } from './district.js?v=skyfire'
@@ -14,19 +15,19 @@ import { buildEclipse, swingLaunch } from './eclipse.js'
 import { parkPassport } from './passport.js?v=skyfire'
 import { infernoTrack, raceController, buildCaldera, racingShell } from './inferno.js'
 import { buildStratos } from './stratos.js'
-import { createPanel, seats } from './vr-panel.js?v=skyfire'
+import { createPanel, seats } from './vr-panel.js?v=dread'
 import { createOnboard, handset } from './vr-ride.js?v=skyfire'
 import { wingSeat, wingOffset } from './vr-wing.js'
 import { createRush } from './vr-rush.js?v=storm'
 import { paving, promenade } from './promenade.js'
 import { games } from './booths.js'
 import { buildMidway } from './midway.js?v=skyfire'
-import { createSound } from './sound.js?v=skyfire'
+import { createSound } from './sound.js?v=dread'
 import { buildRides } from './attractions.js'
 import * as THREE from './assets/three.module.min.js'
 import { alpineValley, batch } from './landscape.js?v=skyfire'
 import { newTracks } from './rides.js'
-import { setupSelector, icon } from './selector.js?v=skyfire'
+import { setupSelector, icon } from './selector.js?v=dread'
 const $ = (id) => document.getElementById(id)
 const G = 9.81
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
@@ -1861,6 +1862,7 @@ const nearby = () => passport.near(walkPos) || midway.nearby(walkPos)
 const stationShow = dispatch(scene)
 const interior = cabin(rig)
 const railLights = runway(scene)
+const equipment = railEquipment(scene)
 const displayShow = skyfire(scene, effect, pulse)
 let requestedShow = false
 function showPreferences() {
@@ -1959,8 +1961,8 @@ function ridePulse(a, speed, lift, dt) {
   if (state === 'lift' && speed > 1) {
     pulse(0.12, 27)
     nextPulse = Math.max(0.16, 1.56 / speed)
-  } else if ((c || a.motion) && speed > 8) {
-    const load = c ? c.loadAt(row) : hudG
+  } else if ((c || a.motion || a.storm) && speed > 8) {
+    const load = c ? c.loadAt(row) : a.storm ? 1 : hudG
     const pressure = Math.min(0.28, 0.032 + speed * 0.0017 + Math.abs(load - 1) * 0.027)
     for (const h of hands) {
       if (!h.source) continue
@@ -2243,6 +2245,7 @@ function beginVRRide() {
   lastNear = null
   if (cur().storm) {
     const tips = {
+      dreadfall: 'Trigger to dive or escape',
       rift: 'Aim or look + trigger',
       howl: 'Alternate triggers • Left first',
       blackout: 'Trigger releases the cable',
@@ -2529,6 +2532,7 @@ function tick(step) {
   interior(a.ref, inSeat && !(inXR && vr.wing))
   const night = haunted || $('lighting').value === 'night'
   railLights(a.ref, t, night)
+  equipment(a.ref, inSeat)
   stationShow(a.ref, t, night, $('skyfire').checked, comfort)
   walkway(night)
   if (!inXR) onboard.update(a, hands, step === 0 ? 0.12 : dt, inSeat, false, 0, 0)
@@ -2553,7 +2557,7 @@ function tick(step) {
   }
   valley.altitude(offshore, eye.y)
   if (a.storm) {
-    scene.fog.color.set(a.key === 'howl' || a.key === 'kraken' ? 0x3a5a78 : 0x764855)
+    scene.fog.color.set(a.theme === 'night' ? 0x3a5a78 : 0x764855)
     scene.fog.density = 0.00055 - 0.00033 * THREE.MathUtils.smoothstep(rig.position.y, 140, 1880)
   } else if (a.rhythm) {
     scene.fog.color.set(0x733974)
