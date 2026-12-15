@@ -55,7 +55,7 @@ export function wildlife(scene){
   return (w,p,t,light)=>{
     n=0
     const rx=Math.floor(p.x/16),rz=Math.floor(p.z/16)
-    for(let i=rx-2;i<=rx+2;i++)for(let j=rz-2;j<=rz+2;j++){
+    if(light>.23)for(let i=rx-2;i<=rx+2;i++)for(let j=rz-2;j<=rz+2;j++){
       const f=rand(i,j,w.seed)
       const a=i*16+Math.floor(3+f*10),b=j*16+Math.floor(3+rand(j,i,44)*10)
       const special=i===0&&j===-1
@@ -86,7 +86,7 @@ export function wildlife(scene){
         part(0,0,0,1,.72,1,0xd0e2e7)
       }
     }
-    for(let i=0;i<24;i++){
+    if(light>.21)for(let i=0;i<24;i++){
       const x=rx*16+Math.floor(30*rand(i,83)-7),z=rz*16+Math.floor(30*rand(i,61)-7)
       const y=w.height(x,z)
       if(w.at(x,y,z)!==1)continue

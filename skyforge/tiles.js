@@ -1,19 +1,50 @@
 import {blocks,rand} from './land.js'
 import * as T from '../assets/three.module.min.js'
 
-// The same original 16-pixel tiles are used in-world and in the inventory.
+import {gearIcon} from './gear.js'
+// Decode the terrain atlas into a shared GPU texture. Procedural tiles keep
+// the game playable even when the high resolution image cannot load.
 export const atlas=document.createElement('canvas')
 atlas.width=128;atlas.height=96
 const ctx=atlas.getContext('2d')
 const paint=(c,x,y,w=1,h=1)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
-export const tile=(b,face)=>b===1?(face===2?1:face===3?2:32):b===4&&(face===2||face===3)?33:b
-for(let i=1;i<=39;i++){
+export const tile=(b,face)=>b>=32?b+8:b===1?(face===2?1:face===3?2:32):b===4&&(face===2||face===3)?33:b
+for(let i=1;i<=47;i++){
   ctx.save()
   ctx.translate(i%8*16,(i>>3)*16)
   ctx.beginPath();ctx.rect(0,0,16,16);ctx.clip()
   const r=(x,y)=>rand(x,y,i)
   const tone=(n)=>n>0?'rgba(255,254,203,'+n+')':'rgba(18,16,43,'+-n+')'
-  if(i>=34){
+  if(i>=40){
+    const base=[5,17,14,8,30,4,27,14][i-40]
+    ctx.drawImage(atlas,base%8*16,(base>>3)*16,16,16,0,0,16,16)
+    const ink='#392731',gold='#ffd674',hot='#ff8023',cyan='#72fff7'
+    paint('#31263899',0,0,16,16)
+    for(let k of [0,14]){
+      paint(ink,k,0,2,16);paint(ink,0,k,16,2)
+      paint(gold,k,k,2,2);paint(gold,14-k,k,2,2)
+    }
+    if(i===40){
+      paint('#deb06f',2,2,12,12)
+      for(let k=4;k<=12;k+=4){paint('#8e5429',k,2,1,12);paint('#8e5429',2,k,12)}
+    }
+    if(i===41||i===43){
+      paint('#140f21',2,3,12,10);paint(hot,3,7,10,5)
+      for(let j of [3,7,10]){paint(hot,j,5,2,6);paint(gold,j,8,2,3)}
+      if(i===41)for(let k of [5,9])paint(ink,k,3,2,10)
+    }
+    if(i===42||i>=46){
+      const lit=i===46?gold:cyan
+      for(let j=0;j<6;j++){
+        paint(lit,7-j,2+j,2,2);paint(lit,7+j,2+j,2,2)
+        paint(lit,7-j,12-j,2,2);paint(lit,7+j,12-j,2,2)
+      }
+      paint(lit,6,6,4,4)
+      if(i===42)paint('#fff',7,3,2,10)
+    }
+    if(i===44){paint('#b23d3b',1,6,14,8);paint('#ffe0b3',2,2,12,4);paint(gold,1,10,14)}
+    if(i===45){paint('#a17853',2,2,12,12);for(let j of [3,9])for(let k of [3,9])ctx.clearRect(j,k,4,4)}
+  }else if(i>=34){
     const flower=i>34
     for(let a=0;a<(flower?8:15);a++){
       const x=Math.floor(r(a,1)*16),h=Math.floor(r(a,2)*8+1)
@@ -74,20 +105,72 @@ for(let i=1;i<=39;i++){
   }
   ctx.restore()
 }
-export const map=new T.CanvasTexture(atlas)
-map.magFilter=T.NearestFilter
-map.minFilter=T.NearestMipmapLinearFilter
-map.colorSpace=T.SRGBColorSpace
+const detail=document.createElement('canvas'),size=256
+detail.width=size*8;detail.height=size*6
+const art=detail.getContext('2d')
+art.imageSmoothingEnabled=false
+art.drawImage(atlas,0,0,detail.width,detail.height)
+art.imageSmoothingEnabled=true
+export const map=new T.CanvasTexture(detail)
+map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
+map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
+
+// Tufts are cut out at alpha-test time. The blade tips move in the vertex shader.
+for(let i=34;i<=39;i++){
+  art.save()
+  art.translate(i%8*size,(i>>3)*size);art.clearRect(0,0,size,size)
+  art.beginPath();art.rect(0,0,size,size);art.clip()
+  for(let j=0;j<176;j++){
+    const x=rand(i,j,44)*220+18,h=24+rand(j,i,11)*(i===34?192:84),s=rand(j,i,5)*86-43
+    const grad=art.createLinearGradient(x,256,x,256-h)
+    grad.addColorStop(0,'#274613')
+    grad.addColorStop(.72,['#649e29','#729c22','#a6b635','#42751f'][j%4])
+    grad.addColorStop(1,j%3?'#a5cf56':'#dbdf71')
+    art.fillStyle=grad;art.beginPath();art.moveTo(x-2,256)
+    art.quadraticCurveTo(x+s*.12,256-h*.7,x+s,256-h)
+    art.quadraticCurveTo(x+s*.12+5,256-h*.69,x+4,256);art.fill()
+  }
+  if(i>34)for(let j=0;j<6;j++){
+    const x=32+rand(i,j,63)*180,y=47+rand(i,j,80)*105
+    art.strokeStyle='#55862b';art.lineWidth=4
+    art.beginPath();art.moveTo(x+7,256);art.lineTo(x,y);art.stroke()
+    art.save();art.translate(x,y);art.rotate(rand(i,j))
+    const petal=art.createRadialGradient(0,0,3,0,0,25)
+    petal.addColorStop(0,['#d3680e','#9f1c06','#f4c695','#6933a7','#b51c6c'][i-35])
+    petal.addColorStop(.73,['#ffbc13','#ff4737','#fff9d6','#b285ff','#fa75b9'][i-35])
+    petal.addColorStop(1,['#ffe49e','#ff9a77','#ffffff','#dfc9ff','#ffb4d7'][i-35])
+    for(let k=0;k<8;k++){
+      art.rotate(Math.PI/4);art.beginPath()
+      art.ellipse(12,0,13,6,0,0,Math.PI*2)
+      art.fillStyle=petal;art.fill()
+    }
+    art.fillStyle=i===35?'#8b4823':'#ffb80f'
+    art.beginPath();art.arc(0,0,8,0,Math.PI*2);art.fill();art.restore()
+  }
+  art.restore()
+}
+const source=new Image()
+
+source.onload=()=>{
+  const w=source.width/4,h=source.height/4
+  for(const [i,id] of [1,2,3,4,5,6,7,8,15,19,17,23,14,13,33,32].entries()){
+    art.drawImage(source,i%4*w+4,(i>>2)*h+4,w-8,h-8,id%8*size,(id>>3)*size,size,size)
+  }
+  map.needsUpdate=true
+}
+source.src=new URL('materials.png',import.meta.url).href
 
 export function icon(c,id,x,y,size){
   c.save()
   c.translate(x,y)
+  if(id>=40){gearIcon(c,id,size);c.restore();return}
   c.scale(size/32,size/32)
   c.imageSmoothingEnabled=false
   for(let [face,m,d] of [[2,[1,.5,-1,.5,0,-16],0],[4,[1,.5,0,1,-16,-8],.11],[0,[1,-.5,0,1,0,0],.32]]){
     const n=tile(id,face)
     c.save();c.transform(...m)
-    c.drawImage(atlas,n%8*16,(n>>3)*16,16,16,0,0,16,16)
+    c.imageSmoothingEnabled=true
+    c.drawImage(detail,n%8*256,(n>>3)*256,256,256,0,0,16,16)
     if(d){c.fillStyle='rgba(21,20,50,'+d+')';c.fillRect(0,0,16,16)}
     c.restore()
   }

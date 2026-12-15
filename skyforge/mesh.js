@@ -1,5 +1,6 @@
 import * as T from '../assets/three.module.min.js'
-import {C,H,rand,key,covers,index} from './land.js'
+import {recordSurface,shadeLand,shadeWater,updateLight} from './light.js'
+import {C,H,rand,key,covers,index,emits} from './land.js'
 import {tile,map} from './tiles.js'
 
 const axes=[
@@ -18,16 +19,8 @@ const halo=new Uint8Array(L*L*H),sky=new Uint8Array(L*L)
 const mat=new T.MeshBasicMaterial({map,vertexColors:true,alphaTest:.48})
 const waves=mat.clone()
 waves.side=T.DoubleSide;waves.transparent=true;waves.opacity=.76;waves.depthWrite=false;waves.alphaTest=0
-const clock={value:0}
-waves.onBeforeCompile=shader=>{
-  shader.uniforms.time=clock
-  shader.vertexShader='varying vec3 pos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npos=position;')
-  shader.fragmentShader='uniform float time;varying vec3 pos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-  #include <color_fragment>
-  vec2 p=floor(pos.xz*vec2(5.,12.));
-  float t=sin(p.y*1.62+p.x*.51+time*1.8)+cos(p.x*.25-p.y*1.2+time);
-  diffuseColor.rgb+=vec3(.5,.82,.94)*smoothstep(1.87,2.,t);`)
-}
+mat.onBeforeCompile=shadeLand
+waves.onBeforeCompile=shadeWater
 function batch(){
   return {xyz:[],rgb:[],uv:[],ix:[]}
 }
@@ -44,6 +37,7 @@ function geometry(batch,material) {
   g.setAttribute('position',new T.Float32BufferAttribute(batch.xyz,3))
   g.setAttribute('color',new T.Float32BufferAttribute(batch.rgb,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(batch.uv,2))
+  if(batch.glow)g.setAttribute('glow',new T.BufferAttribute(batch.glow,1))
   g.setIndex(batch.ix)
   g.computeBoundingSphere()
   const m=new T.Mesh(g,material)
@@ -75,11 +69,11 @@ function meshChunk(w,chunk){
         const next=halo[adj]
         if(covers(next)||next===id||liquid&&next!==0)continue
         const [n,u,v,shade]=axes[f]
-        const bright=id===10||id===16&&y<20
+        const bright=emits(id)||id===16&&y<20
         let sunlight=liquid?1:shade*random
         if(!liquid&&!bright){
           const ceiling=sky[base+n[0]+n[2]*L]
-          if(ceiling>y+n[1])sunlight*=ceiling-y>7?.53:.62
+          if(ceiling>y+n[1])sunlight*=ceiling-y>7?.32:.6
           else if(sky[base+1+L]>y+1)sunlight*=.82
         }
         for(let vi=0;vi<4;vi++){
@@ -128,12 +122,13 @@ function meshChunk(w,chunk){
           }
     }
   }
+  terrain.glow=new Float32Array(terrain.xyz.length/3)
   if(warmth){
     const {xyz,rgb}=terrain
     for(let a=0;a<xyz.length;a+=3){
       const idx=(Math.round(xyz[a])-ox+(C+1)*(Math.round(xyz[a+2])-oz))*H+Math.round(xyz[a+1])
       const glow=warmth[idx]
-      rgb[a]+=glow*.72;rgb[a+1]+=glow*.32;rgb[a+2]+=glow*.075
+      terrain.glow[a/3]=glow
     }
   }
   const visible=terrain.ix.length
@@ -161,6 +156,7 @@ export class Landscape {
   build(x,z){
     for(let i=x-1;i<=x+1;i++)for(let j=z-1;j<=z+1;j++)this.w.make(i,j)
     const k=x+','+z
+    recordSurface(this.w.chunks.get(k))
     const meshes=meshChunk(this.w,this.w.chunks.get(k))
     this.drop(k)
     this.meshes.set(k,meshes)
@@ -169,7 +165,7 @@ export class Landscape {
   rebuild(cells){
     const dirty=new Set()
     for(const [x,y,z,old] of cells){
-      const extent=old===10||this.w.at(x,y,z)===10?5:1
+      const extent=emits(old)||emits(this.w.at(x,y,z))?5:1
       for(const dx of [-extent,extent])for(const dz of [-extent,extent])dirty.add(key(x+dx,z+dz))
     }
     for(const k of dirty)if(this.meshes.has(k))this.build(...k.split(',').map(Number))
@@ -201,9 +197,7 @@ export class Landscape {
       m.geometry.setDrawRange(0,near||pos.y<22?Infinity:m.userData.surface)
     }
   }
-  light(t,day) {
-    clock.value=t
-    mat.color.setRGB(.38+.62*day,.45+.55*day,.73+.27*day)
-    waves.color.copy(mat.color)
+  light(t,day,p,lit,phase) {
+    updateLight(t,p,lit,phase)
   }
 }

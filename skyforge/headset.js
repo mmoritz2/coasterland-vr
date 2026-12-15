@@ -1,7 +1,8 @@
 import * as T from '../assets/three.module.min.js'
 import {eye} from './play.js'
 import {panel,hitControl} from './menu.js'
-import {names} from './land.js'
+import {heldGear} from './gear.js'
+import {names,isTool} from './land.js'
 import {icon} from './tiles.js'
 
 function face(canvas,width,order){
@@ -42,7 +43,7 @@ export function headset(renderer,rig,scene,app){
     c.add(laser,dot,glove)
     const box=outline(0xffffff)
     scene.add(box)
-    const hand={c,laser,dot,box,glove,pressed:[],held:false,source:null,hit:null}
+    const hand={gear:heldGear(c),c,laser,dot,box,glove,pressed:[],held:false,source:null,hit:null}
     c.addEventListener('connected',e=>{
       hand.source=e.data
       hand.left=e.data.handedness==='left'
@@ -58,8 +59,8 @@ export function headset(renderer,rig,scene,app){
   let lastFloor=0,lift=0
   let first=true,turnHeld=false,anchorY=0,lastText='',until=0,msg='',yaw=0
   function readWrist(g){
-    const note=performance.now()<until?msg:'LT Mine   RT Place   X Bag'
-    const stock=g.creative?'':(' × '+(g.pack[g.hand]||0))
+    const note=performance.now()<until?msg:g.night.active?'Tap a creature to repel it':'LT Mine   RT Place   X Bag'
+    const stock=g.creative?'':isTool(g.hand)&&g.hasGear(g.hand)&&isFinite(g.remaining())?' · '+g.remaining()+' uses':(' × '+(g.pack[g.hand]||0))
     const label=names[g.hand]+stock+(g.batch?'   Line':'')
     const status=g.creative?(g.flight?'Flying • A up / Y down':'A Jump   B Fly   Grips cycle'):
       'Health '+Math.ceil(g.hp)+'/10   Air '+Math.ceil(g.air)
@@ -126,6 +127,7 @@ export function headset(renderer,rig,scene,app){
       const {source,c,laser,dot,left}=h
       h.box.visible=false
       if(!source||!c.visible)continue
+      h.gear(!left&&!browsing&&g.hasGear(g.hand)?g.hand:0,true,g.cooldown>0?Math.sin(g.cooldown*9)*.55:0)
       const pad=source.gamepad,axes=pad?.axes||[],buttons=pad?.buttons||[]
       const pressed=Array.from(buttons,b=>b.pressed)
       const edge=i=>pressed[i]&&!h.pressed[i]
@@ -144,8 +146,9 @@ export function headset(renderer,rig,scene,app){
         if(!active&&click&&!h.block&&h.hover){active=true;app.choose(h.hover)}
         len=cross?.distance||1.7
       }else{
-        h.hit=g.land.trace(origin,dir)
-        point(h.box,left?h.hit?.p:h.hit?.near)
+        h.hit=g.trace(origin,dir)
+        dot.material.color.setHex(h.hit?.mob?0xff4433:left?0xffac67:0x78ffff)
+        point(h.box,left||isTool(g.hand)?h.hit?.p:h.hit?.near)
         len=h.hit?.d||2.8
         if(!trigger)h.holdTime=0
         if(trigger&&!h.block){

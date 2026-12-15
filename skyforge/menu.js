@@ -1,4 +1,4 @@
-import {names,recipes} from './land.js'
+import {names,recipes,hints,isTool} from './land.js'
 import {places,storage} from './play.js'
 import {icon} from './tiles.js'
 
@@ -34,7 +34,7 @@ export function drawPanel(g,page,hover,vr,message,sound){
   box(0,0,980,700,'#0c2137',34)
   box(4,4,972,688,navy,32)
   button('close','×',882,30,62,60,false,42)
-  const heading=page==='worlds'?'Choose your world':page==='help'?'How to play':page==='pause'?g.name:page==='craft'?'Crafting':'Block bag'
+  const heading=page==='worlds'?'Choose your world':page==='help'?'How to play':page==='pause'?g.name:page==='craft'?'Crafting':page==='kit'?'Gear':'Block bag'
   text(heading,44,62,40,white,'left',900)
   if(page==='worlds'){
     text('Each world and mode has its own save on this device.',46,127,24,pale)
@@ -50,7 +50,7 @@ export function drawPanel(g,page,hover,vr,message,sound){
       }
     }
     text('Creative gives you flight and unlimited materials.',50,584,24,gold)
-    text('In Survival, collect blocks, craft supplies and watch your health.',50,629,24,pale)
+    text('In Survival, build shelter and repel night creatures for shards.',50,629,24,pale)
   }else if(page==='help'){
     for(const [i,label] of ['Action','Quest controllers','Desktop'].entries())text(label,[54,332,666][i],137,24,gold)
     const rows=[
@@ -59,7 +59,7 @@ export function drawPanel(g,page,hover,vr,message,sound){
       ['Next / previous','Right / left grip','Wheel or 1–8'],
       ['Jump / swim up','A','Space'],
       ['Flight • Creative','B, then A / Y up / down','G, Space / Shift'],
-      ['Open bag / menu','X','E / Esc'],
+      ['Open bag / menu','X','E / Esc  •  C Craft, T Gear'],
       ['Undo last edit','In the bag','Z'],
       ['Return to camp','Bag → Menu → Home','H'],
     ]
@@ -68,21 +68,20 @@ export function drawPanel(g,page,hover,vr,message,sound){
       if(i%2===0)box(38,y-24,904,48,base,9)
       row.forEach((s,j)=>text(s,[54,332,666][j],y,23,j===0?white:pale,'left',650,j===1?316:260))
     }
-    text(vr?'Aim at a button with either controller and squeeze its trigger.':
-      'Touch • Drag to look, use the stick to move and tap the bag for tools.',50,626,23,gold)
+    text('Night • Aim and tap either trigger or click to repel monsters.',50,614,23,gold)
+    text('Build a hearth for shelter. Gear holds tools, balm and night shards.',50,651,22,pale)
   }else if(page==='pause'){
     text(g.mode+'    /    '+g.broken+' mined    /    '+g.built+' placed    /    '+g.crafted+' crafted',46,130,24,pale)
     for(const [i,[id,label]] of [
       ['close','Resume'],['bag','Block bag'],['help','Controls'],['home','Home'],
       ['audio',sound?'Sound on':'Sound off'],['cycle',g.cycle?'Day cycle on':'Day cycle off'],
-      g.creative?['light',g.daylight>.5?'Set night':'Set day']:['craft','Crafting'],
+      ['light',g.daylight>.21?'Wait for night':g.creative?'Set day':'Rest at bedroll'],
       ['title',vr?'Save & exit VR':'Save & quit']
     ].entries())button(id,label,42+i%2*460,184+Math.floor(i/2)*108,436,87,!i,29)
-    text(storage.ok?'Saved automatically on this device':'Storage unavailable • edits are temporary',46,642,24,pale)
+    text(message||(storage.ok?'Saved automatically on this device':'Storage unavailable • edits are temporary'),46,642,24,message?gold:pale)
   }else{
-    button('bag','Blocks',410,30,146,60,page==='bag')
-    if(!g.creative)button('craft','Craft',566,30,140,60,page==='craft')
-    button('pause','Menu',716,30,150,60)
+    for(const [i,[key,label]] of [['bag','Blocks'],['kit','Gear'],['craft','Craft'],['pause','Menu']].entries())
+      button(key,label,302+i*143,30,133,60,page===key,24)
     if(page==='bag'){
       const id=hover?.startsWith('item-')?+hover.slice(5):g.hand
       text(names[id]+(g.creative?'    /    Unlimited':'    /    '+(g.pack[id]||0)+' in bag'),46,130,25,gold)
@@ -102,16 +101,47 @@ export function drawPanel(g,page,hover,vr,message,sound){
       button('close-play','Resume',720,490,214,76,true)
       text(g.batch?'Build a line of up to five blocks in the direction you face.':
         g.creative?'Switch Single block to Line to build paths and walls faster.':'Mine trees for cedar, then craft boards. Each edit uses a block.',46,622,23,pale)
-    }else{
-      for(const [i,r] of recipes.entries()){
-        const [out,n,needs]=r,x=42+i%2*458,y=124+Math.floor(i/2)*122
-        button('make-'+i,'',x,y,436,108)
-        icon(c,out,x+54,y+53,66)
-        text(n+' × '+names[out],x+103,y+33,25)
-        const list=Object.entries(needs).map(([b,v])=>names[b]+' '+(g.pack[b]||0)+'/'+v).join(' + ')
-        text(list,x+103,y+76,21,g.afford(r)?'#a7ef74':'#fed6b4','left',650,319)
+    }else if(page==='kit'){
+      const item=hover?.startsWith('item-')?+hover.slice(5):g.hand
+      text(isTool(item)?hints[item-40]:'Select a tool or station. Craft missing items in the Craft tab.',44,127,24,gold)
+      for(let i=0;i<16;i++){
+        const id=(i+8)%16+32,x=40+(i%4)*227,y=161+Math.floor(i/4)*89
+        const owned=g.hasGear(id)
+        button('item-'+id,'',x,y,217,81,id===g.hand)
+        if(!owned)c.globalAlpha=.51
+        icon(c,id,x+39,y+41,60)
+        text(names[id],x+78,y+29,21,id===g.hand?navy:white,'left',800,131)
+        const uses=g.remaining(id)
+        const info=g.creative?'Unlimited':!owned?'Craft first':isTool(id)&&isFinite(uses)?uses+' uses':'× '+g.pack[id]
+        text(info,x+78,y+56,18,id===g.hand?navy:pale)
+        c.globalAlpha=1
       }
-      text(message||'Select a recipe to craft it and equip the result.',44,646,23,message?gold:pale)
+      for(let i=0;i<4;i++){
+        icon(c,i+48,64+i*225,554,43)
+        text(names[i+48]+'  '+(g.pack[i+48]||0),96+i*225,554,21,pale)
+      }
+      if(!g.creative)button('heal','Use balm',42,594,244,62)
+      button('rest','Sleep at bedroll',302,594,300,62)
+      button('close-play','Resume',624,594,310,62,true)
+      if(message){box(35,102,909,49,navy);text(message,44,127,24,gold)}
+    }else{
+      const tab=g.recipeTab||0
+      for(const [i,name] of ['Basics','Workshop','Tools','Finishes'].entries())
+        button('tab-'+i,name,42+i*227,113,214,58,tab===i,23)
+      for(let j=0;j<8;j++){
+        const i=tab*8+j,r=recipes[i]
+        const [out,n,needs,station]=r,x=42+j%2*458,y=187+Math.floor(j/2)*106
+        const can=g.afford(r)
+        button('make-'+i,'',x,y,436,96)
+        icon(c,out,x+50,y+48,65)
+        text(n+' × '+names[out],x+94,y+30,24,white,'left',750,station?190:320)
+        if(station)text(names[station],x+419,y+30,18,g.creative||g.nearby(station)?'#9df18d':'#ffbd75','right')
+        const list=Object.entries(needs).map(([b,v])=>names[b]+' '+(g.creative?v:(g.pack[b]||0)+'/'+v)).join(' + ')
+        text(list,x+94,y+69,21,can?'#a7ef74':'#fed6b4','left',650,325)
+      }
+      const tip=g.creative?'Creative • Select a recipe to preview its result. Materials are free.':
+        'Green means ready. Stand within five blocks of the station shown.'
+      text(message||tip,44,646,23,message?gold:pale)
     }
   }
 }

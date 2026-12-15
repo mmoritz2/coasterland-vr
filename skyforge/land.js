@@ -10,13 +10,40 @@ export const blocks = [
   ['Copper','#e48b58'], ['Basalt','#34364c'], ['Timber','#9b693d'], ['Thatch','#dfa934'],
   ['Moss','#73ad6b'], ['Marble','#f9eee3'], ['Blue tile','#3972a3'], ['Saffron','#f7be30'],
   ['Clover','#55ac66'], ['Lavender','#a481d4'], ['Carmine','#c83e42'], ['Charcoal','#313446'],
+  ['Workbench','#a36935'], ['Kiln','#594a42'], ['Moonwell','#2cdcd9'], ['Hearth','#ff9944'],
+  ['Bedroll','#aa4654'], ['Lattice','#845331'], ['Sun tile','#e6ac44'], ['Moonstone','#438fbb'],
+  ['Wood pick','#d8924e'], ['Stone pick','#9da9bb'], ['Copper pick','#eb8e59'], ['Wood axe','#abc5ce'],
+  ['Spade','#bccdd8'], ['Shears','#b7cdd5'], ['Lantern','#ffcc51'], ['Sun charm','#68ffe0'],
+  ['Handle','#cf8746'], ['Ingot','#fa994e'], ['Balm','#96db82'], ['Night shard','#b485ff']
 ]
 export const names = blocks.map(b=>b[0])
+export const isTool=id=>id>=40&&id<=47
+export const uses=[36,84,180,90,96,120,Infinity,60]
+export const hints=[
+  'Break stone with one tap. Best for getting started.',
+  'Break hard ore with one tap. Mines faster than wood.',
+  'Mines up to three matching rock blocks in a row.',
+  'Cuts up to six connected trunk blocks above the cut.',
+  'Digs a three-block row through soil, sand or snow.',
+  'Trims a cluster of leaves in one snip.',
+  'Lights your path while held. Never runs out.',
+  'Aim at a monster and tap to banish it in one flash.',
+]
+export const emits=id=>id===10||id===33||id===34||id===35||id===39
 export const solid = id => !!id && id !== 12
-export const covers = id => solid(id) && id !== 9
+export const covers = id => solid(id) && id !== 9 && id !== 37
 export const recipes = [
   [5,4,{4:1}], [8,4,{2:2,3:1}], [9,4,{6:2}], [10,4,{16:1,4:1}],
   [17,4,{3:3}], [26,4,{3:2,16:1}], [25,4,{3:2,6:1}], [23,4,{1:2}],
+  // Field supplies. Fourth column is the nearby station required in Survival.
+  [48,4,{5:1}], [32,1,{5:4}], [33,1,{3:5,5:1}], [49,2,{20:1,31:1},33],
+  [31,3,{4:1},33], [50,2,{7:2,1:1}], [35,1,{4:1,3:2}], [36,1,{23:2,5:2},32],
+  // Equipment
+  [40,1,{5:2,48:1}], [41,1,{3:3,48:1},32], [42,1,{49:3,48:1},32], [43,1,{3:2,48:1}],
+  [44,1,{3:1,48:1}], [45,1,{49:1,5:1},32], [46,1,{10:1,9:1}], [47,1,{51:2,16:1},32],
+  // Architecture and wards
+  [34,1,{51:1,3:3}], [39,4,{51:1,9:1}], [37,4,{48:4}], [38,4,{18:1,6:2},33],
+  [22,4,{4:2,5:1}], [24,4,{7:2,3:1}], [13,4,{2:2,6:1}], [14,4,{3:2,31:1},33],
 ]
 export const key = (x,z)=>Math.floor(x/C)+','+Math.floor(z/C)
 const mod = a=> a & (C-1)
@@ -145,10 +172,12 @@ export class World {
       for(const [x,z,t] of [[7,3,7],[18,-6,15],[-6,11,7],[21,-8,19]])tree(put,x,terrain(x,z,this.seed)+1,z,t)
     }
     for(const [i,b] of Object.entries(this.edits[k]||{}))data[i]=b
-    const lamps=new Set()
-    let lamp=data.indexOf(10)
-    while(lamp>=0){lamps.add(lamp);lamp=data.indexOf(10,lamp+1)}
-    const chunk={cx,cz,data,top,lamps}
+    const lamps=new Set(),stations=new Set()
+    for(let i=0;i<data.length;i++){
+      if(emits(data[i]))lamps.add(i)
+      if(data[i]>=32&&data[i]<=36)stations.add(i)
+    }
+    const chunk={cx,cz,data,top,lamps,stations}
     this.chunks.set(k,chunk)
     for(let n=0;n<C*C;n++)this.updateHeight(chunk,n)
     return chunk
@@ -169,8 +198,10 @@ export class World {
   set(x,y,z,id) {
     const k=key(x,z),chunk=this.chunks.get(k),i=index(x,y,z)
     if(!chunk||y<1||y>=H)return false
-    if(chunk.data[i]===10)chunk.lamps.delete(i)
-    if(id===10)chunk.lamps.add(i)
+    if(emits(chunk.data[i]))chunk.lamps.delete(i)
+    if(emits(id))chunk.lamps.add(i)
+    if(id>=32&&id<=36)chunk.stations.add(i)
+    else chunk.stations.delete(i)
     chunk.data[i]=id
     this.updateHeight(chunk,Math.floor(i/H))
     ;(this.edits[k]??={})[i]=id

@@ -1,4 +1,5 @@
-import {World,solid,names,recipes,H} from './land.js'
+import {Night} from './night.js'
+import {World,solid,names,recipes,H,C,key,isTool,uses} from './land.js'
 
 export const places=['Green Hollow','Birch Bend','Cedar Run']
 const seeds=[51,13,802]
@@ -27,12 +28,14 @@ export class Run {
     this.hp=10;this.air=10;this.flight=false;this.grounded=false
     this.slotIndex=0;this.belt=materials.slice()
     this.pack={};this.broken=0;this.built=0;this.crafted=0;this.day=80;this.cycle=true
+    this.wearLeft={};this.night=new Night();this.banished=0;this.nights=0
+    this.lastHit=null;this.strength=0;this.work=0
     this.batch=false;this.undo=[];this.dirty=false
     this.sinceSave=0;this.cooldown=0
     if(saved)for(const k of this.fields)if(saved[k]!==undefined)this[k]=saved[k]
     this.notify=()=>{};this.change=()=>{};this.fx=()=>{};this.remesh=()=>{}
   }
-  get fields(){return ['pos','yaw','pitch','hp','flight','slotIndex','belt','pack','broken','built','crafted','day','cycle','batch']}
+  get fields(){return ['pos','yaw','pitch','hp','flight','slotIndex','belt','pack','broken','built','crafted','day','cycle','batch','wearLeft','banished','nights']}
   get hand(){return this.belt[this.slotIndex]}
   get daylight(){return Math.min(1,Math.max(0,.65+Math.cos((this.day-120)*Math.PI/240)*1.1))}
   get water(){return this.sample(1.2)===12}
@@ -57,16 +60,64 @@ export class Run {
     if(i<0)this.belt[this.slotIndex]=id
     this.select(i<0?this.slotIndex:i)
   }
+  trace(origin,direction){
+    return this.night.target(origin,direction,this.land.trace(origin,direction))
+  }
+  nearby(id,r=5,origin=this.pos){
+    const {x,y,z}=origin
+    for(let a=Math.floor((x-r)/C);a<=Math.floor((x+r)/C);a++)
+      for(let b=Math.floor((z-r)/C);b<=Math.floor((z+r)/C);b++){
+        const c=this.land.chunks.get(a+','+b)
+        if(!c)continue
+        for(const i of c.stations){
+          if(c.data[i]!==id)continue
+          const xx=a*C+Math.floor(i/H)%C+.5,zz=b*C+Math.floor(i/(C*H))+.5
+          if((xx-x)**2+(zz-z)**2+(i%H+.5-y)**2<=r*r)return true
+        }
+      }
+    return false
+  }
+  hasGear(id){return this.creative||this.pack[id]>0}
+  remaining(id=this.hand){return this.creative?Infinity:(this.wearLeft[id]??uses[id-40])}
+  wear(id){
+    if(this.creative||!isTool(id)||id===46)return
+    this.wearLeft[id]=this.remaining(id)-1
+    if(!this.wearLeft[id]){
+      this.pack[id]--;delete this.wearLeft[id]
+      this.notify(names[id]+' wore out')
+    }
+  }
+  heal(){
+    if(this.hp>=10||!this.pack[50])return this.notify(this.hp>=10?'Already healthy':'Make balm from leaves and meadow')
+    this.pack[50]--;this.hp=Math.min(10,this.hp+5)
+    this.fx('craft');this.mark();this.save()
+  }
+  rest(){
+    if(!this.nearby(36))return this.notify('Place a bedroll within five blocks')
+    this.day=4;this.hp=10;this.night.reset()
+    if(this.night.active)this.nights++
+    this.night.active=false
+    this.notify('Rested until sunrise');this.mark();this.save()
+  }
   afford(recipe){
+    if(this.creative)return true
+    if(recipe[3]&&!this.nearby(recipe[3]))return false
     return Object.entries(recipe[2]).every(([id,n])=>(this.pack[id]||0)>=n)
   }
   craft(i){
     const recipe=recipes[i]
-    if(this.creative||!this.afford(recipe))return this.notify('Gather the ingredients first')
+    if(!recipe)return
+    if(!this.creative&&recipe[3]&&!this.nearby(recipe[3]))return this.notify('Place a '+names[recipe[3]]+' within five blocks')
+    if(!this.afford(recipe))return this.notify('Gather the ingredients first')
     const [id,count,needs]=recipe
-    for(const [b,n] of Object.entries(needs))this.pack[b]-=n
-    this.pack[id]=(this.pack[id]||0)+count
-    this.crafted+=count;this.undo.length=0;this.equip(id)
+    if(!this.creative){
+      for(const [b,n] of Object.entries(needs))this.pack[b]-=n
+      this.crafted+=count
+      this.undo.length=0
+    }
+    if(!this.creative||id>=48)this.pack[id]=(this.pack[id]||0)+count
+    if(id<48)this.equip(id)
+    else this.mark()
     this.notify('Made '+count+' × '+names[id]);this.fx('craft')
     this.save()
   }
@@ -83,33 +134,61 @@ export class Run {
   }
   act(action,hit,heading=this.yaw){
     if(!hit||this.cooldown>0)return false
+    if(hit.mob)return action==='pick'?false:this.night.pulse(this,hit.mob)
     if(action==='pick'){this.equip(hit.id);return true}
-    const mine=action==='mine',cell=mine?hit.p:hit.near
+    if(action==='place'&&(this.hand===46||this.hand===47))return false
+    const mine=action==='mine'||isTool(this.hand),cell=mine?hit.p:hit.near
     if(!cell)return false
     const id=mine?hit.id:this.hand
+    const tool=isTool(this.hand)&&this.hasGear(this.hand)?this.hand:0
+    const stone=[3,14,16,18,20,21].includes(id)
+    const leaves=[7,15,19].includes(id),soil=[1,2,6,11,13].includes(id)
+    const bonus=(stone&&tool>=40&&tool<=42)||(tool===43&&id===4)||(soil&&tool===44)||(leaves&&tool===45)
+    if(mine&&!this.creative){
+      const cost=stone?(id===3?3:4):id===4?2:1
+      const needed=bonus?(tool===40&&cost>3?2:1):cost
+      const target=cell.join(',')+'-'+id
+      if(target!==this.lastHit||this.work<=0){this.lastHit=target;this.strength=0}
+      this.work=1.35
+      if(++this.strength<needed){
+        this.cooldown=.23;this.fx('chip',cell,id)
+        this.notify(names[id]+' • '+this.strength+' / '+needed+'  ·  Hold to mine')
+        return true
+      }
+    }
+    this.lastHit=null;this.work=0
     const changes=[]
     const stock=mine||this.creative?Infinity:this.pack[id]||0
     if(!mine&&!stock){this.notify('No '+names[id]+' left. Mine or craft some.');return false}
     const dx=-Math.sin(heading),dz=-Math.cos(heading)
     const alongX=Math.abs(dx)>Math.abs(dz)
-    for(let step=0;step<(!mine&&this.batch?5:1)&&step<stock;step++){
-      const [x,y,z]=[cell[0]+(alongX?Math.sign(dx)*step:0),cell[1],cell[2]+(alongX?0:Math.sign(dz)*step)]
+    let offsets=[[0,0,0]]
+    const row=(!mine&&this.batch)?5:mine&&bonus&&(tool===44||tool===42)?3:1
+    for(let n=1;n<row;n++)offsets.push([alongX?Math.sign(dx)*n:0,0,alongX?0:Math.sign(dz)*n])
+    if(mine&&bonus&&tool===43)for(let i=1;i<=5;i++)offsets.push([0,i,0])
+    if(mine&&bonus&&tool===45)offsets.push([1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0])
+    for(const [a,b,c] of offsets){
+      if(changes.length>=stock)break
+      const x=cell[0]+a,y=cell[1]+b,z=cell[2]+c
       const old=this.land.at(x,y,z)
       if(y<1||y>=H-1){this.notify(y<1?'Solid bedrock':'Build limit reached');break}
-      if(mine?old!==hit.id:solid(old)||this.occupied(x,y,z))break
+      if(mine&&old!==hit.id&&tool===45)continue
+      if(mine?old!==hit.id:solid(old)||this.occupied(x,y,z)||this.night.mobs.some(m=>
+        Math.abs(x+.5-m.x)<.8&&Math.abs(z+.5-m.z)<.8&&y+1>m.y&&y<m.y+2))break
       if(!this.land.set(x,y,z,mine?0:id))break
       changes.push([x,y,z,old])
     }
     if(!changes.length)return false
     const delta=changes.length*(mine?1:-1)
     if(!this.creative)this.pack[id]=(this.pack[id]||0)+delta
-    if(mine)this.broken++
+    if(mine)this.broken+=changes.length
     else this.built+=changes.length
-    this.undo.push({changes,id,delta})
+    this.undo.push({changes,id,delta,tool:mine&&bonus?tool:0,remaining:this.remaining(tool),quantity:this.pack[tool]})
     if(this.undo.length>40)this.undo.shift()
-    this.cooldown=mine&&!this.creative?.31:.155
-    this.remesh(changes);this.fx(action,cell,id)
-    if(mine&&!this.creative)this.notify('+1 '+names[id]+'  ·  '+this.pack[id]+' in bag')
+    this.cooldown=mine&&!bonus&&!this.creative?.31:.155
+    this.remesh(changes);this.fx(mine?'mine':'place',cell,id)
+    if(mine&&!this.creative)this.notify('+'+changes.length+' '+names[id]+'  ·  '+this.pack[id]+' in bag')
+    if(mine&&bonus)this.wear(tool)
     this.mark()
     return true
   }
@@ -119,12 +198,16 @@ export class Run {
     const {changes,id,delta}=last
     for(const [x,y,z,old] of changes){
       if(solid(old)&&this.occupied(x,y,z))return this.notify('Step away from that block first')
-      if(!this.land.chunks.has(Math.floor(x/16)+','+Math.floor(z/16)))return this.notify('Move closer to your last edit')
+      if(!this.land.chunks.has(key(x,z)))return this.notify('Move closer to your last edit')
     }
     this.undo.pop()
     for(const c of changes)this.land.set(...c)
     if(!this.creative)this.pack[id]-=delta
-    if(delta>0)this.broken--;else this.built+=delta
+    if(last.tool&&!this.creative){
+      this.pack[last.tool]=last.quantity
+      this.wearLeft[last.tool]=last.remaining
+    }
+    if(delta>0)this.broken-=delta;else this.built+=delta
     this.remesh(changes.map(([x,y,z])=>[x,y,z,id]));this.fx('tick');this.mark();this.notify('Edit undone')
   }
   fly(){
@@ -134,6 +217,7 @@ export class Run {
     this.mark()
   }
   respawn(){
+    this.night.reset()
     Object.assign(this.pos,home)
     this.land.make(0,0)
     while(this.blocked(this.pos.x,this.pos.y,this.pos.z)&&this.pos.y<H)this.pos.y++
@@ -142,6 +226,7 @@ export class Run {
   }
   hurt(n){
     if(this.creative)return
+    this.damageTime=.32
     this.hp-=n;this.fx('hurt');this.mark()
     if(this.hp<=0){
       this.respawn();this.hp=10
@@ -153,6 +238,10 @@ export class Run {
     const {forward,side,jump,down,yaw,sprint}=input
     if(this.cycle)this.day=(this.day+dt)%480
     this.cooldown=Math.max(0,this.cooldown-dt)
+    this.work=Math.max(0,this.work-dt)
+    this.damageTime=Math.max(0,(this.damageTime||0)-dt)
+    this.facing=yaw
+    this.night.step(this,dt)
     this.sinceSave+=dt
     const speed=(this.flight?7:swim?3.2:4.6)*(sprint?1.65:1)*dt/Math.max(1,Math.hypot(forward,side))
     const c=Math.cos(yaw),s=Math.sin(yaw)

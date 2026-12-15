@@ -1,5 +1,6 @@
 import * as T from '../assets/three.module.min.js'
-import {names} from './land.js'
+import {creatures} from './beasts.js'
+import {isTool,names} from './land.js'
 import {Run,eye,storage} from './play.js'
 import {panel,controls,drawPanel,hitControl} from './menu.js'
 import {headset,outline,point} from './headset.js'
@@ -23,6 +24,7 @@ function resize(){
 }
 addEventListener('resize',resize);resize()
 const sky=atmosphere(scene),animals=wildlife(scene)
+const monsters=creatures(scene)
 const fx=effects(scene,camera),focus=outline(0xfffbd4)
 scene.add(focus)
 const game=$('#game'),hud=$('#hud'),bar=$('#bar'),sheet=$('#sheet')
@@ -30,7 +32,7 @@ const xr=renderer.xr,vr=headset(renderer,rig,scene,{page,choose,hover})
 sheet.append(panel)
 const prefs=storage.get('preferences')||{}
 let g,land,playing=false,inVR=false,menu='',over='',t=0,noticeTime=0,tipTime=0,walking=false
-let holdDelay=0
+let holdDelay=0,startNight=false
 let menuNote=''
 let sound=prefs.sound??true,held='',hit=null,drag=null,stick=null,lastTime=0
 const keys=new Set(),coarse=matchMedia('(pointer:coarse)').matches
@@ -56,8 +58,14 @@ function titleCamera(){
   camera.lookAt(0,30,-13)
   camera.fov=62;camera.updateProjectionMatrix()
 }
-function title(){
+function title(keepNight=false){
   playing=false;inVR=false;hit=null;resetInput();page('')
+  if(!keepNight){
+    startNight=false
+    $('#night').setAttribute('aria-pressed','false')
+    $('#night span').textContent='Start at night'
+  }
+  $('#night').hidden=false
   document.exitPointerLock?.()
   hud.hidden=true
   for(const s of ['#title','#tools','#foot','#shade'])$(s).hidden=false
@@ -68,6 +76,8 @@ function title(){
   $('#play').disabled=$('#vr').disabled=false
 }
 function start(vrMode){
+  $('#night').hidden=true
+  if(startNight){g.day=343;g.night.active=false;g.night.mobs.length=0;g.night.shield=0}
   inVR=vrMode;playing=true;tipTime=t+12;$('#notice').hidden=true
   page('')
   for(const s of ['#title','#tools','#foot','#shade'])$(s).hidden=true
@@ -90,7 +100,7 @@ function resetInput(){
 }
 function note(s){
   noticeTime=t+2.1
-  if(menu==='craft'){menuNote=s;repaint();return}
+  if(menu==='craft'||menu==='kit'||menu==='pause'){menuNote=s;repaint();return}
   if(inVR)return vr.note(s)
   $('#notice').textContent=s;$('#notice').hidden=false
 }
@@ -124,9 +134,10 @@ function refresh(){
   if(!playing)return
   if(!inVR){
     buildBar()
-    $('#label').textContent=names[g.hand]+(g.batch?'  ×5':'')
+    const count=g.remaining()
+    $('#label').textContent=names[g.hand]+(isTool(g.hand)?!g.hasGear(g.hand)?' • worn out':isFinite(count)?' • '+count+' uses':'':g.batch?'  ×5':'')
     $('#down').hidden=!(g.flight||g.water)
-    $('#tips').textContent='Left click  Mine     •     Right click  Place     •     E  Bag     •     '+(g.creative?'G  Fly':'Space  Jump')+'     •     Esc  Menu'
+    $('#tips').textContent='Left click  Mine  •  Right click  Place  •  E  Bag  •  T  Gear  •  C  Craft  •  '+(g.creative?'G  Fly':'Space  Jump')+'  •  Esc  Menu'
   }
   if(menu)repaint()
 }
@@ -157,19 +168,31 @@ function choose(id){
   fx.play('tick')
   if(id.startsWith('world-')){
     const [,s,m]=id.split('-')
-    selectWorld(+s,m==='0');prefsSave();title()
+    selectWorld(+s,m==='0');prefsSave();title(true)
+  }else if(id.startsWith('tab-')){
+    g.recipeTab=+id.slice(4);menuNote='';repaint()
   }else if(id.startsWith('item-')){
-    g.equip(+id.slice(5));page('');lock()
+    const item=+id.slice(5)
+    if(item>=32&&!g.hasGear(item)){
+      g.recipeTab=item>=40?2:item===32||item===33||item===35||item===36?1:3
+      page('craft');note('Craft '+names[item]+' to equip it.');return
+    }
+    g.equip(item);page('');lock()
   }else if(id.startsWith('make-')){
     g.craft(+id.slice(5));repaint()
-  }else if(['bag','pause','craft','help'].includes(id))page(id)
+  }else if(['bag','pause','craft','help','kit'].includes(id))page(id)
   else if(id==='title'){
     g.save()
     if(inVR)xr.getSession().end()
     else title()
   }else if(id==='audio')toggleSound()
   else if(id==='cycle'){g.cycle=!g.cycle;g.mark()}
-  else if(id==='light'){g.day=g.daylight>.5?360:120;g.mark()}
+  else if(id==='heal')g.heal()
+  else if(id==='rest')g.rest()
+  else if(id==='light'){
+    if(!g.creative&&g.daylight<=.21){g.rest();repaint()}
+    else {g.day=g.daylight>.21?343:120;g.mark()}
+  }
   else if(id==='batch'){g.batch=!g.batch;g.mark()}
   else if(id==='close'&&menu==='help'&&playing)page('pause')
   else{
@@ -191,6 +214,11 @@ $('#world').onclick=()=>page('worlds')
 $('#pause').onclick=()=>page('pause')
 $('#audio').onclick=toggleSound
 $('#full').onclick=fullscreen
+$('#night').onclick=()=>{
+  startNight=!startNight
+  $('#night').setAttribute('aria-pressed',String(startNight))
+  $('#night span').textContent=startNight?'Night start on':'Start at night'
+}
 $('#play').onclick=()=>start(false)
 $('#vr').onclick=async()=>{
   let session
@@ -249,6 +277,8 @@ addEventListener('keydown',e=>{
   if(!active())return
   keys.add(k)
   if(k==='Space')e.preventDefault()
+  if(k==='KeyC')page('craft')
+  if(k==='KeyT')page('kit')
   if(k==='KeyG')g.fly()
   if(k==='KeyH'){g.respawn();land.stream(g.pos,5,true)}
   if(k==='KeyZ')g.revert()
@@ -306,7 +336,7 @@ function desktopPose(){
   rig.position.set(g.pos.x,g.pos.y+eye,g.pos.z)
   camera.rotation.set(g.pitch,g.yaw,0,'YXZ')
   camera.getWorldDirection(dir)
-  hit=g.land.trace(rig.position,dir)
+  hit=g.trace(rig.position,dir)
   point(focus,active()?hit?.p:null)
 }
 function keyboard(dt){
@@ -333,14 +363,18 @@ function tick(dt){
 }
 function draw(dt){
   const p=playing?g.pos:camera.position
-  const daylight=playing?g.daylight:1
+  const daylight=playing?g.daylight:startNight?0:1
+  document.body.classList.toggle('danger',active()&&g.damageTime>0)
+  document.body.classList.toggle('aiming',active()&&!!hit?.mob)
   if(!active()||inVR)focus.visible=false
   if(!playing){
     camera.position.y=34+Math.sin(t*.33)*.13
   }else if(!inVR){
     $('#tips').hidden=t>tipTime
     $('#down').hidden=!(g.flight||g.water)
-    const status=g.creative?g.flight?'Flying  ·  Space ↑   Shift ↓':'':('♥ '+Math.ceil(g.hp)+'/10'+(g.under?'   Air '+Math.ceil(g.air):''))
+    const basic=g.creative?g.flight?'Flying':'':('♥ '+Math.ceil(g.hp)+'/10'+(g.under?'   Air '+Math.ceil(g.air):''))
+    const phase=daylight<.21?'Night  ·  '+g.night.mobs.length+' nearby':daylight<.73?(g.day>120&&g.day<360?'Dusk':'Dawn'):''
+    const status=[basic,phase,hit?.name&&hit.name+'  '+hit.hp].filter(Boolean).join('   /   ')
     $('#meters').hidden=!status
     if($('#meters').textContent!==status)$('#meters').textContent=status
   }
@@ -350,9 +384,10 @@ function draw(dt){
   }
   sky(p,t,daylight,inVR,playing&&g.under)
   animals(g.land,p,t,daylight)
-  land.light(t,daylight)
+  monsters(g,playing,startNight?t+2:0)
+  land.light(t,daylight,p,playing&&g.hand===46&&g.hasGear(46),playing?g.day:startNight?343:120)
   if(active())fx.ambience(t,walking,g)
-  fx.frame(dt,active()&&!inVR?g.hand:0,walking,t)
+  fx.frame(dt,active()&&!inVR&&(!isTool(g.hand)||g.hasGear(g.hand))?g.hand:0,walking,t)
   renderer.render(scene,camera)
 }
 selectWorld(prefs.slot||0,prefs.creative??true)
@@ -369,6 +404,8 @@ window.render_game_to_text=()=>JSON.stringify({
   player:{...g.pos,vy:g.vy,yaw:g.yaw,pitch:g.pitch,grounded:g.grounded,flight:g.flight,water:g.water,hp:g.hp,air:g.air},
   hands:inVR?vr.state():undefined,target:playing&&!inVR?hit:null,hover:over,
   selected:names[g.hand],belt:g.belt.map(b=>names[b]),line:g.batch,bag:g.pack,mined:g.broken,placed:g.built,crafted:g.crafted,
+  tab:g.recipeTab||0,uses:g.remaining(),strokes:g.work?g.strength:0,
+  night:g.night.active,banished:g.banished,monsters:g.night.mobs.map(m=>({id:m.id,kind:m.kind,x:m.x,y:m.y,z:m.z,hp:m.hp,warning:m.warning})),
   chunks:land.meshes.size,day:g.day,cycling:g.cycle,sound,saved:g.saved,
   calls:renderer.info.render.calls,triangles:renderer.info.render.triangles
 })

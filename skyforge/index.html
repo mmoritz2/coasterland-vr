@@ -6,7 +6,25 @@
   <meta name="theme-color" content="#172a40">
   <title>Blockvale • A world of your own</title>
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=night1">
+  <script type="importmap">
+  {"imports":{
+    "./beasts.js":"./beasts.js?v=night1",
+    "./effects.js":"./effects.js?v=night1",
+    "./gear.js":"./gear.js?v=night1",
+    "./headset.js":"./headset.js?v=night1",
+    "./land.js":"./land.js?v=night1",
+    "./light.js":"./light.js?v=night1",
+    "./menu.js":"./menu.js?v=night1",
+    "./mesh.js":"./mesh.js?v=night1",
+    "./night.js":"./night.js?v=night1",
+    "./play.js":"./play.js?v=night1",
+    "./sky.js":"./sky.js?v=night1",
+    "./tiles.js":"./tiles.js?v=night1",
+    "./ui.js":"./ui.js?v=night1",
+    "./wildlife.js":"./wildlife.js?v=night1"
+  }}
+  </script>
 </head>
 <body>
   <canvas id="game" aria-label="Blockvale 3D world"></canvas>
@@ -25,6 +43,7 @@
     <button id="audio" aria-label="Toggle sound" title="Sound (M)" data-i="sound"></button>
     <button id="full" aria-label="Fullscreen" title="Fullscreen (F)" data-i="full"></button>
   </nav>
+  <button id="night" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/><path d="M17 4v6m-3-3h6"/></svg><span>Start at night</span></button>
   <footer id="foot"><i data-i="save"></i><span>Saves on this device</span></footer>
   <section id="hud" hidden>
     <div id="aim"></div>
@@ -42,6 +61,6 @@
   </section>
   <div id="sheet" hidden></div>
   <div id="notice" role="status" hidden></div>
-  <script type="module" src="main.js"></script>
+  <script type="module" src="main.js?v=night1"></script>
 </body>
 </html>

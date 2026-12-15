@@ -1,4 +1,5 @@
 import * as T from '../assets/three.module.min.js'
+import {heldGear} from './gear.js'
 import {blocks} from './land.js'
 import {map,tile} from './tiles.js'
 
@@ -11,6 +12,7 @@ export function effects(scene,camera){
   const geo=cube.clone(),heldCube=new T.Mesh(geo,heldMat)
   heldCube.scale.setScalar(.139);heldCube.rotation.set(.24,-.6,.08)
   held.add(heldCube);camera.add(held)
+  const gear=heldGear(held)
   let block=0,swing=0,audio=null,enabled=true
   function tone(hz,length,type='sine',gain=.05,delay=0,end=hz){
     if(!audio||!enabled)return
@@ -24,19 +26,37 @@ export function effects(scene,camera){
     if(name==='tick')tone(580,.075,'sine',.045,0,400)
     if(name==='hurt')tone(160,.33,'triangle',.14,0,48)
     if(name==='craft'||name==='start')for(const [i,f] of [392,587,784,988].entries())tone(f,.42,'sine',.046,i*.055)
+    if(name==='dusk'||name==='growl'){
+      tone(96,1.1,'sawtooth',.024,0,42)
+      tone(66,1.4,'triangle',.075,.12,36)
+      if(name==='dusk')tone(390,2,'sine',.039,0,162)
+    }
+    if(name==='briar')for(const delay of [0,.29]){
+      tone(142,.31,'triangle',.095,delay,55)
+      tone(108,.24,'sawtooth',.014,delay+.02,45)
+    }
+    if(name==='wing')for(let i=0;i<5;i++){
+      tone(700+i*95,.18,'sine',.024,i*.095,1520-i*107)
+      tone(192,.16,'triangle',.028,i*.095,132)
+    }
+    if(name==='stag')for(const base of [124,187,248]){
+      tone(base*.72,.43,'sine',.056,0,base)
+      tone(base,1.65,'triangle',.048,.31,base*.48)
+    }
+    if(name==='pulse'){tone(930,.28,'sine',.09,0,270);tone(1220,.35,'sine',.06,.06,650)}
     if(!cell)return
-    const mine=name==='mine'
+    const mine=name==='mine'||name==='chip'
     swing=.25
     tone(mine?130:235,.15,'triangle',.15,0,61)
     if(mine)for(let i=0;i<7;i++)tone(250+Math.random()*175,.05,'sawtooth',.016,i*.011,85)
-    for(let i=0;i<(mine?16:7);i++){
+    for(let i=0;i<(mine?13:7)&&particles.length<80;i++){
       const a=Math.random()*6.28,s=mine?2.8:1.4
       particles.push({p:new T.Vector3(...cell).addScalar(.5),
         v:new T.Vector3(Math.sin(a)*s,Math.random()*4+1,Math.cos(a)*s),life:.4+Math.random()*.15,
         color:new T.Color(blocks[id][1]).multiplyScalar(.65+Math.random()*.6)})
     }
   }
-  let lastStep=0,nextBird=4
+  let lastStep=0,nextBird=4,nextChirp=2
   return {
     play,
     ambience(t,walking,g){
@@ -49,6 +69,11 @@ export function effects(scene,camera){
           tone(250,.058,'triangle',.016,.035,116)
         }
       }
+      if(t>nextChirp&&g.pos.y>22&&!g.under&&g.night.active){
+        nextChirp=t+2.8+Math.random()*4
+        const f=2600+Math.random()*310
+        for(let i=0;i<4;i++)tone(f,.087,'sine',.005,i*.116,f*1.07)
+      }
       if(t>nextBird&&g.pos.y>22&&!g.under&&g.daylight>.55){
         nextBird=t+5+Math.random()*9
         const f=1160+Math.random()*550
@@ -60,7 +85,9 @@ export function effects(scene,camera){
     sound(on){enabled=on;if(on&&window.AudioContext){audio??=new AudioContext();audio.resume().catch(()=>{})}},
     frame(dt,hand,walking,t){
       held.visible=!!hand
-      if(hand&&block!==hand){
+      heldCube.visible=hand<40
+      gear(hand,false,Math.sin(swing*Math.PI*4))
+      if(hand&&hand<40&&block!==hand){
         block=hand
         for(let f=0;f<6;f++){
           const i=tile(hand,f)

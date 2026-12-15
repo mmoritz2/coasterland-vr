@@ -10,6 +10,16 @@ Look down at the meadow. The orange outline on your left shows which block you c
 
 In Creative you have unlimited blocks and can fly. In Survival, mine two meadow blocks, open **Bag → Craft** and pick **Thatch** to turn them into four roofing blocks. One cedar log makes four boards. You can mine the cabin too. Watch your air underwater and take care on high drops. Health recovers over time and your inventory stays with you after a respawn.
 
+## Your first night
+
+Select **Survival** from the world picker. Leave the day cycle on to watch the valley change through dusk and dawn. **Start at night** on the title screen skips straight to the first encounter. Creative also has night visitors and gives you unlimited tools, free recipes and immunity to damage.
+
+1. **Make your first pick.** Hold Mine on a cedar trunk. Open **Craft → Basics** and make boards, then **Workshop → Handle**, then **Tools → Wood pick**. Crafting puts your new equipment in the selected slot. Re-equip items in **Gear**.
+2. **Set up camp.** Spend four more boards on a workbench and place it. Stand within five blocks of the bench for advanced tools. A kiln turns cedar into charcoal, then smelts copper with charcoal to make ingots. Read the ingredient counts beneath each of the 32 recipes.
+3. **Gather supplies.** The wood pick breaks granite quickly. Stone picks also break ore in one tap. The copper pick cuts a row of up to three matching rock blocks. The axe cuts up a trunk, the spade digs a row of soil and shears trim clusters of leaves. Watch the remaining uses in Gear. A held lantern lights nearby surfaces without wearing out.
+4. **Build shelter.** A hearth made from one cedar and two granite keeps creatures away within four blocks. Place a roof over solid walls to keep out flying creatures. Make a bedroll at a workbench from two thatch and two boards, place it and choose **Gear → Sleep at bedroll** nearby to heal and wake at sunrise. Use balm in Gear to heal while exploring.
+5. **Face the night.** Watch for the charging Briarback, flying Veilwing and antlered Hollow stag. They give a warning before contact. Aim at a monster and tap either trigger to send a pulse. Repel a creature to collect night shards. One shard and three granite make a moonwell with an eight-block protective radius. Two shards and one quartz at the bench make a Sun charm that banishes a monster in one flash. Dawn clears the valley.
+
 ## Controls
 
 | Action | Quest | Desktop |
@@ -18,6 +28,8 @@ In Creative you have unlimited blocks and can fly. In Survival, mine two meadow 
 | Mine and place | Left and right triggers | Left and right mouse buttons |
 | Cycle blocks | Grips | Wheel or 1–8 |
 | Bag and recipes | X, aim and tap either trigger | E or Tab |
+| Gear and crafting | X → Gear or Craft | T or C |
+| Repel a creature | Aim and tap either trigger | Aim and click |
 | Jump and swim up | A | Space |
 | Toggle Creative flight | B | G |
 | Fly up and down | A and Y | Space and Shift |
@@ -31,7 +43,7 @@ On touch screens drag the view, walk with the left stick, and use the action but
 
 ## Development
 
-Serve the repository root over HTTP on localhost or use HTTPS on a headset. The game loads the existing Three.js modules and Inter font from the parent assets folder. The tile atlas, terrain, animations and audio are generated locally.
+Serve the repository root over HTTP on localhost or use HTTPS on a headset. The game loads the existing Three.js modules and Inter font from the parent assets folder. Terrain, animations and sounds are generated locally. See [artwork notes](artwork.md) for the material textures and panoramas.
 
 Run the following from the repository root with the existing development dependencies and Chrome available.
 
@@ -43,7 +55,8 @@ In another terminal, run the logic and browser tests.
 
 ```sh
 node skyforge/logic.test.js
+node skyforge/survival.test.js
 node skyforge/check.cjs http://127.0.0.1:8386/skyforge/ all
 ```
 
-The browser suite uses fresh storage, Playwright and IWER Quest 2 emulation. You can pass `vr`, `touch` or `desktop` instead of `all` to run one part.
+The browser suite uses fresh storage, Playwright and IWER Quest 2 emulation. You can pass `vr`, `vrnight`, `night`, `touch` or `desktop` instead of `all` to run one part.

@@ -6,7 +6,7 @@ const mode = process.argv[3] || 'all'
 const out = 'output/skyforge/'
 fs.mkdirSync(out,{recursive:true})
 
-async function check(browser,vr,touch=false) {
+async function check(browser,vr,touch=false,afterDark=false) {
   const page=await browser.newPage({viewport:touch?{width:390,height:840}:{width:1080,height:640},hasTouch:touch})
   const errors=[]
   page.on('pageerror',e=>{errors.push(String(e));console.error(e)})
@@ -58,7 +58,53 @@ async function check(browser,vr,touch=false) {
     }
   })
   try{
-    if(vr){
+    if(afterDark){
+      const prefix=vr?'xr':''
+      const pointForward=async()=>{
+        if(!vr)return
+        await pose()
+        await page.evaluate(()=>device.controllers.right.quaternion.set(Math.sin(-.105),0,0,Math.cos(-.105)))
+      }
+      const openBag=()=>vr?press('left','x-button'):key('e')
+      const targetCreature=()=>page.waitForFunction(()=>{
+        const s=JSON.parse(render_game_to_text())
+        return s.vr?s.hands.some(h=>h.side==='right'&&h.target?.mob):s.target?.mob
+      },null,{timeout:25000})
+      await page.click('#night')
+      await snap(prefix+'Dusk')
+      await page.click(vr?'#vr':'#play')
+      await page.waitForFunction(()=>JSON.parse(render_game_to_text()).night)
+      await pointForward()
+      if(!vr)await page.evaluate(()=>advanceTime(3700))
+      await targetCreature()
+      const night=await snap(prefix+'Encounter')
+      assert.ok(night.night&&night.monsters.length)
+      await openBag()
+      await choose('kit')
+      await snap(prefix+'Kit')
+      await choose('item-47')
+      await pointForward()
+      await targetCreature()
+      assert.equal((await state()).selected,'Sun charm')
+      if(vr)await press('right','trigger')
+      else await click()
+      const win=await snap(prefix+'Charm')
+      assert.ok(win.banished>=1&&win.bag[51]>=1)
+      await openBag()
+      await choose('craft')
+      await choose('tab-2')
+      await snap(prefix+'Tools')
+      await choose('make-22')
+      await choose('close')
+      await pointForward()
+      assert.equal((await snap(prefix+'Lantern')).selected,'Lantern')
+      await openBag()
+      await choose('pause')
+      await choose('light')
+      await choose('close')
+      await page.waitForFunction(()=>!JSON.parse(render_game_to_text()).night)
+      assert.equal((await state()).monsters.length,0)
+    }else if(vr){
       await page.click('#vr')
       await page.waitForFunction(()=>JSON.parse(render_game_to_text()).vr,null,{timeout:8000})
       await pose()
@@ -174,6 +220,8 @@ async function check(browser,vr,touch=false) {
 ;(async()=>{
   const browser=await chromium.launch({channel:'chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
   try{
+    if(mode==='night'||mode==='all')await check(browser,false,false,true)
+    if(mode==='vrnight'||mode==='all')await check(browser,true,false,true)
     if(mode==='vr'||mode==='all')await check(browser,true)
     if(mode==='desktop'||mode==='all')await check(browser,false)
     if(mode==='touch'||mode==='all')await check(browser,false,true)
