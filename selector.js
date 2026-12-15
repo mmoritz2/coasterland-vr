@@ -1,4 +1,4 @@
-import { record } from './midway.js'
+import { record } from './midway.js?v=duel'
 const $ = (id) => document.getElementById(id)
 const paths = {
   full: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
@@ -45,8 +45,9 @@ const data = [
   ['Airtime coaster', 'Intense', 4, 'day'],
   ['Swing launch', 'Extreme', 5, 'gold'],
   ['Mile-high dive', 'Extreme', 5, 'gold'],
+  ['Volcano race', 'Extreme', 5, 'gold'],
 ]
-export const coasterOrder = [0, 22, 21, 19, 20, 14, 15, 1, 2, 3, 4]
+export const coasterOrder = [0, 23, 22, 21, 19, 20, 14, 15, 1, 2, 3, 4]
 export const parkOrder = [7, 16, 17, 18, 5, 6, 8]
 const parkHighlights = {
   7: ['height', 'Drops', 2],
@@ -64,7 +65,7 @@ function meter(n) {
 function stat(key, label, val, unit = '') {
   return `<div class="stat"><small>${icon(key)}${label}</small><div>${val} <span>${unit}</span></div></div>`
 }
-export function setupSelector(list, start, vr, light) {
+export function setupSelector(list, start, vr, light, passport) {
   let selected = 0
   const groups = [coasterOrder, parkOrder, [9], [10, 11, 12, 13]]
   const nav = ['coasters', 'flats', 'explore', 'games']
@@ -88,23 +89,29 @@ export function setupSelector(list, start, vr, light) {
       r = a.ref,
       [type, level, n] = data[i]
     for (const [j, id] of nav.entries()) $(id).classList.toggle('active', index === j)
+    $('passCount').textContent = passport.count()
+    $('passportButton').title = 'Park passport · ' + passport.count() + ' stamps'
     $('name').textContent = a.name
     $('name').classList.toggle('wide', a.name.length > 7)
     $('art').style.backgroundImage = picture(i)
-    $('art').classList.toggle('feature', i === 0)
+    $('art').classList.toggle('feature', i === 0 || !!r?.race)
     $('category').innerHTML =
       meter(n) +
       '<em>' +
       level +
       '</em><i></i>' +
       (index === 3 ? (record(a.id) >= a.goal ? '★ ' + a.prize + ' won' : 'Win a ' + a.prize) : type)
-    $('stats').innerHTML =
-      index === 3
+    const race = r?.race?.state()
+    $('stats').innerHTML = race?.best
+      ? stat('clock', 'Best time', race.best.toFixed(2), 's') +
+        stat('loop', 'Wins', race.wins) +
+        stat('height', 'Height', r.maxH, 'm')
+      : index === 3
         ? stat('loop', a.unit, a.tries) +
           stat('height', 'Target', a.goal, 'pts') +
           stat('speed', 'Best', record(a.id), 'pts')
         : r
-          ? stat('speed', 'Top speed', Math.round(r.vMax * 3.6), 'km/h') +
+          ? stat('speed', race ? 'Launch' : 'Top speed', Math.round(r.vMax * 3.6), 'km/h') +
             (r.summit ? stat('height', 'Height', '5,280', 'ft') : stat('height', 'Height', r.maxH, 'm')) +
             (r.zeroG
               ? stat('loop', r.inversions ? 'Zero-G rolls' : 'Zero-G hills', r.floats)
@@ -117,8 +124,16 @@ export function setupSelector(list, start, vr, light) {
             ? stat('height', 'Ride height', a.motion?.height ?? [48, 3, null, 13][i - 5], 'm') +
               stat('clock', 'Cycle', a.motion?.period ?? [52, 14, null, 40][i - 5], 'sec') +
               (parkHighlights[i] ? stat(...parkHighlights[i]) : '')
-            : stat('loop', 'Coasters', coasterOrder.length) + stat('height', 'Park rides', parkOrder.length)
-    $('launch').textContent = index === 3 ? 'Play now' : i === 9 ? 'Explore park' : 'Ride now'
+            : stat('loop', 'Coasters', coasterOrder.length) +
+              stat('height', 'Park rides', parkOrder.length) +
+              stat('clock', 'Gold tickets', passport.state().tickets + '/3')
+    $('launch').textContent = r?.race
+      ? 'Race now'
+      : index === 3
+        ? 'Play now'
+        : i === 9
+          ? 'Explore park'
+          : 'Ride now'
     $('wingToggle').hidden = $('starToggle').hidden = !r
     $('handsToggle').hidden = !r && !list[i].motion
     $('ride').disabled = false
@@ -133,6 +148,7 @@ export function setupSelector(list, start, vr, light) {
         ...ids.map((j) => {
           const el = document.createElement('button')
           el.className = 'card'
+          if (list[j].ref?.race) el.classList.add('duel')
           el.style.backgroundImage = picture(j)
           el.innerHTML = '<strong>' + list[j].name + '</strong>' + meter(data[j][2])
           el.onclick = () => choose(j)
@@ -143,6 +159,8 @@ export function setupSelector(list, start, vr, light) {
     for (const [j, card] of [...$('cards').children].entries()) {
       const active = ids[j] === i
       card.classList.toggle('selected', active)
+      card.classList.toggle('earned', passport.earned.has(ids[j]))
+      card.title = list[ids[j]].name + (passport.earned.has(ids[j]) ? '  ·  Stamped' : '')
       card.setAttribute('aria-pressed', active)
       if (active && index !== 2) card.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }

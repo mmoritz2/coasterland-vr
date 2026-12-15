@@ -212,6 +212,21 @@ export function createOnboard(rig, fx, pulse) {
       i = c.idxAt(s)
     const speed = Math.round(c.v * 3.6),
       gforce = c.loadAt(i).toFixed(1)
+    if (c.race) {
+      const [headline, detail] = c.race.hud(true)
+      const key = [headline, detail, speed].join()
+      if (last === key) return
+      last = key
+      display.material.write((g, w, h) => {
+        const hot = c.race.open
+        g.fillStyle = hot ? '#ffbe21' : '#100f1d'
+        g.fillRect(0, 0, w, h)
+        words(g, headline.toUpperCase(), 320, 61, 66, hot ? '#150c10' : '#ffda83', 598)
+        words(g, detail, 320, 124, 43, hot ? '#150c10' : '#fff', 595)
+        words(g, speed + ' KM/H     •     ' + gforce + ' G', 320, 179, 32, hot ? '#501b00' : '#8aeeff', 570)
+      })
+      return
+    }
     const phase = c.phaseAt(i)
     const info =
       (c.summit && (phase === 'lift' || phase === 'dive' || phase === 'summit')

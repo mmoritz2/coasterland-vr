@@ -1,23 +1,25 @@
 import { buildDistrict, shops } from './district.js'
 import { buildStation } from './station.js'
-import { createVisitors } from './visitors.js?v=2'
+import { createVisitors } from './visitors.js?v=duel'
 import { buildFright } from './fright.js'
 import { buildAbyss } from './abyss.js'
 import { buildEclipse, swingLaunch } from './eclipse.js'
+import { parkPassport } from './passport.js'
+import { infernoTrack, raceController, buildCaldera, racingShell } from './inferno.js'
 import { buildStratos } from './stratos.js'
-import { createPanel, seats } from './vr-panel.js'
-import { createOnboard, handset } from './vr-ride.js'
+import { createPanel, seats } from './vr-panel.js?v=duel'
+import { createOnboard, handset } from './vr-ride.js?v=duel'
 import { wingSeat, wingOffset } from './vr-wing.js'
 import { createRush } from './vr-rush.js'
 import { paving, promenade } from './promenade.js'
 import { games } from './booths.js'
-import { buildMidway } from './midway.js'
-import { createSound } from './sound.js'
+import { buildMidway } from './midway.js?v=duel'
+import { createSound } from './sound.js?v=duel'
 import { buildRides } from './attractions.js'
 import * as THREE from './assets/three.module.min.js'
 import { alpineValley, batch } from './landscape.js'
 import { newTracks } from './rides.js'
-import { setupSelector, icon } from './selector.js'
+import { setupSelector, icon } from './selector.js?v=duel'
 const $ = (id) => document.getElementById(id)
 const G = 9.81
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
@@ -41,7 +43,8 @@ app.appendChild(renderer.domElement)
 const scene = new THREE.Scene()
 const park = new THREE.Group(),
   coast = new THREE.Group()
-scene.add(park, coast)
+const caldera = new THREE.Group()
+scene.add(park, coast, caldera)
 const valley = alpineValley(scene, renderer, park)
 
 const riderCam = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, 0.05, 2600)
@@ -315,6 +318,7 @@ const COASTERS = [
   comet,
   eclipse,
   stratos,
+  infernoTrack(),
 ]
 
 // ---------------------------------------------------------------- coaster builder
@@ -372,7 +376,7 @@ function buildCoaster(cfg) {
   const spd = new Float32Array(M)
   const vStation = 5.5,
     vMin = 2.2,
-    loss = cfg.zeroG || cfg.swingLaunch ? 0.022 : 0.15
+    loss = cfg.duel || cfg.zeroG || cfg.swingLaunch ? 0.022 : 0.15
   let E = cfg.cliff ? G * (P[iCliff].y - slipDistance) : G * P[iCrest].y + 0.5 * cfg.vLift ** 2
   for (let i = 0; i < M; i++) {
     if (peaks) {
@@ -428,7 +432,7 @@ function buildCoaster(cfg) {
     const f = (i - iBrake) / (M - 1 - iBrake)
     const k = f * f * (3 - 2 * f)
     spd[i] =
-      cfg.swingLaunch || peaks
+      cfg.swingLaunch || cfg.duel || peaks
         ? Math.sqrt((1 - f) * vBrakeIn ** 2 + f * vStation ** 2)
         : vBrakeIn + (vStation - vBrakeIn) * k
   }
@@ -448,6 +452,7 @@ function buildCoaster(cfg) {
     Az[i] = (v2 * (T[ip].z - T[im].z)) / (2 * ds)
     if (
       peaks ||
+      cfg.duel ||
       cfg.zeroG ||
       (cfg.swingLaunch && i > iStop && i < M - 1) ||
       (cfg.cliff && i * ds > release)
@@ -479,6 +484,7 @@ function buildCoaster(cfg) {
   const nearestWing = wing ? nearest(15, 3, 178) : 0
   const exit = wing ? nearest(28.5, 34.2, 232) : 0
   const roll = (lo, hi) => ({ start: nearest(...lo), end: nearest(...hi) })
+  const loop = cfg.loop && roll(...cfg.loop)
   const twists = cfg.twists?.map(([start, end]) => roll(start, end)) || []
   const stall = cfg.stall && roll(...cfg.stall)
   const rolls = wing ? [roll([22, 20.7, 142], [22, 20.7, 96]), roll([22, 6, 70], [22, 6, -26])] : []
@@ -495,7 +501,10 @@ function buildCoaster(cfg) {
       (wing && i > nearestWing && i < exit) ||
       (cfg.key === 'sky' && P[i].x > 106 && local < 125 && local > 76) ||
       (cfg.key === 'bolt' && P[i].x - ox > 94 && local > 110 && local < 170)
-    if (peaks && ((i >= peaks[1].start && i <= peaks[1].end) || (i >= peaks[2].start && i <= peaks[2].end))) {
+    if (
+      (loop && i >= loop.start && i <= loop.end) ||
+      (peaks && ((i >= peaks[1].start && i <= peaks[1].end) || (i >= peaks[2].start && i <= peaks[2].end)))
+    ) {
       // Follow the loop through vertical without flipping the camera at the crown.
       a.set(0, t.z, -t.y)
     } else if (!invert) {
@@ -670,7 +679,8 @@ function buildCoaster(cfg) {
       const far = []
       for (let r = 0; r < rings;) {
         const distance = Math.abs(center - r)
-        const gap = center >= 0 && Math.min(distance, rings - distance) < rings / 16 ? 1 : step
+        const gap =
+          center >= 0 && Math.min(distance, rings - distance) < rings / 16 ? 1 : Math.min(step, rings - r)
         for (let k = 0; k < sides; k += skipSides) {
           const a = r * sides,
             b = ((r + gap) % rings) * sides,
@@ -685,9 +695,10 @@ function buildCoaster(cfg) {
       simpler.setIndex(far)
       return simpler
     }
-    // On the 12.6 km course keep a full-detail section around the train.
+    // Keep a full-detail section around the train on long or double tracks.
     // All variants share vertex data, with no rebuilding during a ride.
-    const sections = peaks && Array.from({ length: 16 }, (_, j) => simplified(4, (rings * j) / 16))
+    const sections =
+      (peaks || cfg.duel) && Array.from({ length: 16 }, (_, j) => simplified(4, (rings * j) / 16))
     rails.push({
       mesh,
       near: g,
@@ -707,7 +718,16 @@ function buildCoaster(cfg) {
   if (cfg.key === 'wing' || cfg.launch || cfg.glow) {
     for (const x of [-0.71, 0.71]) tube(x, -0.2, 0.023, 4, 4, glow)
   }
-  if (cfg.launch && !cfg.swingLaunch) {
+  const blue = cfg.duel && paint(0x00a2d9)
+  const ice = cfg.duel && new THREE.MeshBasicMaterial({ color: 0x5bffff })
+  if (cfg.duel) {
+    for (const side of [-1, 1]) {
+      tube(cfg.duel + side * 0.6, -0.2, 0.106, 6, 4, blue)
+      tube(cfg.duel + side * 0.71, -0.2, 0.038, 4, 4, ice)
+    }
+    tube(cfg.duel, -0.68, 0.22, 5, 4, blue)
+  }
+  if (cfg.launch && !cfg.swingLaunch && !cfg.duel) {
     const arch = new THREE.TorusGeometry(3, 0.18, 6, 32)
     const strip = new THREE.TorusGeometry(2.81, 0.055, 5, 32)
     for (let j = 0; j < (cfg.backwards ? 20 : 12); j++) {
@@ -721,7 +741,7 @@ function buildCoaster(cfg) {
       }
     }
   }
-  function instAlong(geo, mat, stride, offU) {
+  function instAlong(geo, mat, stride, offU, offR = 0) {
     const idxs = []
     for (let i = 0; i < M; i += stride) idxs.push(i)
     const im = new THREE.InstancedMesh(geo, mat, idxs.length)
@@ -730,7 +750,7 @@ function buildCoaster(cfg) {
       q = new THREE.Quaternion(),
       one = V3(1, 1, 1)
     idxs.forEach((i, n) => {
-      p.copy(P[i]).addScaledVector(N[i], offU)
+      p.copy(P[i]).addScaledVector(N[i], offU).addScaledVector(B[i], offR)
       q.set(quatA[i * 4], quatA[i * 4 + 1], quatA[i * 4 + 2], quatA[i * 4 + 3])
       m.compose(p, q, one)
       im.setMatrixAt(n, m)
@@ -752,6 +772,7 @@ function buildCoaster(cfg) {
     }
     ties.push({ im, blocks })
   }
+  if (cfg.duel) instAlong(new THREE.BoxGeometry(1.44, 0.28, 0.15), blue, 6, -0.37, cfg.duel)
   instAlong(new THREE.BoxGeometry(1.36, 0.08, 0.16), mats.tie, 8, -0.32)
   instAlong(new THREE.BoxGeometry(0.16, 0.46, 0.16), mats.tie, 8, -0.55)
   {
@@ -859,6 +880,11 @@ function buildCoaster(cfg) {
       bx(1.74, 0.1, 0.14, 0, 0.93, 1.0),
       bx(1.74, 0.1, 0.14, 0, 0.78, -1.5),
     ]
+    if (cfg.duel) {
+      // Race shells wrap around the floor and bulkheads.
+      body.splice(1, 2)
+      trim.splice(0, 2)
+    }
     if (front) {
       body.push(bx(1.4, 0.42, 0.7, 0, 0.36, -1.85))
       trim.push(bx(1.0, 0.12, 0.5, 0, 0.62, -1.75))
@@ -923,6 +949,7 @@ function buildCoaster(cfg) {
         }
       }
     }
+    if (cfg.duel) racingShell(g, c === 0, mats.body, mats.trim, MAT.dark, glow)
     batch(g)
     park.add(g)
     cars.push(g)
@@ -988,6 +1015,30 @@ function buildCoaster(cfg) {
     if (c.backwards) q.multiply(turn)
   }
   const samples = P.filter((_, i) => i % 64 === 0)
+  if (cfg.duel) {
+    c.race = raceController(
+      c,
+      (...args) => {
+        effect(...args)
+        if (inXR && !vr.dash) {
+          if (args[0] === 'gold') onboard.announce('Trigger now!', 1.7)
+          if (args[0] === 'nitro' || args[0] === 'perfect')
+            onboard.announce(args[0] === 'nitro' ? 'Boost!' : 'Perfect boost!', 1.4)
+          if (args[0] === 'prize' || args[0] === 'brake') onboard.announce(c.race.hud(true)[0], 4)
+        }
+      },
+      pulse,
+    )
+    c.rivalCars = cars.map((car) => {
+      const rival = car.clone()
+      rival.traverse((o) => {
+        if (o.material === mats.body) o.material = blue
+        if (o.material === mats.trim || o.material === glow) o.material = ice
+      })
+      park.add(rival)
+      return rival
+    })
+  }
   const station = buildStation(park, ox, oz, cfg, cars)
   c.detail = function (eye, riding) {
     station(eye, c)
@@ -1043,7 +1094,7 @@ function buildCoaster(cfg) {
       return
     }
     if (c.swing?.advance(c, dt)) return
-    let target = arrAt(spd, c.s)
+    let target = arrAt(spd, c.s) + (c.race?.extra || 0)
     if (c.s < sStop) target = Math.min(target, Math.sqrt(0.16 + 3.2 * (sStop - c.s)))
     c.v = Math.min(target, c.v + 12 * dt)
     const prev = c.s
@@ -1062,10 +1113,17 @@ function buildCoaster(cfg) {
       c.swing?.reset()
       c.laps++
     }
+    c.race?.step(prev, dt)
   }
+  const lane = V3()
   c.place = function () {
     for (let k = 0; k < cars.length; k++) {
       c.sampleCar(k * 3, cars[k].position, cars[k].quaternion)
+      if (c.race) {
+        const car = c.rivalCars[k]
+        sampleAt(c.race.rival - 3 * k, car.position, car.quaternion)
+        car.position.add(lane.set(cfg.duel, 0, 0).applyQuaternion(car.quaternion))
+      }
     }
   }
   c.onLift = (i) => !cfg.launch && c.hold <= 0 && i > iLiftStart && i <= iCrest
@@ -1136,6 +1194,7 @@ function buildCoaster(cfg) {
     return c.zeroG && zones.some((z) => i >= z.i0 && i <= z.i1)
   }
   c.msg = function (i) {
+    if (c.race) return c.race.hud(false).join('  ·  ')
     const phase = c.phaseAt(i)
     if (peaks && phase) {
       if (phase === 'lift')
@@ -1172,6 +1231,7 @@ function buildCoaster(cfg) {
     return ''
   }
   c.reset = function (holdFor) {
+    c.race?.reset()
     c.swing?.reset()
     c.hanging = false
     c.s = sStop
@@ -1188,6 +1248,10 @@ const coasters = COASTERS.map((cfg) => {
   if (cfg.summit) {
     coast.add(...park.children.slice(start))
     batch(coast)
+  } else if (cfg.duel) {
+    caldera.add(...park.children.slice(start))
+    batch(caldera)
+    track.volcano = buildCaldera(caldera, track, cfg)
   }
   return track
 })
@@ -1516,6 +1580,7 @@ function pathHop() {
     const path = PATHS.some(([x1, z1, x2, z2, w]) => segDist(x, z, x1, z1, x2, z2) < w / 2 - 0.32)
     const safe =
       district.clear(x, z) &&
+      passport.clear(x, z) &&
       Math.hypot(x - 55, z - 110) > 10 &&
       Math.hypot(x - 152, z - 40) > 11.8 &&
       Math.hypot(x - 152, z - 122) > 7 &&
@@ -1627,8 +1692,8 @@ function updateWalk(dt) {
     const k = base / mag
     const nextX = walkPos.x + (fwd.x * mf + right.x * mr) * k * dt
     const nextZ = walkPos.z + (fwd.z * mf + right.z * mr) * k * dt
-    if (district.clear(nextX, walkPos.z)) walkPos.x = nextX
-    if (district.clear(walkPos.x, nextZ)) walkPos.z = nextZ
+    if (district.clear(nextX, walkPos.z) && passport.clear(nextX, walkPos.z)) walkPos.x = nextX
+    if (district.clear(walkPos.x, nextZ) && passport.clear(walkPos.x, nextZ)) walkPos.z = nextZ
     walkPos.x = clamp(walkPos.x, -380, 410)
     walkPos.z = clamp(walkPos.z, -260, 255)
   }
@@ -1639,8 +1704,9 @@ function updateWalk(dt) {
     }
   }
   if (inXR) {
-    const near = midway.nearby(walkPos)
-    if (near && lastNear !== near) onboard.announce('Trigger to play   /   ' + near.name, 3)
+    const near = nearby()
+    if (near && lastNear !== near)
+      onboard.announce(near.ref ? 'Trigger to race Inferno' : 'Trigger to play   /   ' + near.name, 3)
     lastNear = near
   }
   const eye = inXR ? 1.6 : 1.7
@@ -1704,6 +1770,11 @@ function updateCameras(dt) {
     freeCam.lookAt(tmpL.copy(rig.position).addScaledVector(tmpT, -6))
   } else {
     const a = t * 0.032
+    if (cur().ref?.race) {
+      freeCam.position.set(-4450 + Math.cos(a) * 610, 340, 280 + Math.sin(a) * 740)
+      freeCam.lookAt(-4450, 20, 280)
+      return
+    }
     if (cur().ref?.summit) {
       freeCam.position.set(1390 + Math.cos(a) * 1450, 890 + Math.sin(a) * 180, 480 + Math.sin(a) * 1480)
       freeCam.lookAt(1390, 465, 480)
@@ -1735,6 +1806,8 @@ const panelVR = createPanel(lookPivot, riderCam, ATTRACTIONS, () => {
     ...vr,
     haunted,
     index: current,
+    stamps: passport.earned,
+    count: passport.count(),
     comfort,
     muted,
     light: haunted ? 'Fright Night' : $('lighting').selectedOptions[0].textContent,
@@ -1744,6 +1817,8 @@ const panelVR = createPanel(lookPivot, riderCam, ATTRACTIONS, () => {
 const hands = [],
   raycaster = new THREE.Raycaster()
 const onboard = createOnboard(rig, effect, pulse)
+const passport = parkPassport(park, ATTRACTIONS, effect, pulse, onboard.announce)
+const nearby = () => passport.near(walkPos) || midway.nearby(walkPos)
 const rush = createRush(rig, effect, pulse)
 const forwardRay = V3(),
   headLocal = V3(),
@@ -1863,7 +1938,7 @@ function controllerAim(c) {
   return controllerRay(c) && midway.aimRay(raycaster.ray)
 }
 function playNearby() {
-  const near = midway.nearby(walkPos)
+  const near = nearby()
   if (cur().kind !== 'walk' || !near || paused) return false
   selectAttraction(ATTRACTIONS.indexOf(near))
   return true
@@ -2007,6 +2082,10 @@ function buildMenu() {
         }
         return
       }
+      if (cur().ref?.race) {
+        cur().ref.race.fire()
+        return
+      }
       if (playNearby()) return
       openMenu()
     })
@@ -2070,7 +2149,8 @@ function beginVRRide() {
   onboard.reset(cur().ref, vr.stars)
   hop.cancel()
   lastNear = null
-  if (cur().ref && vr.stars) onboard.announce('★  Raise the matching hand at each star', 5)
+  if (cur().ref?.race) onboard.announce('Trigger on gold for boost     /     Grip for menu', 5)
+  else if (cur().ref && vr.stars) onboard.announce('★  Raise the matching hand at each star', 5)
   else if ((cur().ref || cur().motion) && vr.handsUp)
     onboard.announce('50 km/h  •  Both hands up     /     Grip for menu', 4)
   else if (cur().kind === 'walk') onboard.announce('Push right stick forward • Aim at path • Release', 6)
@@ -2095,7 +2175,7 @@ const msgEl = $('msg'),
 let hudTick = 0,
   lastMsg = ''
 function updateHUD() {
-  if (++hudTick % 4 && !cur().motion) return
+  if (++hudTick % 4 && !cur().motion && !cur().ref?.race) return
   const ride = cur().ref
   tSkip.hidden = !ride || ride.launch || ride.idxAt(ride.s) >= ride.iCrest
   const a = cur()
@@ -2108,8 +2188,12 @@ function updateHUD() {
     return
   }
   if (a.kind === 'walk') {
-    const near = midway.nearby(walkPos)
-    hintEl.textContent = near ? 'E  ·  Play ' + near.name : 'WASD to walk · Drag to look'
+    const near = nearby()
+    hintEl.textContent = near
+      ? near.ref
+        ? 'E  ·  Race Inferno'
+        : 'E  ·  Play ' + near.name
+      : 'WASD to walk · Drag to look'
     hintEl.classList.toggle('near', !!near)
   }
   let speed, alt, gForce, message
@@ -2120,6 +2204,17 @@ function updateHUD() {
     alt = Math.max(0, c.P[i].y - 3)
     gForce = c.loadAt(i)
     message = c.msg(i)
+    if (c.race) {
+      const run = c.race.state()
+      $('boost').classList.toggle('gold', run.ready && !paused)
+      $('boost').classList.toggle('perfect', run.ready && run.meters <= 54 && !paused)
+      $('boost').disabled = paused || !!run.result || !!c.hold
+      $('timing').textContent = run.seconds.toFixed(2) + ' s'
+      $('raceLead').textContent = (run.lead > 0 ? '+' : '') + run.lead.toFixed(1) + ' m'
+      $('raceLead').classList.toggle('ahead', run.lead >= 0)
+      for (const [j, light] of [...$('lights').children].entries())
+        light.className = run.gates[j] || (run.ready && run.gate === j + 1 ? 'ready' : '')
+    }
     trackBar.hidden = false
     progEl.style.width = Math.max(0, c.s / c.L) * 100 + '%'
   } else {
@@ -2149,10 +2244,11 @@ function tick(step) {
   if (!paused && !menu.open) {
     t += dt
     for (const c of coasters) {
+      if ((cur().ref?.race || c.race) && cur().ref !== c) continue
       c.update(dt)
       c.place()
     }
-    updatePark(dt)
+    if (!cur().ref?.race) updatePark(dt)
   }
   const a = cur()
   if (a.kind === 'flat') flatKin(a, t)
@@ -2160,7 +2256,8 @@ function tick(step) {
   updateCameras(dt)
   if (inXR) updatePointer()
   if (a.kind === 'game' && !paused && !menu.open) midway.update(dt)
-  if (!paused && !menu.open) fright.update(a, current, dt, riderCam, view === 'rider' || inXR, inXR, comfort)
+  if (!paused && !menu.open && !a.ref?.race)
+    fright.update(a, current, dt, riderCam, view === 'rider' || inXR, inXR, comfort)
 
   let v = 0,
     onLift = false
@@ -2174,6 +2271,7 @@ function tick(step) {
     onboard.update(a, hands, dt, vr.dash, vr.stars, vr.seat, vr.wing)
     rush.update(a, dt, v, onLift, hands, vr.handsUp, comfort, onboard.notice)
   }
+  if (!paused && !menu.open) passport.update(current, t, t - flatEpoch, walkPos, inXR, comfort, midway)
   if (step === undefined || step === 0) updateAudio(a, v, onLift, dt)
   let wantK = 0
   if (comfort && !menu.open && (view === 'rider' || inXR)) {
@@ -2192,16 +2290,25 @@ function tick(step) {
   if (step !== undefined && (step !== 0 || inXR)) return
   const eye = inXR || view === 'rider' ? rig.position : freeCam.position
   const offshore = !!a.ref?.summit
-  if (coast.visible !== offshore || park.visible === offshore) {
+  const duel = !!a.ref?.race
+  if (coast.visible !== offshore || caldera.visible !== duel || park.visible === (offshore || duel)) {
+    caldera.visible = duel
     coast.visible = offshore
-    park.visible = !offshore
+    park.visible = !offshore && !duel
     renderer.shadowMap.needsUpdate = true
   }
   valley.altitude(offshore, eye.y)
-  if (!offshore) district.update(eye, t, haunted || $('lighting').value === 'night')
-  midway.detail(eye)
-  flatRides.detail(eye, inXR)
-  for (const c of coasters) if (!!c.summit === offshore) c.detail(eye, inXR && c === a.ref)
+  if (duel) {
+    scene.fog.color.set(0x733d41)
+    scene.fog.density = 0.00168
+    a.ref.volcano(eye, t, comfort)
+  } else if (!offshore) district.update(eye, t, haunted || $('lighting').value === 'night')
+  if (!duel) {
+    midway.detail(eye)
+    flatRides.detail(eye, inXR)
+  }
+  for (const c of coasters)
+    if (!!c.summit === offshore && !!c.race === duel) c.detail(eye, inXR && c === a.ref)
   people.update(eye, t, offshore, inXR, a.kind === 'game', inXR || view === 'rider' ? riderCam : freeCam)
   renderer.render(scene, inXR || view === 'rider' ? riderCam : freeCam)
 }
@@ -2211,14 +2318,19 @@ const title = $('title'),
   panel = $('panel'),
   tView = $('tView'),
   tSkip = $('tSkip')
-const selector = setupSelector(ATTRACTIONS, startRide, enterVR, (mode, eclipse) =>
-  valley.light(haunted ? 'fright' : mode, eclipse),
+const selector = setupSelector(
+  ATTRACTIONS,
+  startRide,
+  enterVR,
+  (mode, eclipse) => valley.light(haunted ? 'fright' : mode, eclipse),
+  passport,
 )
+$('passportButton').onclick = () => passport.open(selector.choose)
 function setFright(enabled) {
   haunted = enabled
   document.body.classList.toggle('fright', enabled)
   $('fright').setAttribute('aria-pressed', String(enabled))
-  fright.enable(enabled)
+  fright.enable(enabled && !cur().ref?.race)
   midway.setFright(enabled)
   sound?.theme(enabled)
   $('cards').dataset.group = ''
@@ -2259,7 +2371,7 @@ function selectAttraction(i, fromTitle = false) {
   const a = ATTRACTIONS[i]
   yaw = pitch = 0
   if (a.kind === 'walk') {
-    if (fromTitle || !walkStarted) {
+    if (fromTitle || !walkStarted || cur().ref?.race || cur().ref?.summit) {
       walkPos.set(42, 0, -62)
       walkYaw = yaw = Math.PI
     } else if (current !== i) {
@@ -2272,7 +2384,9 @@ function selectAttraction(i, fromTitle = false) {
   }
   if (a.kind === 'flat') flatEpoch = t
   current = i
-  fright.enable(haunted)
+  passport.reset()
+  fright.enable(haunted && !a.ref?.race)
+  $('raceHud').hidden = $('boost').hidden = !a.ref?.race
   const game = a.kind === 'game'
   heldBy = activeHand = drag = null
   midway.begin(game ? a.id : -1, inXR)
@@ -2386,8 +2500,11 @@ function skipLift() {
   c.place()
   setPaused(false)
 }
+$('boost').onclick = () => {
+  if (!paused) cur().ref?.race?.fire()
+}
 window.addEventListener('keydown', (e) => {
-  if (panel.open || inXR) return
+  if (panel.open || $('passport').open || inXR) return
   keys[e.code] = true
   if (e.repeat) return
   if (e.code === 'KeyF') fullscreen()
@@ -2403,6 +2520,7 @@ window.addEventListener('keydown', (e) => {
     showMenu()
     return
   }
+  if (e.code === 'KeyB' && !paused) cur().ref?.race?.fire()
   if (e.code === 'KeyE') playNearby()
   if (e.key === '1') setView('rider')
   if (e.key === '2') setView('chase')
@@ -2626,6 +2744,8 @@ window.render_game_to_text = () => {
     hanging: c?.hanging,
     abyss: c?.cliff ? c.phaseAt(row) : undefined,
     eclipse: c?.swing ? c.phaseAt(row) : undefined,
+    passport: passport.state(),
+    race: c?.race?.state(),
     stratos: c?.summit ? c.phaseAt(row) : undefined,
     heightFt: c?.summit ? Math.round((c.P[row].y - 3) / 0.3048) : undefined,
     gForce: c ? c.loadAt(row) : a.kind === 'flat' ? hudG : undefined,
@@ -2660,6 +2780,8 @@ window.coaster = {
     c.hanging = false
     c.hold = 0
     c.v = c.arrAt(c.spd, c.s)
+    passport.seek()
+    c.race?.seek()
     c.place()
     tick(0)
   },

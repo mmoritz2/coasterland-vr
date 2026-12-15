@@ -39,7 +39,9 @@ export function createSound() {
   }
   const wind = layer(noise, 'lowpass', 400),
     bearings = layer(noise, 'bandpass', 94),
-    friction = layer(noise, 'bandpass', 1300)
+    friction = layer(noise, 'bandpass', 1300),
+    rivalWheels = layer(noise, 'bandpass', 250),
+    caldera = layer(noise, 'lowpass', 140)
   bearings.f.Q.value = 1.55
   loops.spray = layer(noise, 'bandpass', 2900)
   loops.water = layer(noise, 'lowpass', 840)
@@ -145,6 +147,22 @@ export function createSound() {
   function fx(event, pan = 0, strength = 1) {
     const k = 0.94 + Math.random() * 0.12
     switch (event) {
+      case 'miss':
+        tone(247, 0.04, 0.31, 0, 0, 154)
+        break
+      case 'gold':
+        tone(660, 0.085, 0.22, 0, 0, 660)
+        tone(988, 0.095, 0.32, 0, 0.12, 988)
+        break
+      case 'perfect':
+      case 'nitro':
+        for (const s of [-1, 1]) {
+          hiss(1820, 0.6, 0.29, 0.58, s)
+          tone(98 + s * 3, 0.09, 1.15, s, 0, 47)
+          tone(220, 0.033, 0.61, s, 0.08, event === 'perfect' ? 1320 : 880)
+        }
+        if (event === 'perfect') tone(1319, 0.064, 0.53, 0, 0.27)
+        break
       case 'catapult':
         hiss(2130, 0.42, 0.32, 0.72)
         for (const s of [-1, 1]) {
@@ -370,6 +388,23 @@ export function createSound() {
     target(wind.p.pan, 0.63 * airPan)
     target(bearings.p.pan, 0.71 * trackPan)
     target(friction.p.pan, 0.56 * trackPan)
+    if (c?.race) {
+      // Pan the sound of the blue train toward its actual middle row,
+      // even through the roll and when the listener turns to face it.
+      const p = c.rivalCars[2].position
+      const dx = p.x - eye.x,
+        dy = p.y - eye.y,
+        dz = p.z - eye.z
+      const d = Math.max(1, Math.hypot(dx, dy, dz))
+      target(rivalWheels.p.pan, (dx * right.x + dy * right.y + dz * right.z) / d)
+      target(rivalWheels.f.frequency, 165 + speed * 6.8 + Math.sin(t * 21) * 31)
+      target(rivalWheels.g.gain, (Math.min(1, speed / 28) * 0.29) / (1 + (d / 15) ** 2))
+      target(caldera.f.frequency, 110 + 120 * Math.max(0, 1 - eye.y / 50) + Math.sin(t * 3) * 17)
+      target(caldera.g.gain, ambient * (0.42 + 0.1 * Math.sin(t * 2.6)))
+    } else if (rivalWheels.g.gain.value > 0.0001 || caldera.g.gain.value > 0.0001) {
+      target(caldera.g.gain, 0)
+      target(rivalWheels.g.gain, 0)
+    }
     const gate = state === 'gates' ? c.gateAt(i) : -1
     if (gate >= 0 && gate !== lastGate) {
       const pan = gate % 2 ? -0.91 : 0.91

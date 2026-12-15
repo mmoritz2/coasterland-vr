@@ -178,9 +178,23 @@ const { chromium } = require('playwright'),
     const eclipse = await snap('eclipseXR')
     assert.equal(eclipse.name, 'Eclipse')
     assert.ok(eclipse.eclipse === 'hang' && eclipse.kmh === 0 && eclipse.position[1] > 66)
-    await advance(11200)
-    const boost = await snap('eclipseBoostXR')
+    // Sample the launch while advancing the simulation. Screenshot timing
+    // varies with the rendering cost and can miss the speed peak.
+    const boost = await page.evaluate(() => {
+      for (let i = 0; i < 145 && coaster.state.kmh <= 260; i++) advanceTime(100, false)
+      return coaster.state
+    })
+    await snap('eclipseBoostXR')
     assert.ok(boost.kmh > 260 && boost.vr.seat === 'Back')
+    await press('squeeze')
+    await point('ride23')
+    await page.evaluate(() => {
+      for (let i = 0; i < 170 && !coaster.state.race.ready; i++) advanceTime(100, false)
+    })
+    assert.ok((await state()).race.ready)
+    await press('trigger')
+    const duel = await snap('infernoXR')
+    assert.ok(duel.race.hits === 1 && !duel.menuOpen)
     await press('squeeze')
     await point('ride14')
     await press('squeeze')

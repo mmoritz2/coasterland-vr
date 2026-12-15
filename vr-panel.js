@@ -1,6 +1,6 @@
 import * as T from './assets/three.module.min.js'
 import { label } from './models.js'
-import { coasterOrder, parkOrder } from './selector.js'
+import { coasterOrder, parkOrder } from './selector.js?v=duel'
 
 const W = 1560,
   H = 1050,
@@ -93,8 +93,9 @@ export function createPanel(parent, camera, list, status) {
         g.lineTo(x + size * 0.35, y)
         g.fill()
       }
-      text('COASTERLAND', 157, 69, 56, chalk, 'left', 350, true)
-      text('VR', 500, 69, 56, accent, 'left', 92, true)
+      text('COASTERLAND', 157, 53, 56, chalk, 'left', 350, true)
+      text('VR', 500, 53, 56, accent, 'left', 92, true)
+      text('PASSPORT   ' + s.count + '   STAMPS', 163, 103, 28, gold)
       button('fright', 682, 29, 456, 83, s.haunted ? '#713412' : '#1c3148', s.haunted ? '#ff8e43' : null)
       text(
         'Fright Night   •   ' + (s.haunted ? 'On' : 'Off'),
@@ -110,7 +111,15 @@ export function createPanel(parent, camera, list, status) {
       cats.forEach((name, i) => {
         const x = 40 + 299 * i
         button('tab' + i, x, 139, 283, 87, tab === i ? '#e9f8ff' : '#1e354f')
-        text(name, x + 141, 184, 37, tab === i && !hover.has('tab' + i) ? '#0a2135' : chalk, 'center', 263)
+        text(
+          i === 3 && s.stamps.has(9) ? '✓ ' + name : name,
+          x + 141,
+          184,
+          37,
+          tab === i && !hover.has('tab' + i) ? '#0a2135' : chalk,
+          'center',
+          263,
+        )
       })
       function option(id, title, value, note, i, enabled) {
         const x = 40 + (i % 3) * 499,
@@ -181,6 +190,11 @@ export function createPanel(parent, camera, list, status) {
           g.fillStyle = shade
           g.fillRect(x, y, w, h)
           g.restore()
+          if (s.stamps.has(id)) {
+            const stampX = compact ? x + 42 : x + w - 48
+            box(stampX - 23, y + 10, 46, 46, 14, gold)
+            text('✓', stampX, y + 34, 34, '#231406', 'center')
+          }
           if (active || hot) {
             box(x + 3, y + 3, w - 6, h - 6, 17, null, hot ? mint : accent)
             const t = active ? 'RESTART' : tab === 2 ? 'PLAY' : 'RIDE'
@@ -198,13 +212,15 @@ export function createPanel(parent, camera, list, status) {
             w - 55,
             true,
           )
-          const caption = a.ref?.backwards
-            ? a.sub + '  /  Reverse'
-            : a.ref?.zeroG
-              ? a.sub + '  /  Zero G'
-              : a.ref
-                ? a.sub + '   /   ' + a.ref.maxH + ' m'
-                : a.sub
+          const caption = a.ref?.race
+            ? 'TRIGGER ON GOLD'
+            : a.ref?.backwards
+              ? a.sub + '  /  Reverse'
+              : a.ref?.zeroG
+                ? a.sub + '  /  Zero G'
+                : a.ref
+                  ? a.sub + '   /   ' + a.ref.maxH + ' m'
+                  : a.sub
           text(caption, x + 25, y + h - (compact ? 32 : 38), 32, '#d5e6fb', 'left', w - 51)
         })
         if (tab === 0) {

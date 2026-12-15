@@ -557,6 +557,9 @@ export function buildMidway(scene, fx, fright) {
     nearby,
     place,
     detail,
+    get score() {
+      return score
+    },
     get phase() {
       return phase
     },

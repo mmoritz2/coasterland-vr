@@ -7,7 +7,7 @@
     <title>Coasterland VR • Alpine Park</title>
     <link rel="icon" href="mark.svg" />
     <link rel="preload" href="assets/fright.webp" as="image" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=duel" />
   </head>
   <body>
     <div id="app"></div>
@@ -20,6 +20,10 @@
           ><button id="games">Carnival</button><button id="explore">Explore</button>
         </nav>
         <div class="tools">
+          <button id="passportButton" aria-label="Park passport">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h14a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2ZM4 17h16"/><circle cx="12" cy="10.5" r="3.4"/></svg>
+            <span id="passCount"></span>
+          </button>
           <button id="sound" title="Sound (M)" aria-label="Toggle sound"></button>
           <button id="full" title="Fullscreen (F)" aria-label="Fullscreen" data-icon="full"></button>
           <button id="settings" title="Settings" aria-label="Settings" data-icon="settings"></button>
@@ -73,6 +77,11 @@
           ><button id="tSwitch" data-icon="right"></button>
         </div>
       </div>
+      <div id="raceHud" hidden>
+        <div id="lights"><i></i><i></i><i></i><i></i></div>
+        <strong id="timing"></strong><b id="raceLead"></b>
+      </div>
+      <button id="boost" hidden>Boost <kbd>B</kbd></button>
       <div id="hint">WASD to walk · Drag to look</div>
       <div id="msg"></div>
       <div id="gameHelp" hidden></div>
@@ -81,8 +90,16 @@
         <div><b id="alt"></b> m</div>
         <div><b id="gf"></b> G</div>
       </div>
+      <div id="stampToast" role="status" hidden></div>
       <div id="trackBar"><div id="prog"></div></div>
     </div>
+    <dialog id="passport" aria-labelledby="passportTitle">
+      <form method="dialog"><button aria-label="Close passport" data-icon="close"></button></form>
+      <h2 id="passportTitle">Park passport</h2>
+      <strong id="stampTotal"></strong>
+      <p>Pick an attraction to collect its stamp. Your progress stays on this browser.</p>
+      <div id="stampList"></div>
+    </dialog>
     <dialog id="panel">
       <form method="dialog"><button aria-label="Close" data-icon="close"></button></form>
       <h2 id="panelTitle">Settings</h2>
@@ -121,6 +138,6 @@
         teleport.
       </p>
     </dialog>
-    <script type="module" src="game.js?v=guests2"></script>
+    <script type="module" src="game.js?v=duel1"></script>
   </body>
 </html>

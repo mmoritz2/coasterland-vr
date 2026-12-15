@@ -895,3 +895,268 @@ p {
     margin-top: 3vh;
   }
 }
+#boost {
+  position: absolute;
+  pointer-events: auto;
+  bottom: 22px;
+  right: 22px;
+  min-width: 128px;
+  padding: 14px 18px;
+  background: #201925ec;
+  border: 2px solid #ff984b;
+  font-size: 18px;
+  font-weight: 800;
+  border-radius: 14px;
+  color: #ffdfae;
+  gap: 10px;
+  touch-action: manipulation;
+}
+#boost.gold {
+  background: #ffcd38;
+  color: #271304;
+  border-color: #fff3a6;
+  box-shadow: 0 0 28px #ff781980;
+}
+#boost kbd {
+  font: inherit;
+  border: 1px solid currentColor;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+.card.duel:after {
+  content: 'RACE';
+  position: absolute;
+  top: 10px;
+  left: 8px;
+  background: #ffc03a;
+  color: #251509;
+  padding: 3px 6px;
+  font-size: 10px;
+  border-radius: 4px;
+  letter-spacing: 1px;
+  font-weight: 900;
+}
+@media (max-width: 1280px) {
+  #cards .card.duel .meter {
+    display: none;
+  }
+}
+@media (max-width: 1020px), (max-height: 600px) {
+  #boost {
+    right: 12px;
+    bottom: 12px;
+    min-width: 86px;
+    padding: 11px;
+    font-size: 16px;
+  }
+  #boost kbd {
+    display: none;
+  }
+  #hud:has(#raceHud:not([hidden])) #msg {
+    bottom: 81px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 94%;
+    font-size: 14px;
+    padding: 10px;
+  }
+}
+
+#passportButton {
+  color: #ffda83;
+}
+@media (min-width: 1150px) {
+  #passportButton {
+    border-radius: 24px;
+    padding: 0 14px;
+    font-size: 13px;
+    gap: 7px;
+  }
+}
+@media (max-width: 1149px) {
+  #passCount {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  header .tools {
+    gap: 3px;
+  }
+  header .tools button {
+    height: 32px;
+    min-width: 32px;
+  }
+  header .tools svg {
+    height: 17px;
+  }
+}
+@media (max-width: 820px) {
+  header #full {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .brand {
+    font-size: 18px;
+  }
+}
+#passport {
+  width: min(825px, 94vw);
+  max-height: 88dvh;
+  background: linear-gradient(135deg, #182e44, #0c1422 72%);
+}
+#passportTitle {
+  margin: 0 0 6px;
+}
+#stampTotal {
+  color: #ffd580;
+}
+#stampList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(166px, 1fr));
+  gap: 9px;
+  margin-top: 20px;
+}
+#stampList button {
+  padding: 13px;
+  align-items: start;
+  background: #ffffff08;
+  border-radius: 10px;
+  border: 1px dashed #ffffff55;
+  flex-direction: column;
+  gap: 5px;
+}
+#stampList span {
+  font-size: 12px;
+  color: #adc3da;
+}
+#stampList button.earned {
+  border: 1px solid #ffa32f;
+  background: #ff951a14;
+}
+#stampList button.earned span {
+  color: #ffcc6c;
+}
+#stampList button:hover {
+  background: #ffffff26;
+}
+.card.earned strong:before {
+  content: '✓ ';
+  color: #ffda82;
+}
+#stampToast {
+  position: absolute;
+  top: 19%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 30px;
+  max-width: 90vw;
+  width: max-content;
+  text-align: center;
+  padding: 11px 21px;
+  color: #241506;
+  background: #ffd377;
+  font-weight: 800;
+  box-shadow: 0 6px 18px #08091a60;
+}
+@media (max-width: 520px) {
+  #passport {
+    padding: 16px;
+  }
+  #stampList {
+    grid-template-columns: 1fr 1fr;
+  }
+  #stampList button {
+    font-size: 14px;
+    padding: 10px;
+  }
+}
+
+#raceHud {
+  position: absolute;
+  left: 22px;
+  top: 75px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2px;
+  padding: 11px 15px;
+  border: 1px solid #ffffff30;
+  border-radius: 12px;
+  background: #100e1bd9;
+  color: #ffe6bb;
+}
+#lights {
+  display: flex;
+  gap: 4px;
+  transform: skew(-15deg);
+}
+#lights i {
+  width: 11px;
+  height: 16px;
+  background: #ffffff40;
+  border-radius: 2px;
+}
+#lights i.ready {
+  background: #ffbd25;
+  box-shadow: 0 0 8px #ff9409;
+}
+#lights i.hit {
+  background: #ff8525;
+}
+#lights i.perfect {
+  background: #ffeb76;
+}
+#lights i.miss {
+  background: #a52f38;
+}
+#raceLead {
+  color: #7deaff;
+}
+#raceLead.ahead {
+  color: #60ffc0;
+}
+#boost.perfect {
+  background: #fff8b3;
+  box-shadow: 0 0 27px #ffe774;
+}
+#hud:has(#boost.gold) #msg {
+  background: #ffce3c;
+  color: #1b0b02;
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  #raceHud {
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    top: 104px;
+  }
+  #hud:has(#raceHud:not([hidden])) .gauges {
+    left: 10px;
+    bottom: 12px;
+    padding: 12px 9px;
+    gap: 11px;
+    font-size: 11px;
+  }
+  #hud:has(#raceHud:not([hidden])) .gauges b {
+    font-size: 15px;
+  }
+  #hud:has(#raceHud:not([hidden])) #stampToast {
+    top: 162px;
+  }
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  #raceHud {
+    left: 12px;
+    top: 58px;
+    font-size: 13px;
+    padding: 8px 11px;
+  }
+  #hud:has(#raceHud:not([hidden])) #stampToast {
+    top: 104px;
+  }
+}

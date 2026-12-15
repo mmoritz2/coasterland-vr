@@ -1,18 +1,32 @@
 # Coasterland VR
 
-[Play in a headset or desktop browser](https://mmoritz2.github.io/coasterland-vr/)
+[Play in a headset or desktop browser](https://mmoritz2.github.io/coasterland-vr/) · [Race Inferno](https://mmoritz2.github.io/coasterland-vr/?ride=inferno)
 
 [Walk the park](https://mmoritz2.github.io/coasterland-vr/?ride=explore) to start on the midway. Follow the flags past the games and food stands to the carousel and fountain. At coaster stations, watch the platform gates close and the dispatch lights change before the train leaves.
 
 ![Fright Night on Redline](assets/fright.webp)
 
-Coasterland is a browser-based 3D park with eleven roller coasters, seven park rides, four carnival games and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, location recordings, synthesized mechanical sounds and track banking calculated from each route.
+Coasterland is a browser-based 3D park with twelve roller coasters, seven park rides, four carnival games and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, location recordings, synthesized mechanical sounds and track banking calculated from each route.
+
+## Inferno
+
+Take the orange train and beat the blue train through a 185 m climb, crater dive, vertical loop and barrel roll. The rival races independently. Watch the readout on your seat and listen for two rising notes.
+
+- When the display turns gold, **pull either trigger** in VR, **press B** on desktop or **tap Boost** on a touchscreen. Each gate gives you one shot.
+- Hit all four for a chance to win. Wait until the last 54 metres for a stronger boost. A perfect run can reach about 246 km/h.
+- **Grip** opens the VR menu. In **Settings**, the coaster display shows the gap, next gate and finish time. The race uses its own volcanic scenery in both park modes.
+
+## Park passport
+
+Open the passport beside the sound button to pick from 24 stamps. Finish a coaster lap, ride a full park ride cycle, hit a carnival game's target or win Inferno. In [Explore](https://mmoritz2.github.io/coasterland-vr/?ride=explore), follow the three golden tickets down the midway to earn the walking stamp. Under the Inferno sign, press **E**, tap the prompt or pull a trigger to enter the race.
+
+The VR menu marks completed attractions with checkmarks. This browser saves stamps, tickets, race wins and the fastest finish when local storage is available.
 
 ## Fright Night
 
 Fright Night starts on for new visitors. It adds a blood moon, bat swarms, pumpkin gates, a haunted midway and sudden ghost encounters with directional audio. Use the **Fright Night** switch on the ride screen or at the top of the VR menu to bring back the original park. The choice stays in this browser when local storage is available.
 
-**Ghost hunt** runs on all eighteen rides and in Explore. Listen for a heartbeat and a whisper. Face the glowing eyes for just over half a second to fill the ring and banish the ghost before it swoops past. In VR, turn your head. On a screen, drag to center the eyes in the front view. Each attraction keeps its own personal best. Starting another ride resets the current hunt.
+**Ghost hunt** runs on the eighteen original rides and in Explore. Listen for a heartbeat and a whisper. Face the glowing eyes for just over half a second to fill the ring and banish the ghost before it swoops past. In VR, turn your head. On a screen, drag to center the eyes in the front view. Each attraction keeps its own personal best. Starting another ride resets the current hunt.
 
 **Carnival streaks** give you 10 extra points for each consecutive successful throw or scoop after the first. A miss ends your streak. Knocking down several cans with one ball counts as one successful throw.
 
@@ -20,12 +34,12 @@ Fright Night starts on for new visitors. It adds a blood moon, bat swarms, pumpk
 
 1. Open the [game](https://mmoritz2.github.io/coasterland-vr/) in a WebXR browser such as Meta Quest Browser.
 2. Sit down facing forward, select a ride and press **Enter VR**. Accept the browser's immersive session prompt if it appears.
-3. Squeeze the grip to pause and open the park menu. The trigger also opens it on rides. Aim at an option and pull the trigger again to select. Squeeze the grip to resume. Choose **Leave VR** to return to the browser.
+3. Squeeze the grip to pause and open the park menu. On Inferno the trigger boosts. On the other rides the trigger also opens the menu. Aim at an option and pull the trigger again to select. Squeeze the grip to resume. Choose **Leave VR** to return to the browser.
 
 ### In the headset
 
 - **Seat** cycles through the front, middle and back of the train. Resume to see the new view. **Skip lift** goes straight to the crest when available.
-- **Wing seat** cycles through the right wing, left wing and inside the train on all eleven coasters. You can choose a wing before entering VR or from **Coasters** in the grip menu. The wing has no floor. Look down to see the water or ground through the gap beside the train.
+- **Wing seat** cycles through the right wing, left wing and inside the train on all twelve coasters. You can choose a wing before entering VR or from **Coasters** in the grip menu. The wing has no floor. Look down to see the water or ground through the gap beside the train.
 - **Recenter** places your head and controllers back in the seat. Look forward as you select it. Real head motion still works after centering.
 - Open **Settings** in VR to switch the comfort vignette, controller vibration, sound, lighting or the speed and G-force display. **Ride speed** cycles through 100%, 80% and 60% for coasters and park rides. The display shows simulated ride values at normal speed.
 - In **Explore**, use the left stick to walk and the right stick to snap-turn. To teleport, push the right stick forward and aim the right controller at a paved path. Release over a green marker to hop there. A red marker cancels the hop.
@@ -33,7 +47,7 @@ Fright Night starts on for new visitors. It adds a blood moon, bat swarms, pumpk
 
 **Hands up** starts on. On any coaster, Free Fall, Slingshot, Havoc or Zero G, stay seated and raise both controllers to shoulder height at 50 km/h or faster after the lift. Keep them up for 2, 5 or 10 seconds of ride time to earn bronze, silver or gold. Lower either controller to bank the streak. Your best time is saved per ride when browser storage is available.
 
-**Star Run** replaces Hands up with a timing challenge on all eleven coasters. Switch it on beside **Enter VR** in a headset browser or on the **Coasters** page inside VR. After the climb, watch for a gold star and a left or right cue. While seated, raise that controller to shoulder height and hold it there until the star turns green. The score resets each lap. The best score for each coaster stays in this browser when storage is available. Both challenges use two tracked controllers and can be switched off.
+**Star Run** replaces Hands up with a timing challenge on all twelve coasters. Switch it on beside **Enter VR** in a headset browser or on the **Coasters** page inside VR. After the climb, watch for a gold star and a left or right cue. While seated, raise that controller to shoulder height and hold it there until the star turns green. The score resets each lap. The best score for each coaster stays in this browser when storage is available. Both challenges use two tracked controllers and can be switched off.
 
 On [**Stratos**](https://mmoritz2.github.io/coasterland-vr/?ride=stratos), try the right wing in the front row. **Skip lift** starts you a mile above a whirlpool. Watch for the waterfalls in the canyon as the train pulls out of the dive. Switch on **Fright Night** to ride under the aurora.
 
@@ -45,6 +59,7 @@ The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The 
 
 | Coaster | Highlight |
 | --- | --- |
+| Inferno | Race a second train over lava, time four boost gates and barrel roll around your opponent |
 | Redline | An 84 m climb above the station and a long plunge into the forest |
 | Stratos | A 5,280 ft climb, a suspended dive through the clouds at up to 522 km/h, two vertical loops and a zero-G roll |
 | Eclipse | A 121 km/h backward launch, a 65 m hold above the station, a 308 km/h forward sprint, a 345 m summit and four inversions through a 5.9 km circuit |
@@ -89,6 +104,7 @@ Choose a ride and click **Ride now**. Drag the view to look around. Use **Skip l
 | Input | Action |
 | --- | --- |
 | 1 / 2 / 3 | Front seat, chase camera, aerial view |
+| B | Boost on Inferno when the gate turns gold |
 | Space / R | Pause or resume / restart the ride or game |
 | Tab / Esc | Next attraction / back to the selector |
 | M / C / F | Toggle sound / comfort vignette / fullscreen |
@@ -107,13 +123,13 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-The tests write screenshots to `output/`. They exercise complete coaster circuits, ghost hunting, both park modes, each carnival game, walk-up entry, replays, camera modes and emulated headset input for seats, Star Run, throwing, teleportation and recentering. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
+The tests write screenshots to `output/`. They exercise the Inferno race, passport saves, complete coaster circuits, ghost hunting, both park modes, each carnival game, walk-up entry, replays, camera modes and emulated headset input for seats, Star Run, throwing, teleportation and recentering. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
 
 ## Assets
 
 - Three.js r180, cannon-es 0.20.0, Inter and Anton are served locally. See their licenses in [assets](assets/).
 - The guest models use [MakeHuman and MPFB body geometry and rig data](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md#c-the-license-for-the-bundled-assets) and [CC0 system outfits, footwear, hair and hats packaged by HumanForge](https://github.com/abdulrehman043/humanforge/blob/main/LICENSE.ASSETS.md). The game fits these assets to 12 dressed characters, each with three mesh resolutions, and applies 24 original portraits. The baked models and clothing textures are in `assets/visitors.bin` and `assets/wardrobe.webp`.
 - [Alps Field](https://polyhaven.com/a/alps_field) by Andreas Mischok and [Grass Path 2](https://polyhaven.com/a/grass_path_2) from Poly Haven are CC0.
-- The promotional art, moonlit mountain panorama, Stratos skies, pine cutout, prize shelves, guest portraits, concession interiors and carousel frieze were generated for Coasterland. The fountain, music-box tune and Fright Night sounds are synthesized in Web Audio.
+- The promotional art, volcanic panorama and basalt texture, moonlit mountain panorama, Stratos skies, pine cutout, prize shelves, guest portraits, concession interiors and carousel frieze were generated for Coasterland. The fountain, music-box tune and Fright Night sounds are synthesized in Web Audio.
 - Audio clips are trimmed and encoded from BigSoundBank CC0 field recordings. The park uses [Old merry-go-round](https://bigsoundbank.com/old-merry-go-round-s2674.html), [Attraction, flying chairs](https://bigsoundbank.com/attraction-flying-chairs-s1462.html) and [Rollercoaster, OzIris #1](https://bigsoundbank.com/rollercoaster-oziris-1-s1456.html). The games use [Tin can #3](https://bigsoundbank.com/tin-can-3-s0248.html) and [Ball Rebounds](https://bigsoundbank.com/ball-rebounds-s1045.html). Web Audio generates the other effects and mixes sounds as you move.
 

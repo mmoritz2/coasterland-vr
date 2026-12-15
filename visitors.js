@@ -259,6 +259,14 @@ export function createVisitors(scene, coasters, rides, shops) {
         })
       add(x + s * 2.28, z + 5.9, PI + s * 0.35, { offshore, y: 2.62, wave: true }, true)
     }
+    c.rivalCars?.forEach((car, i) => {
+      for (const side of [-1, 1])
+        rideGuest(car, side * 0.42, 0.7, -0.046, PI, {
+          offshore,
+          train: c,
+          cheer: (i + (side > 0 ? 1 : 0)) % 3 !== 2,
+        })
+    })
     c.cars.forEach((car, i) => {
       rideGuest(car, -0.42, 0.661, 0.024, PI, { offshore, train: c, cheer: i % 2 === 0 })
       if (i % 2 === 1) rideGuest(car, 0.42, 0.661, 0.024, PI, { offshore, train: c })
