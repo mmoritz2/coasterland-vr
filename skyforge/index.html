@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#172a40">
+  <title>Blockvale • A world of your own</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Blockvale 3D world"></canvas>
+  <div id="shade"></div>
+  <main id="title">
+    <h1 aria-label="Blockvale"></h1>
+    <div id="actions">
+      <button id="play" disabled><i data-i="play"></i><span>Play</span></button>
+      <button id="vr" disabled><i data-i="vr"></i>Enter VR</button>
+    </div>
+    <button id="world"><i data-i="land"></i><span>Green Hollow</span><small>Creative</small><i data-i="edit"></i></button>
+    <p id="status" role="status">Growing your world…</p>
+  </main>
+  <nav id="tools">
+    <button id="help" aria-label="How to play" title="How to play" data-i="help"></button>
+    <button id="audio" aria-label="Toggle sound" title="Sound (M)" data-i="sound"></button>
+    <button id="full" aria-label="Fullscreen" title="Fullscreen (F)" data-i="full"></button>
+  </nav>
+  <footer id="foot"><i data-i="save"></i><span>Saves on this device</span></footer>
+  <section id="hud" hidden>
+    <div id="aim"></div>
+    <button id="pause" data-i="pause" aria-label="Game menu"></button>
+    <div id="meters"></div>
+    <div id="label"></div>
+    <div id="bar"></div>
+    <div id="tips"></div>
+    <div id="touch">
+      <div id="joystick"><b></b></div>
+      <button id="jump" data-i="up" aria-label="Jump"></button>
+      <button id="mine">Mine</button><button id="place">Place</button>
+      <button id="down" aria-label="Descend" data-i="down"></button>
+    </div>
+  </section>
+  <div id="sheet" hidden></div>
+  <div id="notice" role="status" hidden></div>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

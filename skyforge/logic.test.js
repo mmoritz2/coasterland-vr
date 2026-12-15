@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import {World,terrain} from './land.js'
+import {Run,storage} from './play.js'
+
+const db = new Map()
+globalThis.localStorage={getItem:key=>db.get(key)??'null',setItem:(k,v)=>db.set(k,v)}
+const survival=new Run(0,false)
+const w=survival.land
+for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)w.make(i,j)
+const input={forward:0,side:0,yaw:0,jump:false,down:false}
+const advance=(n,cmd=input)=>{for(let i=0;i<n;i++)survival.tick(1/90,cmd)}
+advance(80)
+assert.equal(survival.grounded,true)
+assert.equal(survival.pos.y,27)
+const target=()=>w.trace({x:.5,y:28.62,z:6.5},{x:0,y:Math.sin(-.34),z:-Math.cos(.34)})
+let hit=target()
+assert.equal(hit.id,1)
+assert.equal(survival.act('place',hit),false)
+assert.ok(survival.act('mine',hit))
+assert.equal(survival.pack[1],1)
+assert.equal(w.at(...hit.p),0)
+assert.equal(survival.act('mine',target()),false)
+survival.revert()
+assert.equal(w.at(...hit.p),1)
+assert.equal(survival.pack[1],0)
+advance(40)
+for(const x of [0,-1]){
+  const h=w.trace({x:x+.5,y:28.62,z:5.5},{x:0,y:-1,z:0})
+  assert.ok(survival.act('mine',h))
+  advance(40)
+}
+assert.equal(survival.pack[1],2)
+survival.craft(7)
+assert.equal(survival.hand,23)
+assert.equal(survival.pack[23],4)
+assert.equal(survival.pack[1],0)
+survival.craft(7)
+assert.equal(survival.pack[23],4)
+assert.ok(survival.act('place',target()))
+assert.equal(survival.pack[23],3)
+survival.save()
+const saved=new Run(0,false)
+saved.land.make(0,0)
+assert.equal(saved.pack[23],3)
+assert.equal(saved.land.at(...hit.near),23)
+const free=new Run(0,true)
+free.land.make(0,0)
+assert.equal(free.land.at(...hit.near),0)
+assert.equal(free.saved,false)
+assert.equal(new Run(1,false).saved,false)
+assert.equal(storage.ok,true)
+const world=new World(51)
+const before=world.make(-1,0).data.slice()
+world.make(0,0)
+const border=[-1,terrain(-1,5),5]
+world.set(...border,18)
+world.chunks.delete('-1,0')
+world.make(-1,0)
+assert.equal(world.at(...border),18)
+world.set(...border,1)
+assert.deepEqual(world.make(-1,0).data,before)
+free.land.make(0,1)
+free.batch=true
+assert.ok(free.act('place',{p:[2,26,3],near:[2,27,3]},Math.PI))
+assert.equal(free.built,5)
+free.revert()
+assert.equal(free.built,0)
+assert.ok(!free.act('place',{p:[0,26,6],near:[0,27,6]}))
+free.land.set(0,29,6,3)
+free.tick(1/60,input)
+for(let i=0;i<100;i++){
+  free.tick(1/90,{...input,jump:true})
+  assert.ok(free.pos.y<=27.201)
+  assert.ok(!free.blocked(free.pos.x,free.pos.y,free.pos.z))
+}
+survival.pos.y=45
+advance(140)
+assert.ok(survival.hp<10)
+survival.hp=1;survival.hurt(2)
+assert.equal(survival.hp,10)
+assert.equal(survival.pos.y,27)
+console.log('Passed harvesting, crafting, inventory, undo, saves, negative chunks, line building, collision and health checks')

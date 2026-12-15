@@ -1,0 +1,209 @@
+import * as T from '../assets/three.module.min.js'
+import {C,H,rand,key,covers,index} from './land.js'
+import {tile,map} from './tiles.js'
+
+const axes=[
+  [[1,0,0],[0,0,-1],[0,1,0],.76],
+  [[-1,0,0],[0,0,1],[0,1,0],.52],
+  [[0,1,0],[1,0,0],[0,0,-1],1.07],
+  [[0,-1,0],[1,0,0],[0,0,1],.38],
+  [[0,0,1],[1,0,0],[0,1,0],.89],
+  [[0,0,-1],[-1,0,0],[0,1,0],.61]
+]
+const verts=[[-1,-1],[1,-1],[1,1],[-1,1]]
+const L=C+2
+const stride=([x,y,z])=>x*H+y+z*L*H
+const offsets=axes.map(([n,u,v])=>[stride(n),stride(u),stride(v)])
+const halo=new Uint8Array(L*L*H),sky=new Uint8Array(L*L)
+const mat=new T.MeshBasicMaterial({map,vertexColors:true,alphaTest:.48})
+const waves=mat.clone()
+waves.side=T.DoubleSide;waves.transparent=true;waves.opacity=.76;waves.depthWrite=false;waves.alphaTest=0
+const clock={value:0}
+waves.onBeforeCompile=shader=>{
+  shader.uniforms.time=clock
+  shader.vertexShader='varying vec3 pos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npos=position;')
+  shader.fragmentShader='uniform float time;varying vec3 pos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+  #include <color_fragment>
+  vec2 p=floor(pos.xz*vec2(5.,12.));
+  float t=sin(p.y*1.62+p.x*.51+time*1.8)+cos(p.x*.25-p.y*1.2+time);
+  diffuseColor.rgb+=vec3(.5,.82,.94)*smoothstep(1.87,2.,t);`)
+}
+function batch(){
+  return {xyz:[],rgb:[],uv:[],ix:[]}
+}
+function quad(b,t,flip=false,reverse=false){
+  const i=b.xyz.length/3-4
+  const x=t%8*16,y=96-(t>>3)*16-16
+  for(const [a,h] of verts)b.uv.push((x+8+a*7.83)/128,(y+8+h*7.83)/96)
+  if(flip)b.ix.push(i,i+1,i+3,i+1,i+2,i+3)
+  else b.ix.push(i,i+1,i+2,i,i+2,i+3)
+  if(reverse)b.ix.push(i+2,i+1,i,i+3,i+2,i)
+}
+function geometry(batch,material) {
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(batch.xyz,3))
+  g.setAttribute('color',new T.Float32BufferAttribute(batch.rgb,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(batch.uv,2))
+  g.setIndex(batch.ix)
+  g.computeBoundingSphere()
+  const m=new T.Mesh(g,material)
+  m.matrixAutoUpdate=false
+  return m
+}
+
+function meshChunk(w,chunk){
+  const ox=chunk.cx*C,oz=chunk.cz*C
+  const terrain=batch(),water=batch(),deep=[]
+  // Copy a one-block halo so per-vertex occlusion doesn't need map lookups.
+  for(let x=-1;x<=C;x++)for(let z=-1;z<=C;z++){
+    const c=w.chunks.get(key(x+ox,z+oz))
+    const i=index(x+ox,0,z+oz),j=(x+1)+(z+1)*L
+    halo.set(c.data.subarray(i,i+H),j*H)
+    sky[j]=c.top[i/H]
+  }
+  const ao=[0,0,0,0]
+  for(let a=0;a<C;a++)for(let b=0;b<C;b++){
+    const x=a+ox,z=b+oz,base=a+1+(b+1)*L
+    const h=sky[base]
+    for(let y=1;y<H-1;y++){
+      const j=base*H+y,id=halo[j]
+      if(!id)continue
+      let random=.92+rand(x,z,y)*.15
+      const liquid=id===12,buffer=liquid?water:terrain
+      for(let f=0;f<6;f++){
+        const [dn,du,dv]=offsets[f],adj=j+dn
+        const next=halo[adj]
+        if(covers(next)||next===id||liquid&&next!==0)continue
+        const [n,u,v,shade]=axes[f]
+        const bright=id===10||id===16&&y<20
+        let sunlight=liquid?1:shade*random
+        if(!liquid&&!bright){
+          const ceiling=sky[base+n[0]+n[2]*L]
+          if(ceiling>y+n[1])sunlight*=ceiling-y>7?.53:.62
+          else if(sky[base+1+L]>y+1)sunlight*=.82
+        }
+        for(let vi=0;vi<4;vi++){
+          const [p,q]=verts[vi],k1=du*p,k2=dv*q
+          const a1=+covers(halo[adj+k1]),a2=+covers(halo[adj+k2])
+          let occlusion=a1&&a2?3:a1+a2+Number(covers(halo[adj+k1+k2]))
+          ao[vi]=occlusion
+          const light=bright?1.4:liquid?1:sunlight*(1-occlusion*.165)
+          const mx=(n[0]+p*u[0]+q*v[0]+1)*.5,my=(n[1]+p*u[1]+q*v[1]+1)*.5,mz=(n[2]+p*u[2]+q*v[2]+1)*.5
+          buffer.xyz.push(x+mx,y+my-(liquid&&my&&halo[j+1]!==12?.14:0),z+mz)
+          buffer.rgb.push(light*(f===2?1.04:.98),light,light*.93+.027)
+        }
+        quad(buffer,tile(id,f),ao[0]+ao[2]>ao[1]+ao[3])
+        if(y<17&&!liquid)deep.push(...buffer.ix.splice(-6))
+      }
+      if(id===1&&y===h&&!halo[j+1]&&rand(x,z,5)<.39){
+        const flower=rand(x,z,6)<.23
+        const t=flower?35+Math.floor(rand(x,z,7)*5):34
+        const height=(flower?.77:.45)+rand(x,z,8)*.22
+        for(const d of [-1,1]){
+          for(const [p,q] of verts){
+            terrain.xyz.push(x+.5+p*.43,y+1+(q+1)*.5*height,z+.5+d*p*.43)
+            const l=q<0?.54:1.19
+            terrain.rgb.push(l,l,l)
+          }
+          quad(terrain,t,false,true)
+        }
+      }
+    }
+  }
+  // Bake lamp falloff into nearby vertices. Moving the camera costs no light passes.
+  let warmth
+  for(let i=-1;i<=1;i++)for(let k=-1;k<=1;k++){
+    const other=w.chunks.get(key(ox+i*C,oz+k*C))
+    for(const lamp of other.lamps){
+      const x=ox+C*i+Math.floor(lamp/H)%C+.5
+      const y=lamp%H+.5,z=oz+C*k+Math.floor(lamp/(C*H))+.5
+      if(x<ox-5||z<oz-5||x>ox+C+5||z>oz+C+5)continue
+      warmth??=new Float32Array((C+1)*(C+1)*H)
+      for(let a=Math.max(ox,x-4.5);a<=Math.min(ox+C,x+4.5);a++)
+        for(let b=Math.max(oz,z-4.5);b<=Math.min(oz+C,z+4.5);b++)
+          for(let j=Math.max(0,y-4.5);j<=Math.min(H-1,y+4.5);j++){
+            const d=(a-x)**2+(b-z)**2+(j-y)**2
+            const idx=(a-ox+(C+1)*(b-oz))*H+j
+            if(d<25)warmth[idx]=Math.max(warmth[idx],(1-d/25)**3)
+          }
+    }
+  }
+  if(warmth){
+    const {xyz,rgb}=terrain
+    for(let a=0;a<xyz.length;a+=3){
+      const idx=(Math.round(xyz[a])-ox+(C+1)*(Math.round(xyz[a+2])-oz))*H+Math.round(xyz[a+1])
+      const glow=warmth[idx]
+      rgb[a]+=glow*.72;rgb[a+1]+=glow*.32;rgb[a+2]+=glow*.075
+    }
+  }
+  const visible=terrain.ix.length
+  terrain.ix=terrain.ix.concat(deep)
+  const meshes=[geometry(terrain,mat)]
+  meshes[0].userData.surface=visible
+  if(water.xyz.length)meshes.push(geometry(water,waves))
+  return meshes
+}
+
+export class Landscape {
+  constructor(w,scene) {
+    this.w=w;this.scene=scene
+    this.meshes=new Map()
+  }
+  drop(k) {
+    for(const m of this.meshes.get(k)||[]){
+      this.scene.remove(m);m.geometry.dispose()
+    }
+    this.meshes.delete(k)
+  }
+  dispose(){
+    for(const k of this.meshes.keys())this.drop(k)
+  }
+  build(x,z){
+    for(let i=x-1;i<=x+1;i++)for(let j=z-1;j<=z+1;j++)this.w.make(i,j)
+    const k=x+','+z
+    const meshes=meshChunk(this.w,this.w.chunks.get(k))
+    this.drop(k)
+    this.meshes.set(k,meshes)
+    this.scene.add(...meshes)
+  }
+  rebuild(cells){
+    const dirty=new Set()
+    for(const [x,y,z,old] of cells){
+      const extent=old===10||this.w.at(x,y,z)===10?5:1
+      for(const dx of [-extent,extent])for(const dz of [-extent,extent])dirty.add(key(x+dx,z+dz))
+    }
+    for(const k of dirty)if(this.meshes.has(k))this.build(...k.split(',').map(Number))
+  }
+  stream(pos,r,now=false){
+    const x=Math.floor(pos.x/C),z=Math.floor(pos.z/C)
+    if(x!==this.x||z!==this.z||r!==this.radius){
+      this.x=x;this.z=z;this.radius=r
+      this.queue=[]
+      for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
+        const d=Math.hypot(i,j)
+        if(d<r+.65&&!this.meshes.has((x+i)+','+(z+j)))this.queue.push([x+i,z+j,d])
+      }
+      this.queue.sort((a,b)=>b[2]-a[2])
+      for(const [k,c] of this.w.chunks) {
+        const dist=Math.hypot(c.cx-x,c.cz-z)
+        if(dist>r+1)this.drop(k)
+        if(dist>r+2.5)this.w.chunks.delete(k)
+      }
+    }
+    while(this.queue.length){
+      const [a,b]=this.queue.pop()
+      this.build(a,b)
+      if(!now)break
+    }
+    for(const [m] of this.meshes.values()){
+      const center=m.geometry.boundingSphere.center
+      const near=Math.abs(center.x-pos.x)<25&&Math.abs(center.z-pos.z)<25
+      m.geometry.setDrawRange(0,near||pos.y<22?Infinity:m.userData.surface)
+    }
+  }
+  light(t,day) {
+    clock.value=t
+    mat.color.setRGB(.38+.62*day,.45+.55*day,.73+.27*day)
+    waves.color.copy(mat.color)
+  }
+}

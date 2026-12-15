@@ -1,0 +1,195 @@
+// Each column is stored bottom first. All world data, including trees that
+// straddle a chunk boundary, is a function of the seed and world coordinates.
+export const C = 16, H = 80, SEA = 22
+export const blocks = [
+  ['Air'], ['Meadow','#80bd42'], ['Earth','#a06640'], ['Granite','#8793a0'],
+  ['Cedar','#845334'], ['Boards','#d49655'], ['Sand','#f5d78e'], ['Leaves','#499338'],
+  ['Brick','#bb5646'], ['Window','#8ddae7'], ['Sun lamp','#ffbf38'], ['Snow','#f5fdff'],
+  ['Water','#2caace'], ['Clay','#efe0be'], ['Slate','#465474'], ['Rose','#f68099'],
+  ['Quartz','#70efde'], ['Masonry','#929aa4'], ['Amber','#e9a634'], ['Pine','#287461'],
+  ['Copper','#e48b58'], ['Basalt','#34364c'], ['Timber','#9b693d'], ['Thatch','#dfa934'],
+  ['Moss','#73ad6b'], ['Marble','#f9eee3'], ['Blue tile','#3972a3'], ['Saffron','#f7be30'],
+  ['Clover','#55ac66'], ['Lavender','#a481d4'], ['Carmine','#c83e42'], ['Charcoal','#313446'],
+]
+export const names = blocks.map(b=>b[0])
+export const solid = id => !!id && id !== 12
+export const covers = id => solid(id) && id !== 9
+export const recipes = [
+  [5,4,{4:1}], [8,4,{2:2,3:1}], [9,4,{6:2}], [10,4,{16:1,4:1}],
+  [17,4,{3:3}], [26,4,{3:2,16:1}], [25,4,{3:2,6:1}], [23,4,{1:2}],
+]
+export const key = (x,z)=>Math.floor(x/C)+','+Math.floor(z/C)
+const mod = a=> a & (C-1)
+export const index = (x,y,z)=>(mod(x)+mod(z)*C)*H+y
+export function rand(x,z,y=0) {
+  let v = Math.imul(x,104729)^Math.imul(z,153713)^Math.imul(y,846943)
+  v = Math.imul(v ^ (v>>>16),0x7feb352d)
+  v = Math.imul(v ^ (v>>>15),0x846ca68b)
+  return ((v ^ (v>>>16))>>>0)/4294967296
+}
+export const mix = (a,b,t)=>a+(b-a)*t
+export const cut = t=>Math.max(0,Math.min(1,t))
+const s = t=>t*t*(3-2*t)
+export function noise(x,z,k=0) {
+  const a=Math.floor(x),b=Math.floor(z), tx=s(x-a),tz=s(z-b)
+  return mix(mix(rand(a,b,k),rand(a+1,b,k),tx),mix(rand(a,b+1,k),rand(a+1,b+1,k),tx),tz)
+}
+export const river = z=>-12-5*Math.cos((z-4)*.12)-10*Math.sin(z*.054)+3*Math.sin(z*.21)
+export function terrain(x,z,seed=51) {
+  const bank=Math.abs(x-river(z)), belt=6+3*Math.cos(z*.09)
+  const h=noise(x/31,z/31,seed), far=cut(Math.hypot(x,z)/50)
+  let base=26+4*(noise(x/11,z/11,seed+2)-.5)+
+    3*(noise(x/5,z/5,seed+1)-.5)+far*(17*h-4+19*Math.max(0,noise(x/22,z/22,seed+10)-.48)*2)
+  let y=mix(17+bank*.65,base,s(cut((bank-belt+2)/(8+far*6))))
+  // A grassy clearing, with a low ridge beyond the river and an open cave.
+  y=mix(y,26,cut((8-Math.hypot(x,z-6))/4))
+  y=mix(y,27,cut((10-Math.hypot(x-13,z+15))/4))
+  y+=Math.max(0,8-Math.hypot(x-16,z-7)*.92)
+  return Math.floor(y+.25)
+}
+function cave(x,y,z,level) {
+  if(x>9 && x<23 && (z-7-1.4*Math.sin(x*.6))**2+((y-27+(x-11)*.46)*1.25)**2<10) return true
+  if(y>level-4 && y>17 || y<3) return false
+  const a=5*Math.sin(x*.12+z*.083)+3*Math.cos(z*.12-x*.03)+13
+  return (y-a)**2+Math.pow(6*Math.sin(z*.22)+5*Math.cos(x*.18)+3*Math.cos(y*.33),2)<9.8 ||
+    (y-8-3*Math.cos(z*.25))**2+Math.pow(7*Math.sin(x*.19+z*.095),2)<7.8
+}
+
+export function tree(place,x,y,z,type=7,h=5) {
+  if(type===19) {
+    for(let j=1;j<=h+2;j++){
+      let w=j>h?0:j>h-2?1:j%2?2:1
+      for(let a=-w;a<=w;a++) for(let b=-w;b<=w;b++)
+        if(Math.abs(a)+Math.abs(b)<=w+1)place(x+a,y+j,z+b,19)
+    }
+  } else {
+    for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++)for(let j=-2;j<=2;j++) {
+      const r=a*a+b*b+(j+.3)**2*1.7
+      if(r<7+rand(x+a,z+b,j)*4)place(x+a,y+h+j,z+b,type)
+    }
+  }
+  for(let i=0;i<h;i++)place(x,y+i,z,4)
+}
+
+function cottage(put) {
+  for(let u=-4;u<=4;u++)for(let v=-3;v<=3;v++){
+    const x=u+13,z=v-15
+    put(x,27,z,17)
+    if(Math.abs(u)<4&&Math.abs(v)<3)continue
+    for(let j=1;j<=4;j++){
+      let id=Math.abs(u)===4&&Math.abs(v)===3?4:j===4?5:13
+      if((Math.abs(u)===2||Math.abs(u)===4&&v===0)&&(j===2||j===3))id=9
+      if(u===0&&v===3&&j<=2)id=0
+      put(x,27+j,z,id)
+    }
+  }
+  for(let u=-5;u<=5;u++){
+    let top=35-Math.abs(u)
+    for(let v=-4;v<=4;v++) {
+      put(13+u,top,-15+v,8)
+      put(13+u,top+1,-15+v,Math.abs(v)===4?4:8)
+      if(Math.abs(v)===3)for(let y=32;y<top;y++)put(13+u,y,-15+v,u===0?10:5)
+    }
+  }
+  for(let y=32;y<=37;y++)put(16,y,-16,17)
+  for(let u of [-1,1]){put(13+u,28,-11,4);put(13+u,29,-11,10)}
+  put(13,27,-11,5)
+}
+
+export class World {
+  constructor(seed,edits={}) {
+    this.seed=seed
+    this.chunks=new Map()
+    this.edits=edits
+  }
+  make(cx,cz) {
+    const k=cx+','+cz
+    if(this.chunks.has(k))return this.chunks.get(k)
+    const data=new Uint8Array(C*C*H), ox=cx*C,oz=cz*C
+    const top=new Uint8Array(C*C)
+    function put(x,y,z,b){
+      if(x>=ox&&z>=oz&&x<ox+C&&z<oz+C&&y>=0&&y<H)data[index(x,y,z)]=b
+    }
+    const forest=[]
+    for(let z=oz-3;z<oz+C+3;z++) for(let x=ox-3;x<ox+C+3;x++){
+      let h=terrain(x,z,this.seed)
+      const biome=noise(x/24,z/24,this.seed+54)
+      const sand=h<=SEA+1, snow=h>=42
+      const dry=biome>.76&&Math.hypot(x,z)>36
+      if(!sand&&!dry&&!snow&&Math.hypot(x,z-6)>7&&Math.hypot(x-13,z+15)>12&&
+        !(x>8&&x<23&&Math.abs(z-7)<6)&&
+        rand(x,z,this.seed+4)<(h>34?.057:.022)&& !(Math.abs(x)<5&&z> -12))
+        forest.push([x,h+1,z,biome<.32||h>32?19:biome>.58?15:7,4+Math.floor(rand(x,z,4)*3)])
+      if(x<ox||z<oz||x>=ox+C||z>=oz+C)continue
+      const start=index(x,0,z)
+      for(let y=0;y<=Math.max(h,SEA);y++){
+        if(y===0){data[start]=21;continue}
+        if(y>h){data[start+y]=12;continue}
+        if(cave(x,y,z,h))continue
+        let b=3
+        if(y===h)b=sand||dry?6:snow?11:1
+        else if(y>h-3)b=sand||dry?6:2
+        else {
+          const n=rand(x,z,y)
+          if(n<.022)b=16
+          else if(n<.055)b=20
+          else if(n<.067&&y<17)b=18
+          else if(y<5)b=14
+        }
+        data[start+y]=b
+      }
+    }
+    for(const params of forest)tree(put,...params)
+    if(cx>=-1&&cx<=1&&cz>=-2&&cz<=0){
+      cottage(put)
+      for(const [x,z,t] of [[7,3,7],[18,-6,15],[-6,11,7],[21,-8,19]])tree(put,x,terrain(x,z,this.seed)+1,z,t)
+    }
+    for(const [i,b] of Object.entries(this.edits[k]||{}))data[i]=b
+    const lamps=new Set()
+    let lamp=data.indexOf(10)
+    while(lamp>=0){lamps.add(lamp);lamp=data.indexOf(10,lamp+1)}
+    const chunk={cx,cz,data,top,lamps}
+    this.chunks.set(k,chunk)
+    for(let n=0;n<C*C;n++)this.updateHeight(chunk,n)
+    return chunk
+  }
+  updateHeight(chunk,n) {
+    let i=H-1
+    while(i>0&&!covers(chunk.data[n*H+i]))i--
+    chunk.top[n]=i
+  }
+  at(x,y,z) {
+    if(y<0)return 21
+    if(y>=H)return 0
+    return this.chunks.get(key(x,z))?.data[index(x,y,z)]||0
+  }
+  height(x,z) {
+    return this.chunks.get(key(x,z))?.top[mod(x)+mod(z)*C]??-1
+  }
+  set(x,y,z,id) {
+    const k=key(x,z),chunk=this.chunks.get(k),i=index(x,y,z)
+    if(!chunk||y<1||y>=H)return false
+    if(chunk.data[i]===10)chunk.lamps.delete(i)
+    if(id===10)chunk.lamps.add(i)
+    chunk.data[i]=id
+    this.updateHeight(chunk,Math.floor(i/H))
+    ;(this.edits[k]??={})[i]=id
+    return true
+  }
+  // Exact grid traversal returns the hit and the empty cell on its near face.
+  trace(origin,direction,reach=7) {
+    const a=['x','y','z'], p=a.map(k=>Math.floor(origin[k]))
+    const step=a.map(k=>direction[k]<0?-1:1)
+    const delta=a.map(k=>1/Math.abs(direction[k]))
+    const t=a.map((k,i)=>direction[k]?(p[i]+(step[i]>0?1:0)-origin[k])/direction[k]:Infinity)
+    let d=0, near=null
+    while(d<=reach) {
+      const id=this.at(...p)
+      if(solid(id))return {p,near,id,d}
+      const i=t[0]<t[1]?t[0]<t[2]?0:2:t[1]<t[2]?1:2
+      near=p.slice()
+      d=t[i];t[i]+=delta[i];p[i]+=step[i]
+    }
+    return null
+  }
+}
