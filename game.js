@@ -1,25 +1,26 @@
+import { createFlight } from './slipstream.js'
 import { buildDistrict, shops } from './district.js'
 import { buildStation } from './station.js'
 import { createVisitors } from './visitors.js?v=duel'
 import { buildFright } from './fright.js'
 import { buildAbyss } from './abyss.js'
 import { buildEclipse, swingLaunch } from './eclipse.js'
-import { parkPassport } from './passport.js'
+import { parkPassport } from './passport.js?v=flight'
 import { infernoTrack, raceController, buildCaldera, racingShell } from './inferno.js'
 import { buildStratos } from './stratos.js'
-import { createPanel, seats } from './vr-panel.js?v=duel'
+import { createPanel, seats } from './vr-panel.js?v=flight'
 import { createOnboard, handset } from './vr-ride.js?v=duel'
 import { wingSeat, wingOffset } from './vr-wing.js'
-import { createRush } from './vr-rush.js'
+import { createRush } from './vr-rush.js?v=flight'
 import { paving, promenade } from './promenade.js'
 import { games } from './booths.js'
 import { buildMidway } from './midway.js?v=duel'
-import { createSound } from './sound.js?v=duel'
+import { createSound } from './sound.js?v=flight'
 import { buildRides } from './attractions.js'
 import * as THREE from './assets/three.module.min.js'
 import { alpineValley, batch } from './landscape.js'
 import { newTracks } from './rides.js'
-import { setupSelector, icon } from './selector.js?v=duel'
+import { setupSelector, icon } from './selector.js?v=flight'
 const $ = (id) => document.getElementById(id)
 const G = 9.81
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
@@ -1417,6 +1418,7 @@ function updateAudio(a, v, onLift, dt) {
     v,
     onLift,
     dt,
+    rate,
     t: t - flatEpoch,
     eye: rig.position,
     right: listenerRight,
@@ -1473,7 +1475,9 @@ const ATTRACTIONS = [
   thrillRide('Havoc', pendulum, 'Pendulum', -0.17),
   thrillRide('Zero G', pod, 'Launch pod', -0.21),
   ...coasterCards.slice(7),
+  { name: 'Slipstream', kind: 'flight', key: 'slipstream', sub: 'Air race  /  18 rings' },
 ]
+let flight
 let current = 0
 const cur = () => ATTRACTIONS[current]
 
@@ -1730,6 +1734,9 @@ function placeRig(dt) {
     mk.matrixWorld.decompose(tmpP, tmpQ, tmpS)
     rig.position.copy(tmpP)
     rig.quaternion.copy(tmpQ)
+  } else if (a.flight) {
+    a.flight.pose(paused ? 0 : dt, rig, inXR, comfort)
+    hudSpeed = a.flight.speed
   } else if (a.kind === 'game') {
     midway.place(
       rig,
@@ -1770,6 +1777,11 @@ function updateCameras(dt) {
     freeCam.lookAt(tmpL.copy(rig.position).addScaledVector(tmpT, -6))
   } else {
     const a = t * 0.032
+    if (cur().flight) {
+      freeCam.position.copy(rig.position).add(tmpO.set(21, 10, 24))
+      freeCam.lookAt(rig.position)
+      return
+    }
     if (cur().ref?.race) {
       freeCam.position.set(-4450 + Math.cos(a) * 610, 340, 280 + Math.sin(a) * 740)
       freeCam.lookAt(-4450, 20, 280)
@@ -1804,6 +1816,7 @@ const panelVR = createPanel(lookPivot, riderCam, ATTRACTIONS, () => {
   const c = cur().ref
   return {
     ...vr,
+    stick: flight?.stick,
     haunted,
     index: current,
     stamps: passport.earned,
@@ -1980,6 +1993,11 @@ function chooseVR(id) {
     return
   }
   if (id.startsWith('tab')) return panelVR.tab(Number(id.slice(3)))
+  if (id === 'steer' && cur().flight) {
+    flight.toggle(hands)
+    panelVR.draw()
+    return
+  }
   if (id === 'seat') {
     vr.seat = (vr.seat + 1) % 3
     fade = 1
@@ -2074,6 +2092,10 @@ function buildMenu() {
         chooseVR(hit(h))
         return
       }
+      if (cur().flight) {
+        flight.action(hands)
+        return
+      }
       if (cur().kind === 'game') {
         if (heldBy === null && (controllerAim(c) || midway.phase === 'over')) {
           heldBy = activeHand = c
@@ -2149,7 +2171,8 @@ function beginVRRide() {
   onboard.reset(cur().ref, vr.stars)
   hop.cancel()
   lastNear = null
-  if (cur().ref?.race) onboard.announce('Trigger on gold for boost     /     Grip for menu', 5)
+  if (cur().flight) onboard.announce('Trigger to launch or boost    /    Grip for menu', 6)
+  else if (cur().ref?.race) onboard.announce('Trigger on gold for boost     /     Grip for menu', 5)
   else if (cur().ref && vr.stars) onboard.announce('★  Raise the matching hand at each star', 5)
   else if ((cur().ref || cur().motion) && vr.handsUp)
     onboard.announce('50 km/h  •  Both hands up     /     Grip for menu', 4)
@@ -2179,6 +2202,32 @@ function updateHUD() {
   const ride = cur().ref
   tSkip.hidden = !ride || ride.launch || ride.idxAt(ride.s) >= ride.iCrest
   const a = cur()
+  if (a.flight) {
+    trackBar.hidden = true
+    const run = flight.state()
+    const ready = run.phase === 'ready',
+      done = run.phase === 'finish'
+    $('flightAction').textContent = ready
+      ? 'Launch'
+      : done
+        ? 'Fly again'
+        : run.boost
+          ? 'Boosting'
+          : 'Boost  × ' + run.charges
+    $('flightAction').disabled = paused || run.boost
+    $('flightStats').textContent =
+      run.speed + ' km/h   ·   ' + run.hits + '/18 rings   ·   ' + run.score + ' pts'
+    msgEl.textContent = paused
+      ? 'Paused'
+      : ready
+        ? 'Fly through gold rings to refill your boost.'
+        : done
+          ? run.medal + '   ·   ' + run.time.toFixed(2) + ' s   ·   Best ' + run.best
+          : run.feedback ||
+            (run.finalStretch ? 'Finish' : 'Gate ' + run.gate) + '   ·   ' + run.remaining + ' m'
+    msgEl.classList.toggle('on', paused || ready || done || view !== 'rider')
+    return
+  }
   if (a.kind === 'game') {
     trackBar.hidden = true
     $('gameHelp').hidden = midway.phase === 'over' || paused
@@ -2237,26 +2286,66 @@ function updateHUD() {
   }
 }
 
+// Only scale simulation time. XR poses, aiming and menu input continue
+// to use the full display cadence while a rider holds a face button.
+let slow = false,
+  rate = 1,
+  centerTime = 0
+function rideRate(a, delta) {
+  if (inXR && !menu.open && hands.some((h) => h.source?.gamepad?.buttons[5]?.pressed)) {
+    const before = centerTime
+    centerTime += delta
+    if (before < 0.48 && centerTime >= 0.48) {
+      requestCenter()
+      if (a.flight && !flight.stick) flight.calibrate(hands)
+      pulse(0.31, 92)
+      onboard.announce('View centered', 1.35)
+    }
+  } else centerTime = 0
+  const ride = a.ref || a.motion || a.kind === 'flat' || a.flight
+  const held =
+    !!ride &&
+    !menu.open &&
+    !paused &&
+    (inXR ? hands.some((h) => h.source?.gamepad?.buttons[4]?.pressed) : !!keys.KeyQ)
+  if (slow !== held) {
+    slow = held
+    if (held) {
+      pulse(0.27, 92)
+      effect('warp')
+      if (inXR) onboard.announce('Slow motion   •   Release to resume', 1.45)
+    }
+    $('warp').hidden = !held
+  }
+  rate = !ride || menu.open || paused ? 1 : THREE.MathUtils.damp(rate, held ? 0.24 : 1, 8, delta)
+  return rate * (inXR && ride ? vr.pace / 100 : 1)
+}
 function tick(step) {
   if (!title.hidden && !inXR) return
   const delta = step ?? Math.min(clock.getDelta(), 0.05)
-  const dt = delta * (inXR && (cur().ref || cur().kind === 'flat') ? vr.pace / 100 : 1)
+  const dt = delta * rideRate(cur(), delta)
   if (!paused && !menu.open) {
     t += dt
     for (const c of coasters) {
-      if ((cur().ref?.race || c.race) && cur().ref !== c) continue
+      if (cur().flight || ((cur().ref?.race || c.race) && cur().ref !== c)) continue
       c.update(dt)
       c.place()
     }
-    if (!cur().ref?.race) updatePark(dt)
+    if (cur().flight) flight.step(dt, hands, keys, inXR)
+    else if (!cur().ref?.race) updatePark(dt)
   }
   const a = cur()
+  if (a.flight && inXR && !menu.open) {
+    for (const hand of hands) {
+      hand.led.color.setHex(a.flight.boost ? 0xffe64e : hand.side === 'left' ? 0x69fddd : 0xff743f)
+    }
+  }
   if (a.kind === 'flat') flatKin(a, t)
   if (!menu.open) placeRig(dt)
   updateCameras(dt)
   if (inXR) updatePointer()
   if (a.kind === 'game' && !paused && !menu.open) midway.update(dt)
-  if (!paused && !menu.open && !a.ref?.race)
+  if (!paused && !menu.open && !a.ref?.race && !a.flight)
     fright.update(a, current, dt, riderCam, view === 'rider' || inXR, inXR, comfort)
 
   let v = 0,
@@ -2275,7 +2364,8 @@ function tick(step) {
   if (step === undefined || step === 0) updateAudio(a, v, onLift, dt)
   let wantK = 0
   if (comfort && !menu.open && (view === 'rider' || inXR)) {
-    if (a.kind === 'game') wantK = 0
+    if (a.flight) wantK = a.flight.boost ? 0.39 : Math.min(0.24, v / 210)
+    else if (a.kind === 'game') wantK = 0
     else if (a.kind === 'coaster')
       wantK = clamp(a.ref.latA[a.ref.idxAt(a.ref.s)] / 16 + (v > 20 ? 0.12 : 0), 0, 0.85)
     else if (a.kind === 'walk') wantK = moving ? 0.55 : 0
@@ -2290,26 +2380,42 @@ function tick(step) {
   if (step !== undefined && (step !== 0 || inXR)) return
   const eye = inXR || view === 'rider' ? rig.position : freeCam.position
   const offshore = !!a.ref?.summit
-  const duel = !!a.ref?.race
-  if (coast.visible !== offshore || caldera.visible !== duel || park.visible === (offshore || duel)) {
+  const duel = !!a.ref?.race,
+    flying = !!a.flight
+  if (flight) flight.root.visible = flying
+  if (
+    coast.visible !== offshore ||
+    caldera.visible !== duel ||
+    park.visible === (offshore || duel || flying)
+  ) {
     caldera.visible = duel
     coast.visible = offshore
-    park.visible = !offshore && !duel
+    park.visible = !offshore && !duel && !flying
     renderer.shadowMap.needsUpdate = true
   }
   valley.altitude(offshore, eye.y)
-  if (duel) {
+  if (flying) {
+    scene.fog.color.set(0xc5e6e7)
+    scene.fog.density = 0.00183
+  } else if (duel) {
     scene.fog.color.set(0x733d41)
     scene.fog.density = 0.00168
     a.ref.volcano(eye, t, comfort)
   } else if (!offshore) district.update(eye, t, haunted || $('lighting').value === 'night')
-  if (!duel) {
+  if (!duel && !flying) {
     midway.detail(eye)
     flatRides.detail(eye, inXR)
   }
   for (const c of coasters)
-    if (!!c.summit === offshore && !!c.race === duel) c.detail(eye, inXR && c === a.ref)
-  people.update(eye, t, offshore, inXR, a.kind === 'game', inXR || view === 'rider' ? riderCam : freeCam)
+    if (!flying && !!c.summit === offshore && !!c.race === duel) c.detail(eye, inXR && c === a.ref)
+  people.update(
+    eye,
+    t,
+    offshore,
+    inXR,
+    flying || a.kind === 'game',
+    inXR || view === 'rider' ? riderCam : freeCam,
+  )
   renderer.render(scene, inXR || view === 'rider' ? riderCam : freeCam)
 }
 
@@ -2322,7 +2428,7 @@ const selector = setupSelector(
   ATTRACTIONS,
   startRide,
   enterVR,
-  (mode, eclipse) => valley.light(haunted ? 'fright' : mode, eclipse),
+  (mode, eclipse, air) => valley.light(air ? 'gold' : haunted ? 'fright' : mode, eclipse),
   passport,
 )
 $('passportButton').onclick = () => passport.open(selector.choose)
@@ -2330,7 +2436,7 @@ function setFright(enabled) {
   haunted = enabled
   document.body.classList.toggle('fright', enabled)
   $('fright').setAttribute('aria-pressed', String(enabled))
-  fright.enable(enabled && !cur().ref?.race)
+  fright.enable(enabled && !cur().ref?.race && !cur().flight)
   midway.setFright(enabled)
   sound?.theme(enabled)
   $('cards').dataset.group = ''
@@ -2371,7 +2477,7 @@ function selectAttraction(i, fromTitle = false) {
   const a = ATTRACTIONS[i]
   yaw = pitch = 0
   if (a.kind === 'walk') {
-    if (fromTitle || !walkStarted || cur().ref?.race || cur().ref?.summit) {
+    if (fromTitle || !walkStarted || cur().flight || cur().ref?.race || cur().ref?.summit) {
       walkPos.set(42, 0, -62)
       walkYaw = yaw = Math.PI
     } else if (current !== i) {
@@ -2384,8 +2490,17 @@ function selectAttraction(i, fromTitle = false) {
   }
   if (a.kind === 'flat') flatEpoch = t
   current = i
+  rate = 1
+  if (a.kind === 'flight') {
+    flight ??= createFlight(scene, effect, pulse)
+    a.flight = flight
+    flight.reset()
+    setView('rider')
+  }
+  hud.classList.toggle('flying', !!a.flight)
+  $('flightAction').hidden = $('flightStats').hidden = !a.flight
   passport.reset()
-  fright.enable(haunted && !a.ref?.race)
+  fright.enable(haunted && !a.ref?.race && !a.flight)
   $('raceHud').hidden = $('boost').hidden = !a.ref?.race
   const game = a.kind === 'game'
   heldBy = activeHand = drag = null
@@ -2500,6 +2615,9 @@ function skipLift() {
   c.place()
   setPaused(false)
 }
+$('flightAction').onclick = () => {
+  if (!paused) cur().flight?.action([])
+}
 $('boost').onclick = () => {
   if (!paused) cur().ref?.race?.fire()
 }
@@ -2528,8 +2646,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') selectAttraction(current, true)
   if (e.code === 'Space') {
     e.preventDefault()
-    setPaused(!paused)
+    if (cur().flight && !paused) flight.action([])
+    else setPaused(!paused)
   }
+  if (e.code === 'KeyP') setPaused(!paused)
   if (e.code === 'Tab') {
     e.preventDefault()
     $('tSwitch').click()
@@ -2575,7 +2695,16 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 })
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (!e.isPrimary || pointerAim(e)) return
-  if (!drag || inXR || view !== 'rider') return
+  if (!drag || inXR) return
+  if (cur().flight) {
+    if (!paused)
+      flight.drag(
+        (e.clientX - drag.x) / Math.min(200, innerWidth * 0.36),
+        (drag.y - e.clientY) / Math.min(145, innerHeight * 0.28),
+      )
+    return
+  }
+  if (view !== 'rider') return
   yaw -= (e.clientX - drag.x) * 0.004
   pitch = clamp(pitch - (e.clientY - drag.y) * 0.004, -1.2, 1.2)
   drag = { x: e.clientX, y: e.clientY }
@@ -2739,19 +2868,22 @@ window.render_game_to_text = () => {
       : undefined,
     fright: fright.state(),
     lighting: haunted ? 'fright' : $('lighting').value,
-    coordinates: 'metres, Y up, station departs along +Z',
+    coordinates: a.flight ? 'metres, Y up, flight along -Z' : 'metres, Y up, station departs along +Z',
     facing: c ? (c.backwards ? 'backward' : 'forward') : undefined,
     hanging: c?.hanging,
     abyss: c?.cliff ? c.phaseAt(row) : undefined,
     eclipse: c?.swing ? c.phaseAt(row) : undefined,
     passport: passport.state(),
+    flight: a.flight?.state(),
+    slowMotion: slow,
+    simulationRate: +rate.toFixed(3),
     race: c?.race?.state(),
     stratos: c?.summit ? c.phaseAt(row) : undefined,
     heightFt: c?.summit ? Math.round((c.P[row].y - 3) / 0.3048) : undefined,
     gForce: c ? c.loadAt(row) : a.kind === 'flat' ? hudG : undefined,
     zeroG: c ? c.floating(row) : a.motion?.pose(t - flatEpoch).phase === 'air' && hudG < 0.15,
-    up: c ? V3(0, 1, 0).applyQuaternion(rig.quaternion).toArray() : undefined,
-    forward: c || a.motion ? V3(0, 0, -1).applyQuaternion(rig.quaternion).toArray() : undefined,
+    up: c || a.flight ? V3(0, 1, 0).applyQuaternion(rig.quaternion).toArray() : undefined,
+    forward: c || a.motion || a.flight ? V3(0, 0, -1).applyQuaternion(rig.quaternion).toArray() : undefined,
     motion:
       a.motion && title.hidden
         ? { ...a.motion.pose(t - flatEpoch), seconds: (t - flatEpoch) % a.motion.period, g: hudG }

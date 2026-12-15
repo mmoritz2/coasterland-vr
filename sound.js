@@ -8,7 +8,10 @@ export function createSound() {
   limiter.ratio.value = 4
   limiter.connect(master).connect(ac.destination)
   const mix = ac.createGain()
-  mix.connect(limiter)
+  const timeFilter = ac.createBiquadFilter()
+  timeFilter.type = 'lowpass'
+  timeFilter.frequency.value = 21000
+  mix.connect(timeFilter).connect(limiter)
   const target = (param, v, k = 0.06) => param.setTargetAtTime(v, ac.currentTime, k)
   const banks = {},
     loops = {}
@@ -147,6 +150,16 @@ export function createSound() {
   function fx(event, pan = 0, strength = 1) {
     const k = 0.94 + Math.random() * 0.12
     switch (event) {
+      case 'chime': {
+        const pitch = [523, 659, 784, 988, 1175, 1318, 1568, 1976][Math.min(7, strength - 1)]
+        tone(pitch, 0.086, 0.34, pan)
+        tone(pitch * 1.5, 0.042, 0.48, pan, 0.06)
+        break
+      }
+      case 'warp':
+        hiss(950, 0.7, 0.15, 0.53)
+        tone(422, 0.049, 0.53, 0, 0, 82)
+        break
       case 'miss':
         tone(247, 0.04, 0.31, 0, 0, 154)
         break
@@ -291,9 +304,10 @@ export function createSound() {
     active = on
     target(mix.gain, on ? 1 : 0, 0.025)
   }
-  function update({ a, t, v, onLift, dt, eye, right, ambient, seat, frontPan, sidePan, wing }) {
+  function update({ a, t, rate = 1, v, onLift, dt, eye, right, ambient, seat, frontPan, sidePan, wing }) {
     play(true)
-    if (haunted) hauntedPark(dt, t, ambient)
+    target(timeFilter.frequency, 1000 + 20000 * rate * rate, 0.08)
+    if (haunted && !a.flight) hauntedPark(dt, t, ambient)
     const c = a.ref,
       i = c?.idxAt(c.rowAt(seat * 6)),
       type = a.name,
@@ -380,7 +394,7 @@ export function createSound() {
       dist = 0
       prev = state
     }
-    const speed = walk || a.kind === 'game' ? 0 : v
+    const speed = walk || a.kind === 'game' ? 0 : v * Math.sqrt(rate)
     // Wind comes from the direction of travel. On a wing, the wheels are inboard.
     // Project both onto the listener's right ear as the player turns or banks.
     const airPan = frontPan * (c?.backwards || state === 'reverse' ? -1 : 1)
@@ -426,7 +440,14 @@ export function createSound() {
       tunnel = state === 'tunnel',
       quiet = state === 'air' || state === 'stall'
     const motorOn =
-      wheel || swing || carousel || lift || state === 'swing' || state === 'launch' || state === 'boost'
+      !!a.flight ||
+      wheel ||
+      swing ||
+      carousel ||
+      lift ||
+      state === 'swing' ||
+      state === 'launch' ||
+      state === 'boost'
     target(motor.frequency, (launch ? 85 : motorOn ? 59 : 34) + speed * (launch ? 7 : motorOn ? 3.9 : 1.19))
     target(motorLevel.gain, Math.min(1, speed / 3) * (launch ? 0.048 : motorOn ? 0.02 : 0.014))
     target(
@@ -481,12 +502,20 @@ export function createSound() {
       -43,
       0.55,
       42,
-      swing ? 0.6 : walk ? 0.11 : 0.09,
+      a.flight ? 0 : swing ? 0.6 : walk ? 0.11 : 0.09,
       walk || swing || a.kind === 'game' ? 9600 : 3700,
     )
     if (loops.rush) {
       target(loops.rush.p.pan, 0.49 * airPan - 0.24 * trackPan)
-      const rush = c ? Math.min(1.24, Math.max(0, (v - 19) / 22)) : a.motion ? Math.min(v / 38, 1.15) : 0
+      const rush = a.flight
+        ? a.flight.boost
+          ? 0.72
+          : 0
+        : c
+          ? Math.min(1.24, Math.max(0, (v - 19) / 22))
+          : a.motion
+            ? Math.min(v / 38, 1.15)
+            : 0
       target(loops.rush.g.gain, ambient * rush * (state === 'stall' ? 0.025 : 0.215), 0.27)
     }
   }

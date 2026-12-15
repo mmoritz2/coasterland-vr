@@ -1160,3 +1160,115 @@ p {
     top: 104px;
   }
 }
+
+#flightAction,
+#flightStats,
+#warp {
+  position: absolute;
+  font-variant-numeric: tabular-nums;
+  padding: 12px 18px;
+  background: #071728de;
+  border-radius: 13px;
+  color: white;
+  bottom: 24px;
+}
+#flightStats {
+  left: 20px;
+  white-space: pre;
+}
+#flightAction {
+  pointer-events: auto;
+  right: 21px;
+  background: #ff581f;
+  font-size: 17px;
+  font-weight: 800;
+  min-width: 135px;
+  border: 2px solid #ffe8b6;
+  box-shadow: 0 4px 24px #3a211d66;
+}
+#flightAction:hover {
+  background: #ef4916;
+}
+#warp {
+  bottom: auto;
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #70fff1;
+}
+.flying .gauges {
+  display: none;
+}
+.flying #msg {
+  font-size: 14px;
+  max-width: 45vw;
+  padding: 11px 14px;
+}
+.card.air:after {
+  content: 'PILOT';
+  position: absolute;
+  top: 10px;
+  left: 8px;
+  background: #64ffe2;
+  color: #062a31;
+  padding: 3px 6px;
+  font-size: 10px;
+  border-radius: 4px;
+  letter-spacing: 1px;
+  font-weight: 900;
+}
+@media (max-width: 1100px) {
+  #flightAction {
+    right: 12px;
+    bottom: 14px;
+    min-width: 103px;
+  }
+  #flightStats {
+    left: 12px;
+    bottom: 14px;
+    padding: 12px;
+    font-size: 13px;
+  }
+  .flying #msg {
+    bottom: 78px;
+    max-width: 94vw;
+    left: 50%;
+    transform: translateX(-50%);
+    right: auto;
+    width: max-content;
+  }
+}
+@media (max-width: 470px) {
+  #flightStats {
+    font-size: 11px;
+    padding: 11px 8px;
+  }
+  #flightAction {
+    font-size: 14px;
+    min-width: 92px;
+    padding: 11px;
+  }
+  #warp {
+    top: 21%;
+  }
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .flying #msg {
+    bottom: 14px;
+    max-width: 42vw;
+    font-size: 12px;
+    padding: 8px;
+  }
+  #flightStats {
+    font-size: 11px;
+    padding: 10px 7px;
+  }
+}
+@media (max-height: 540px) and (max-width: 690px) and (orientation: landscape) {
+  .flying #msg {
+    top: 56px;
+    bottom: auto;
+    max-width: 86vw;
+  }
+}

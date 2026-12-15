@@ -19,7 +19,7 @@ const assert = require('node:assert/strict')
     }
     const test = async (id, name, period, times) => {
       await page.click('#flats')
-      assert.equal(await page.locator('#cards button').count(), 7)
+      assert.equal(await page.locator('#cards button').count(), 8)
       await page.locator('#cards button', { hasText: name }).click()
       await shot(name + 'Menu')
       await page.click('#ride')

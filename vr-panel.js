@@ -1,6 +1,6 @@
 import * as T from './assets/three.module.min.js'
 import { label } from './models.js'
-import { coasterOrder, parkOrder } from './selector.js?v=duel'
+import { coasterOrder, parkOrder } from './selector.js?v=flight'
 
 const W = 1560,
   H = 1050,
@@ -35,7 +35,7 @@ export function createPanel(parent, camera, list, status) {
         pictures[i] = image
         if (mesh.visible && cards[tab]?.includes(i)) draw()
       }
-      image.src = 'assets/' + (a.ref?.key || 'park' + i) + '.webp'
+      image.src = 'assets/' + (a.key || a.ref?.key || 'park' + i) + '.webp'
     }
   }
   function draw() {
@@ -197,7 +197,7 @@ export function createPanel(parent, camera, list, status) {
           }
           if (active || hot) {
             box(x + 3, y + 3, w - 6, h - 6, 17, null, hot ? mint : accent)
-            const t = active ? 'RESTART' : tab === 2 ? 'PLAY' : 'RIDE'
+            const t = active ? 'RESTART' : a.kind === 'flight' ? 'FLY' : tab === 2 ? 'PLAY' : 'RIDE'
             const tag = compact ? x + w - 158 : x + 18
             box(tag, y + 12, 144, 42, 10, hot ? mint : accent)
             text(t, tag + 72, y + 34, 27, hot ? '#0e1b2b' : chalk, 'center')
@@ -254,26 +254,28 @@ export function createPanel(parent, camera, list, status) {
       })
       if (tab === 0 || tab === 1) {
         const x = tab === 0 ? 976 : 40
-        button('handsUp', x, 922, 544, 92, s.handsUp ? '#143e45' : '#1b3048', s.handsUp ? mint : null)
-        text(
-          'Hands up   •   ' + (s.handsUp ? 'On' : 'Off'),
-          x + 272,
-          953,
-          36,
-          s.handsUp ? mint : chalk,
-          'center',
-        )
-        text('Both controllers up at 50 km/h', x + 272, 993, 27, '#c0d3e9', 'center', 510)
-        if (tab === 1) text('Free Fall, Slingshot, Havoc and Zero G', 1048, 969, 33, chalk, 'center', 900)
+        if (tab === 1 && cur.flight) {
+          button('pace', x, 922, 544, 92, '#1b3048')
+          text('Speed   •   ' + s.pace + '%', x + 272, 968, 37, chalk, 'center')
+        } else {
+          button('handsUp', x, 922, 544, 92, s.handsUp ? '#143e45' : '#1b3048', s.handsUp ? mint : null)
+          text(
+            'Hands up   •   ' + (s.handsUp ? 'On' : 'Off'),
+            x + 272,
+            953,
+            36,
+            s.handsUp ? mint : chalk,
+            'center',
+          )
+          text('Both controllers up at 50 km/h', x + 272, 993, 27, '#c0d3e9', 'center', 510)
+        }
+        if (tab === 1 && cur.flight) {
+          button('steer', 608, 922, 912, 92, '#143e45', mint)
+          text(s.stick ? 'Use hand steering' : 'Use thumbstick steering', 1064, 968, 37, mint, 'center')
+        } else if (tab === 1)
+          text('Slipstream   •   Tilt your hands to steer', 1048, 969, 33, chalk, 'center', 900)
       } else
-        text(
-          'Point and pull the trigger to choose    •    Squeeze the grip to resume',
-          780,
-          973,
-          31,
-          '#c0d3e9',
-          'center',
-        )
+        text('Hold A or X for slow motion    •    Hold B or Y to recenter', 780, 973, 31, '#c0d3e9', 'center')
     })
   }
   function open() {
