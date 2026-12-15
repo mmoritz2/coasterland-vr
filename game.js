@@ -1,3 +1,5 @@
+import { stormCards } from './storm-motion.js'
+import { createStorm } from './storm.js'
 import { createPulse } from './pulse.js'
 import { createFlight } from './slipstream.js'
 import { buildDistrict, shops } from './district.js'
@@ -6,22 +8,22 @@ import { createVisitors } from './visitors.js?v=duel'
 import { buildFright } from './fright.js'
 import { buildAbyss } from './abyss.js'
 import { buildEclipse, swingLaunch } from './eclipse.js'
-import { parkPassport } from './passport.js?v=pulse'
+import { parkPassport } from './passport.js?v=storm'
 import { infernoTrack, raceController, buildCaldera, racingShell } from './inferno.js'
 import { buildStratos } from './stratos.js'
-import { createPanel, seats } from './vr-panel.js?v=pulse'
+import { createPanel, seats } from './vr-panel.js?v=storm'
 import { createOnboard, handset } from './vr-ride.js?v=duel'
 import { wingSeat, wingOffset } from './vr-wing.js'
-import { createRush } from './vr-rush.js?v=flight'
+import { createRush } from './vr-rush.js?v=storm'
 import { paving, promenade } from './promenade.js'
 import { games } from './booths.js'
 import { buildMidway } from './midway.js?v=duel'
-import { createSound } from './sound.js?v=pulse'
+import { createSound } from './sound.js?v=storm'
 import { buildRides } from './attractions.js'
 import * as THREE from './assets/three.module.min.js'
 import { alpineValley, batch } from './landscape.js'
 import { newTracks } from './rides.js'
-import { setupSelector, icon } from './selector.js?v=pulse'
+import { setupSelector, icon } from './selector.js?v=storm'
 const $ = (id) => document.getElementById(id)
 const G = 9.81
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
@@ -1479,6 +1481,7 @@ const ATTRACTIONS = [
   ...coasterCards.slice(7),
   { name: 'Slipstream', kind: 'flight', key: 'slipstream', sub: 'Air race  /  18 rings' },
   { name: 'Pulse', kind: 'rhythm', key: 'pulse', sub: 'Rhythm  /  128 BPM' },
+  ...stormCards,
 ]
 let flight, rhythm
 let current = 0
@@ -1737,6 +1740,9 @@ function placeRig(dt) {
     mk.matrixWorld.decompose(tmpP, tmpQ, tmpS)
     rig.position.copy(tmpP)
     rig.quaternion.copy(tmpQ)
+  } else if (a.storm) {
+    a.storm.place(rig, comfort, haunted, inXR)
+    hudSpeed = a.storm.speed
   } else if (a.rhythm) {
     rhythm.pose(rig, inXR, comfort, riderCam.aspect)
     hudSpeed = rhythm.speed
@@ -2108,6 +2114,10 @@ function buildMenu() {
         chooseVR(hit(h))
         return
       }
+      if (cur().storm) {
+        cur().storm.trigger(h.side === 'left' ? -1 : 1)
+        return
+      }
       if (cur().rhythm) {
         rhythm.strike(h.side === 'right' ? 1 : 0)
         return
@@ -2191,7 +2201,15 @@ function beginVRRide() {
   onboard.reset(cur().ref, vr.stars)
   hop.cancel()
   lastNear = null
-  if (cur().rhythm) onboard.announce('Match the colors    /    Grip for menu', 4)
+  if (cur().storm) {
+    const tips = {
+      rift: 'Aim or look + trigger',
+      howl: 'Alternate triggers • Left first',
+      blackout: 'Trigger releases the cable',
+      kraken: 'Trigger boosts each swing',
+    }
+    onboard.announce(tips[cur().key] + '    /    Grip for menu', 3.3)
+  } else if (cur().rhythm) onboard.announce('Match the colors    /    Grip for menu', 4)
   else if (cur().flight) onboard.announce('Trigger to launch or boost    /    Grip for menu', 6)
   else if (cur().ref?.race) onboard.announce('Trigger on gold for boost     /     Grip for menu', 5)
   else if (cur().ref && vr.stars) onboard.announce('★  Raise the matching hand at each star', 5)
@@ -2223,6 +2241,18 @@ function updateHUD() {
   const ride = cur().ref
   tSkip.hidden = !ride || ride.launch || ride.idxAt(ride.s) >= ride.iCrest
   const a = cur()
+  if (a.storm) {
+    trackBar.hidden = true
+    const r = a.storm.state()
+    $('stormInfo').textContent = paused
+      ? 'Paused'
+      : r.done
+        ? r.medal + '   •   ' + r.score + ' pts   •   Tap to replay'
+        : r.prompt
+    $('port').textContent = r.action === 'fork' ? '←  Tunnel' : '←   L'
+    $('starboard').textContent = r.action === 'fork' ? 'Roll  →' : 'R   →'
+    return
+  }
   if (a.rhythm) {
     trackBar.hidden = true
     const r = rhythm.state()
@@ -2339,7 +2369,7 @@ function rideRate(a, delta) {
       onboard.announce('View centered', 1.35)
     }
   } else centerTime = 0
-  const ride = a.ref || a.motion || a.kind === 'flat' || a.flight || a.rhythm
+  const ride = a.ref || a.motion || a.kind === 'flat' || a.flight || a.rhythm || a.storm
   const held =
     !!ride &&
     !menu.open &&
@@ -2364,15 +2394,25 @@ function tick(step) {
   if (!paused && !menu.open) {
     t += dt
     for (const c of coasters) {
-      if (cur().rhythm || cur().flight || ((cur().ref?.race || c.race) && cur().ref !== c)) continue
+      if (cur().storm || cur().rhythm || cur().flight || ((cur().ref?.race || c.race) && cur().ref !== c))
+        continue
       c.update(dt)
       c.place()
     }
-    if (cur().rhythm) rhythm.step(dt, hands, inXR)
+    if (cur().storm) cur().storm.step(dt, hands, inXR, riderCam, lookPivot, comfort, haunted)
+    else if (cur().rhythm) rhythm.step(dt, hands, inXR)
     else if (cur().flight) flight.step(dt, hands, keys, inXR)
     else if (!cur().ref?.race) updatePark(dt)
   }
   const a = cur()
+  if (a.storm && inXR && !menu.open) {
+    const cue = a.storm.state()
+    for (const h of hands) {
+      const side = h.side === 'left' ? -1 : 1
+      const hint = cue.action === 'charge' ? cue.next : cue.target
+      h.led.color.setHex(cue.locked ? 0x49ffad : hint === side ? 0xffc323 : side === 1 ? 0x5aeaff : 0xff5634)
+    }
+  }
   if (a.rhythm && inXR && !menu.open)
     for (const h of hands) h.led.color.setHex(h.side === 'left' ? 0x20eafa : 0xff368d)
   if (a.flight && inXR && !menu.open) {
@@ -2385,7 +2425,7 @@ function tick(step) {
   updateCameras(dt)
   if (inXR) updatePointer()
   if (a.kind === 'game' && !paused && !menu.open) midway.update(dt)
-  if (!paused && !menu.open && !a.ref?.race && !a.flight && !a.rhythm)
+  if (!paused && !menu.open && !a.ref?.race && !a.flight && !a.rhythm && !a.storm)
     fright.update(a, current, dt, riderCam, view === 'rider' || inXR, inXR, comfort)
 
   let v = 0,
@@ -2404,7 +2444,8 @@ function tick(step) {
   if (step === undefined || step === 0) updateAudio(a, v, onLift, dt)
   let wantK = 0
   if (comfort && !menu.open && (view === 'rider' || inXR)) {
-    if (a.flight) wantK = a.flight.boost ? 0.39 : Math.min(0.24, v / 210)
+    if (a.storm) wantK = clamp(v / 238, 0, 0.62)
+    else if (a.flight) wantK = a.flight.boost ? 0.39 : Math.min(0.24, v / 210)
     else if (a.kind === 'game') wantK = 0
     else if (a.kind === 'coaster')
       wantK = clamp(a.ref.latA[a.ref.idxAt(a.ref.s)] / 16 + (v > 20 ? 0.12 : 0), 0, 0.85)
@@ -2421,7 +2462,8 @@ function tick(step) {
   const eye = inXR || view === 'rider' ? rig.position : freeCam.position
   const offshore = !!a.ref?.summit
   const duel = !!a.ref?.race,
-    flying = !!(a.flight || a.rhythm)
+    flying = !!(a.flight || a.rhythm || a.storm)
+  for (const card of stormCards) if (card.storm) card.storm.root.visible = card === a
   if (rhythm) rhythm.root.visible = !!a.rhythm
   if (flight) flight.root.visible = !!a.flight
   if (
@@ -2435,7 +2477,10 @@ function tick(step) {
     renderer.shadowMap.needsUpdate = true
   }
   valley.altitude(offshore, eye.y)
-  if (a.rhythm) {
+  if (a.storm) {
+    scene.fog.color.set(a.key === 'howl' || a.key === 'kraken' ? 0x3a5a78 : 0x764855)
+    scene.fog.density = 0.00055 - 0.00033 * THREE.MathUtils.smoothstep(rig.position.y, 140, 1880)
+  } else if (a.rhythm) {
     scene.fog.color.set(0x733974)
     scene.fog.density = 0.00242
   } else if (flying) {
@@ -2481,7 +2526,7 @@ function setFright(enabled) {
   haunted = enabled
   document.body.classList.toggle('fright', enabled)
   $('fright').setAttribute('aria-pressed', String(enabled))
-  fright.enable(enabled && !cur().ref?.race && !cur().flight && !cur().rhythm)
+  fright.enable(enabled && !cur().ref?.race && !cur().flight && !cur().rhythm && !cur().storm)
   midway.setFright(enabled)
   sound?.theme(enabled)
   $('cards').dataset.group = ''
@@ -2496,7 +2541,7 @@ $('lighting').addEventListener('change', () => {
 })
 setFright(haunted)
 function setView(vw) {
-  if ((cur().kind === 'game' || cur().rhythm) && title.hidden) vw = 'rider'
+  if ((cur().kind === 'game' || cur().rhythm || cur().storm) && title.hidden) vw = 'rider'
   view = vw
   tView.textContent = { rider: 'Front', chase: 'Chase', park: 'Aerial' }[vw]
   if (vw === 'chase') chasePos.copy(rig.position).add(tmpO.set(0, 6, -12))
@@ -2514,7 +2559,7 @@ function setPaused(value) {
 function frameCamera() {
   if (inXR) return
   // The fixed booth view faces a solid prize wall. Cull the park behind it.
-  riderCam.far = cur().kind === 'game' ? 16 : cur().ref?.summit ? 5200 : 2600
+  riderCam.far = cur().kind === 'game' ? 16 : cur().storm ? 6100 : cur().ref?.summit ? 5200 : 2600
   riderCam.fov = cur().kind === 'game' ? (innerWidth / innerHeight < 0.95 ? 70 : 56) : 78
   riderCam.updateProjectionMatrix()
 }
@@ -2522,7 +2567,15 @@ function selectAttraction(i, fromTitle = false) {
   const a = ATTRACTIONS[i]
   yaw = pitch = 0
   if (a.kind === 'walk') {
-    if (fromTitle || !walkStarted || cur().rhythm || cur().flight || cur().ref?.race || cur().ref?.summit) {
+    if (
+      fromTitle ||
+      !walkStarted ||
+      cur().storm ||
+      cur().rhythm ||
+      cur().flight ||
+      cur().ref?.race ||
+      cur().ref?.summit
+    ) {
       walkPos.set(42, 0, -62)
       walkYaw = yaw = Math.PI
     } else if (current !== i) {
@@ -2536,6 +2589,13 @@ function selectAttraction(i, fromTitle = false) {
   if (a.kind === 'flat') flatEpoch = t
   current = i
   rate = 1
+  if (a.kind === 'storm') {
+    a.storm ??= createStorm(scene, a, effect, pulse)
+    a.storm.reset()
+    setView('rider')
+  }
+  hud.classList.toggle('stormRide', !!a.storm)
+  $('stormHud').hidden = !a.storm
   if (a.kind === 'rhythm') {
     sound?.loadPulse()
     rhythm ??= createPulse(scene, effect, pulse)
@@ -2554,7 +2614,7 @@ function selectAttraction(i, fromTitle = false) {
   hud.classList.toggle('flying', !!a.flight)
   $('flightAction').hidden = $('flightStats').hidden = !a.flight
   passport.reset()
-  fright.enable(haunted && !a.ref?.race && !a.flight && !a.rhythm)
+  fright.enable(haunted && !a.ref?.race && !a.flight && !a.rhythm && !a.storm)
   $('raceHud').hidden = $('boost').hidden = !a.ref?.race
   const game = a.kind === 'game'
   heldBy = activeHand = drag = null
@@ -2565,7 +2625,7 @@ function selectAttraction(i, fromTitle = false) {
     pitch = a.id === 2 ? 0.043 : -0.088
   }
   hud.classList.toggle('gaming', game)
-  tView.hidden = game || !!a.rhythm
+  tView.hidden = game || !!a.rhythm || !!a.storm
   $('tComfort').hidden = game
   $('gameHelp').hidden = !game
   $('gameHelp').textContent =
@@ -2593,7 +2653,7 @@ function selectAttraction(i, fromTitle = false) {
   }
   setPaused(false)
   if (inXR) {
-    riderCam.far = a.ref?.summit ? 5200 : 2600
+    riderCam.far = a.storm ? 6100 : a.ref?.summit ? 5200 : 2600
     riderCam.updateProjectionMatrix()
     beginVRRide()
   }
@@ -2670,6 +2730,12 @@ function skipLift() {
   c.place()
   setPaused(false)
 }
+$('port').onclick = () => {
+  if (!paused) cur().storm?.trigger(-1)
+}
+$('starboard').onclick = () => {
+  if (!paused) cur().storm?.trigger(1)
+}
 $('pulseStart').onclick = () => {
   if (!paused) cur().rhythm?.strike(0)
 }
@@ -2703,6 +2769,10 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     showMenu()
     return
+  }
+  if (cur().storm && !paused) {
+    if (e.code === 'KeyD' || e.code === 'ArrowLeft') cur().storm.trigger(-1)
+    if (e.code === 'KeyK' || e.code === 'ArrowRight') cur().storm.trigger(1)
   }
   if (cur().rhythm && !paused) {
     if (e.code === 'KeyD' || e.code === 'ArrowLeft') rhythm.strike(0)
@@ -2752,6 +2822,10 @@ function pointerAim(e) {
   return true
 }
 renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (cur().storm) {
+    if (!paused && !inXR) cur().storm.trigger(e.clientX < innerWidth / 2 ? -1 : 1)
+    return
+  }
   if (cur().rhythm) {
     if (!paused && !inXR) rhythm.strike(e.clientX < innerWidth / 2 ? 0 : 1)
     return
@@ -2829,7 +2903,7 @@ async function enterVR(i) {
 }
 renderer.xr.addEventListener('sessionstart', () => {
   inXR = title.hidden = hud.hidden = true
-  riderCam.far = cur().ref?.summit ? 5200 : 2600
+  riderCam.far = cur().storm ? 6100 : cur().ref?.summit ? 5200 : 2600
   riderCam.updateProjectionMatrix()
   if (cur().kind === 'game') midway.begin(cur().id, true)
   centering = true
@@ -2942,8 +3016,9 @@ window.render_game_to_text = () => {
         }
       : undefined,
     fright: fright.state(),
-    lighting:
-      a.kind === 'rhythm'
+    lighting: a.storm
+      ? 'storm'
+      : a.kind === 'rhythm'
         ? 'afterglow'
         : a.kind === 'flight'
           ? 'gold'
@@ -2951,14 +3026,25 @@ window.render_game_to_text = () => {
             ? 'fright'
             : $('lighting').value,
     coordinates:
-      a.flight || a.rhythm ? 'metres, Y up, flight along -Z' : 'metres, Y up, station departs along +Z',
-    facing: c ? (c.backwards ? 'backward' : 'forward') : undefined,
+      a.flight || a.rhythm || a.storm
+        ? 'metres, Y up, flight along -Z'
+        : 'metres, Y up, station departs along +Z',
+    facing: a.storm
+      ? a.storm.reverse
+        ? 'backward'
+        : 'forward'
+      : c
+        ? c.backwards
+          ? 'backward'
+          : 'forward'
+        : undefined,
     hanging: c?.hanging,
     abyss: c?.cliff ? c.phaseAt(row) : undefined,
     eclipse: c?.swing ? c.phaseAt(row) : undefined,
     passport: passport.state(),
     flight: a.flight?.state(),
     pulse: a.rhythm?.state(),
+    storm: a.storm?.state(),
     music: a.rhythm ? sound?.songStatus() : undefined,
     slowMotion: slow,
     simulationRate: +rate.toFixed(3),
@@ -2967,9 +3053,12 @@ window.render_game_to_text = () => {
     heightFt: c?.summit ? Math.round((c.P[row].y - 3) / 0.3048) : undefined,
     gForce: c ? c.loadAt(row) : a.kind === 'flat' ? hudG : undefined,
     zeroG: c ? c.floating(row) : a.motion?.pose(t - flatEpoch).phase === 'air' && hudG < 0.15,
-    up: c || a.flight || a.rhythm ? V3(0, 1, 0).applyQuaternion(rig.quaternion).toArray() : undefined,
+    up:
+      c || a.flight || a.rhythm || a.storm
+        ? V3(0, 1, 0).applyQuaternion(rig.quaternion).toArray()
+        : undefined,
     forward:
-      c || a.motion || a.flight || a.rhythm
+      c || a.motion || a.flight || a.rhythm || a.storm
         ? V3(0, 0, -1).applyQuaternion(rig.quaternion).toArray()
         : undefined,
     motion:

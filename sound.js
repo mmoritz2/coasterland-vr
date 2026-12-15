@@ -166,6 +166,18 @@ export function createSound() {
         tone(pitch * 1.5, 0.042, 0.48, pan, 0.06)
         break
       }
+      case 'ward':
+        for (const [i, f] of [395, 587, 880].entries()) tone(f, 0.08, 0.52, pan, 0.048 * i, f * 1.5)
+        hiss(3200, 0.51, 0.23, 0.32, pan)
+        break
+      case 'shriek':
+        for (const [i, f] of [68, 95, 161, 389, 593].entries()) {
+          tone(f, 0.056, 0.98, pan, 0.018 * i, f * 2.46)
+          tone(f * 2.45, 0.049, 0.88, -pan, 0.25, f * 0.39)
+        }
+        hiss(1130, 1.3, 0.33, 0.97, pan)
+        hiss(120, 0.49, 0.27, 1.06, -pan, 0.16)
+        break
       case 'warp':
         hiss(950, 0.7, 0.15, 0.53)
         tone(422, 0.049, 0.53, 0, 0, 82)
@@ -379,7 +391,7 @@ export function createSound() {
     play(true)
     target(timeFilter.frequency, 1000 + 20000 * rate * rate, 0.08)
     syncSong(a.rhythm?.audioTime, scale)
-    if (haunted && !a.flight && !a.rhythm) hauntedPark(dt, t, ambient)
+    if (haunted && !a.flight && !a.rhythm && !a.storm) hauntedPark(dt, t, ambient)
     const c = a.ref,
       i = c?.idxAt(c.rowAt(seat * 6)),
       type = a.name,
@@ -466,10 +478,10 @@ export function createSound() {
       dist = 0
       prev = state
     }
-    const speed = walk || a.kind === 'game' ? 0 : v * Math.sqrt(rate)
+    const speed = walk || a.kind === 'game' ? 0 : (a.storm ? Math.min(92, v) : v) * Math.sqrt(rate)
     // Wind comes from the direction of travel. On a wing, the wheels are inboard.
     // Project both onto the listener's right ear as the player turns or banks.
-    const airPan = frontPan * (c?.backwards || state === 'reverse' ? -1 : 1)
+    const airPan = frontPan * (a.storm?.reverse || c?.backwards || state === 'reverse' ? -1 : 1)
     const trackPan = -wing * sidePan
     target(wind.p.pan, 0.63 * airPan)
     target(bearings.p.pan, 0.71 * trackPan)
@@ -575,20 +587,22 @@ export function createSound() {
       -43,
       0.55,
       42,
-      a.flight || a.rhythm ? 0 : swing ? 0.6 : walk ? 0.11 : 0.09,
+      a.storm || a.flight || a.rhythm ? 0 : swing ? 0.6 : walk ? 0.11 : 0.09,
       walk || swing || a.kind === 'game' ? 9600 : 3700,
     )
     if (loops.rush) {
       target(loops.rush.p.pan, 0.49 * airPan - 0.24 * trackPan)
-      const rush = a.flight
-        ? a.flight.boost
-          ? 0.72
-          : 0
-        : c
-          ? Math.min(1.24, Math.max(0, (v - 19) / 22))
-          : a.motion
-            ? Math.min(v / 38, 1.15)
+      const rush = a.storm
+        ? Math.min(0.99, Math.max(0, (v - 34) / 85))
+        : a.flight
+          ? a.flight.boost
+            ? 0.72
             : 0
+          : c
+            ? Math.min(1.24, Math.max(0, (v - 19) / 22))
+            : a.motion
+              ? Math.min(v / 38, 1.15)
+              : 0
       target(loops.rush.g.gain, ambient * rush * (state === 'stall' ? 0.025 : 0.215), 0.27)
     }
   }

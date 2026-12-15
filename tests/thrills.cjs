@@ -27,7 +27,7 @@ const assert = require('node:assert/strict')
       await shot(name)
       await page.click('#ride')
     }
-    assert.equal(await page.locator('#cards button').count(), 13)
+    assert.equal(await page.locator('#cards button').count(), 15)
     await choose('Abyss')
     await page.click('#tSkip')
     const summit = await advance(20)

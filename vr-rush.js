@@ -143,8 +143,8 @@ export function createRush(rig, fx, pulse) {
     const c = a.ref
     wind(
       dt,
-      (c && !lift) || a.flight?.boost ? speed : 0,
-      c?.backwards || c?.swing?.phase === 'reverse',
+      (c && !lift) || a.flight?.boost ? speed : a.storm ? Math.min(speed, 79) : 0,
+      a.storm?.reverse || c?.backwards || c?.swing?.phase === 'reverse',
       comfort,
       c?.summit && c.phaseAt(c.idxAt(c.s)) === 'skim',
     )

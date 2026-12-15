@@ -6,6 +6,7 @@ const $ = (id) => document.getElementById(id)
 const key = 'coasterland.passport.v1'
 const cycle = (a) => a.motion?.period || { 'Sky Wheel': 52, Carousel: 14, 'Sky Swing': 40 }[a.name]
 function task(a) {
+  if (a.kind === 'storm') return 'Clear two encounters'
   if (a.kind === 'rhythm') return 'Hit half the notes'
   if (a.kind === 'flight') return 'Fly through 9 rings'
   if (a.ref?.race) return 'Win a race'
@@ -216,23 +217,25 @@ export function parkPassport(park, list, fx, pulse, announce) {
       fireworks(comfort ? -1 : t - show)
     }
     if (earned.has(id) || !eligible) return
-    const complete = a.rhythm
-      ? a.rhythm.complete
-      : a.flight
-        ? a.flight.complete
-        : a.ref?.race
-          ? a.ref.race.won
-          : a.ref
-            ? a.ref.laps > 0
-            : a.kind === 'game'
-              ? midway.score >= a.goal
-              : a.kind === 'walk'
-                ? found.size === tickets.length
-                : elapsed >= cycle(a)
+    const complete = a.storm
+      ? a.storm.complete
+      : a.rhythm
+        ? a.rhythm.complete
+        : a.flight
+          ? a.flight.complete
+          : a.ref?.race
+            ? a.ref.race.won
+            : a.ref
+              ? a.ref.laps > 0
+              : a.kind === 'game'
+                ? midway.score >= a.goal
+                : a.kind === 'walk'
+                  ? found.size === tickets.length
+                  : elapsed >= cycle(a)
     if (!complete) return
     earned.add(id)
     save()
-    if (!a.rhythm && !a.flight && !a.ref?.race && a.kind !== 'game') fx('prize')
+    if (!a.storm && !a.rhythm && !a.flight && !a.ref?.race && a.kind !== 'game') fx('prize')
     if (xr) pulse(0.32, 170)
     notify(
       earned.size === list.length

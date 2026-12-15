@@ -7,7 +7,7 @@
     <title>Coasterland VR • Alpine Park</title>
     <link rel="icon" href="mark.svg" />
     <link rel="preload" href="assets/fright.webp" as="image" />
-    <link rel="stylesheet" href="style.css?v=pulse" />
+    <link rel="stylesheet" href="style.css?v=storm" />
   </head>
   <body>
     <div id="app"></div>
@@ -77,6 +77,11 @@
           ><button id="tSwitch" data-icon="right"></button>
         </div>
       </div>
+      <div id="stormHud" hidden>
+        <button id="port" aria-label="Left trigger">← L</button>
+        <span id="stormInfo"></span>
+        <button id="starboard" aria-label="Right trigger">R →</button>
+      </div>
       <div id="pulseHud" hidden>
         <button id="pulseL" aria-label="Left drum">L <kbd>D</kbd></button>
         <div><span id="pulseInfo"></span>
@@ -143,6 +148,11 @@
       </div>
       <p id="vrNote">Open this page in a WebXR headset browser to enter VR.</p>
       <p>
+        In Rift, Howl, Blackout and Kraken, follow your seat display. To repel a creature, look or point at
+        its eyes and pull a trigger, or raise the matching hand. Turn off Fright Night for targets without
+        jump scares. On screen use the left and right arrows or tap either side.
+      </p>
+      <p>
         In Pulse, pull either trigger to start. Tap down with your left controller for cyan and your right
         for pink. You can also pull the matching trigger. Use both for paired notes. On a screen press
         D and K or tap the left and right sides.
@@ -159,6 +169,6 @@
         teleport.
       </p>
     </dialog>
-    <script type="module" src="game.js?v=pulse"></script>
+    <script type="module" src="game.js?v=storm"></script>
   </body>
 </html>

@@ -1367,3 +1367,85 @@ p {
     display: none;
   }
 }
+
+.stormRide .gauges {
+  display: none;
+}
+#stormHud {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  left: 2%;
+  right: 2%;
+  bottom: 4%;
+}
+#stormHud button,
+#stormInfo {
+  color: #fff;
+  border-radius: 12px;
+  padding: 13px 21px;
+  background: #091823e8;
+  font-weight: 800;
+  text-align: center;
+}
+#stormHud button {
+  pointer-events: auto;
+  touch-action: manipulation;
+  min-width: 108px;
+  border: 2px solid #ff7944;
+}
+#stormHud button:active {
+  background: #ae302b;
+}
+#stormHud #starboard {
+  border-color: #40deff;
+}
+#stormInfo {
+  font-size: 15px;
+}
+.card.terror:after {
+  content: '!';
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  font-weight: 1000;
+  font-size: 15px;
+  background: #ef3c1f;
+  color: white;
+  border-radius: 50%;
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+}
+@media (min-width: 721px) {
+  #cards:is([data-group='0'], [data-group='1']) {
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0.6vw;
+  }
+  #cards[data-group='0'] .card strong {
+    font-size: min(1.09vw, 30px);
+  }
+  #cards[data-group='1'] .card strong {
+    font-size: min(1.39vw, 32px);
+  }
+  #cards[data-group='1'] .card {
+    padding: 0.72vw;
+  }
+  #cards[data-group='0'] .card:is(.pulse, .duel, .terror) .meter {
+    display: none;
+  }
+}
+@media (max-width: 720px), (max-height: 500px) {
+  #stormHud button {
+    padding: 12px 8px;
+    min-width: 65px;
+    font-size: 12px;
+  }
+  #stormInfo {
+    font-size: 11px;
+    padding: 8px;
+  }
+}
