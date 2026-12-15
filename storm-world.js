@@ -1,3 +1,4 @@
+import { stormTrim } from './cabins.js'
 import * as T from './assets/three.module.min.js'
 import {
   V,
@@ -317,10 +318,8 @@ export function car(seat, card) {
   for (const s of [-1, 1]) {
     const x = s * 0.426
     box(chassis, steel, x, -0.51, -0.23, 0.192, 0.22, 1.04)
-    box(chassis, light, x, -0.385, -0.25, 0.15, 0.025, 0.94)
     if (hanging) rod(chassis, chrome, [x, -0.48, 0.29], [x, 1.48, 0.29], 0.058)
     rod(chassis, chrome, [x, -0.43, -0.51], [x, -0.19, -0.62], 0.03)
-    rod(chassis, leather, [x, -0.19, -0.62], [s * 0.367, -0.4, -0.88], 0.044)
     oval(chassis, light, x, -0.193, -0.62, 0.048)
     for (let j = 0; j < 6; j++)
       box(
@@ -340,4 +339,5 @@ export function car(seat, card) {
     for (const s of [-1, 1]) rod(chassis, steel, [s * 8, 0, 0.64], [s * 8, 0, 0], 0.23)
   }
   weld(chassis)
+  stormTrim(seat, card.tint)
 }

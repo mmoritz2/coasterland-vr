@@ -63,20 +63,54 @@ export function alpineValley(scene, renderer, park) {
   const points = land.attributes.position
   for (let i = 0; i < points.count; i++) points.setY(i, elevation(points.getX(i), points.getZ(i)))
   land.computeVertexNormals()
+  // Bake the soft shade beneath trees into one channel of the ground.
+  // This remains stable in stereo, including with dynamic shadows disabled.
+  const resolution = 1536
+  const shade = new Uint8Array(resolution * resolution).fill(255)
+  const canopy = new T.DataTexture(shade, resolution, resolution, T.RedFormat)
+  canopy.magFilter = T.LinearFilter
+  canopy.minFilter = T.LinearMipmapLinearFilter
+  canopy.generateMipmaps = true
+  function cover(x, z, height) {
+    const px = x + resolution / 2,
+      py = z + resolution / 2,
+      r = height * 0.43
+    const x0 = Math.max(0, Math.floor(px - r)),
+      x1 = Math.min(resolution - 1, Math.ceil(px + r))
+    for (let j = Math.max(0, Math.floor(py - r)); j <= Math.min(resolution - 1, Math.ceil(py + r)); j++) {
+      for (let i = x0; i <= x1; i++) {
+        const u = 1 - ((i - px) ** 2 + (j - py) ** 2) / (r * r)
+        if (u > 0) shade[j * resolution + i] = Math.min(shade[j * resolution + i], 255 - 177 * u * u)
+      }
+    }
+  }
   const turf = new T.MeshLambertMaterial({ map: grass, color: 0x92bd87, transparent: true })
   turf.onBeforeCompile = (shader) => {
+    shader.uniforms.canopyShade = { value: canopy }
     const decl = 'varying vec2 valleyXZ;\n'
     shader.vertexShader =
       decl +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvalleyXZ=position.xz;')
     shader.fragmentShader =
       decl +
-      shader.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
+      'uniform sampler2D canopyShade;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
+      #include <map_fragment>
+      vec2 woodland=valleyXZ/1536.+.5;
+      float shade=texture2D(canopyShade,woodland).r;
+      vec3 detail=texture2D(map,mat2(.73,-.39,.39,.73)*vMapUv*.232).rgb;
+      diffuseColor.rgb*=mix(vec3(1.),clamp(vec3(.51)+detail*3.6,.52,1.43),.65)*shade;
+      `,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
    diffuseColor.a*=1.-smoothstep(958.,1110.,length(valleyXZ));
    #include <opaque_fragment>`,
-      )
+        )
   }
   const floor = new T.Mesh(land, turf)
   floor.renderOrder = -1
@@ -138,6 +172,7 @@ export function alpineValley(scene, renderer, park) {
     function pine(x, z) {
       const h = rand(7, 18),
         angle = rand(0, 3.14)
+      cover(x, z, h)
       obj.scale.set(h * 0.94, h, 1)
       obj.position.set(x, elevation(x, z) - 0.2, z)
       tint.setScalar(rand(0.55, 1.04))
@@ -163,6 +198,7 @@ export function alpineValley(scene, renderer, park) {
       if (Math.abs(x - 600) < 12 || blocked(x, z)) continue
       pine(x, z)
     }
+    canopy.needsUpdate = true
     trees.count = k
     trees.castShadow = true
     park.add(trees)

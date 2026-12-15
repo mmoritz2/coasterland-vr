@@ -146,10 +146,76 @@ export function createSound() {
     stereo(g, pan)
     s.start()
   }
+  // Two equal, sample-aligned loops. The orchestra keeps playing through the
+  // transition from the lift to the drop while the rhythm section fades in.
+  let stems = null,
+    scoreRequested = false,
+    drive = 0
+  const musicBus = ac.createGain(),
+    percussion = ac.createGain()
+  musicBus.gain.value = percussion.gain.value = 0
+  percussion.connect(musicBus).connect(mix)
+  function loadScore() {
+    if (scoreRequested) return
+    scoreRequested = true
+    Promise.all(
+      ['night-flight', 'night-drive'].map(async (file) => {
+        const r = await fetch('assets/' + file + '.mp3')
+        if (!r.ok) throw Error(file)
+        return ac.decodeAudioData(await r.arrayBuffer())
+      }),
+    )
+      .then((buffers) => {
+        const start = ac.currentTime + 0.08
+        const end = Math.min(...buffers.map((b) => b.duration), 40)
+        stems = buffers.map((buffer, i) => {
+          const part = ac.createBufferSource()
+          part.buffer = buffer
+          part.loop = true
+          part.loopEnd = end
+          part.connect(i ? percussion : musicBus)
+          part.start(start)
+          return part
+        })
+      })
+      .catch(() => console.warn('Night Flight score unavailable'))
+  }
+  function mixScore(a, speed, lift, enabled) {
+    const score = enabled && !a.rhythm && a.kind !== 'game'
+    if (score) loadScore()
+    const next = score && !lift ? Math.min(1, Math.max(0, (speed - 6) / 29)) : 0
+    if (Math.abs(next - drive) > 0.03 || (next !== drive && (next === 0 || next === 1))) {
+      drive = next
+      target(percussion.gain, drive * 0.91, drive > 0.6 ? 0.28 : 0.74)
+    }
+    if (musicBus.active !== score) {
+      musicBus.active = score
+      target(musicBus.gain, score ? 0.29 : 0, score ? 0.6 : 0.035)
+    }
+  }
   let lastCan = -1
   function fx(event, pan = 0, strength = 1) {
     const k = 0.94 + Math.random() * 0.12
     switch (event) {
+      case 'comet':
+        hiss(1750, 1.2, 0.073 * strength, 0.75, pan)
+        tone(530 * k, 0.021 * strength, 0.62, pan, 0, 1130)
+        break
+      case 'bloom':
+        tone(103 * k, 0.17 * strength, 0.65, pan, 0, 28)
+        hiss(120, 0.7, 0.55 * strength, 1.33, pan)
+        hiss(1230, 0.62, 0.14 * strength, 0.42, pan)
+        hiss(255, 0.7, 0.25 * strength, 1.66, -0.58 * pan, 0.19)
+        for (let j = 0; j < 6; j++)
+          hiss(
+            3100,
+            0.7,
+            0.048 * strength,
+            0.108,
+            pan * 0.64 + (Math.random() - 0.5) * 0.65,
+            0.13 + Math.random() * 0.58,
+          )
+        break
       case 'drum': {
         const f = pan < 0 ? 208 : 311
         tone(f * 1.85, 0.23 * strength, 0.205, pan, 0, f * 0.43)
@@ -383,6 +449,7 @@ export function createSound() {
     eye,
     right,
     ambient,
+    music,
     seat,
     frontPan,
     sidePan,
@@ -391,7 +458,13 @@ export function createSound() {
     play(true)
     target(timeFilter.frequency, 1000 + 20000 * rate * rate, 0.08)
     syncSong(a.rhythm?.audioTime, scale)
-    if (haunted && !a.flight && !a.rhythm && !a.storm) hauntedPark(dt, t, ambient)
+    mixScore(a, v, onLift, music)
+    if (haunted && !a.flight && !a.rhythm && !a.storm)
+      hauntedPark(dt, t, ambient * (music && a.kind !== 'game' ? 0.31 : 1))
+    else if (haunted) {
+      target(reeds.gain, 0)
+      target(mist.g.gain, 0)
+    }
     const c = a.ref,
       i = c?.idxAt(c.rowAt(seat * 6)),
       type = a.name,
@@ -615,6 +688,11 @@ export function createSound() {
     resume: () => ac.resume(),
     mute: (m) => target(master.gain, m ? 0 : 0.86, 0.014),
     loadPulse,
+    scoreStatus: () => ({
+      ready: !!stems,
+      playing: !!stems && active && !!musicBus.active,
+      drive: +drive.toFixed(2),
+    }),
     songStatus: () => ({ loaded: !!song, playing: !!source, offset: +offset.toFixed(3) }),
     loaded: () => Object.keys(banks),
   }

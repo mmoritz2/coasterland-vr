@@ -95,6 +95,34 @@ function canAlley(play, fx) {
   }
   return { reset, toss, step, cans }
 }
+// The stands are at rest when nobody is playing. Reuse meshes for the
+// entire display instead of submitting a separate draw per can and shadow.
+function idleDisplay(booth) {
+  const { play, root } = booth
+  play.updateWorldMatrix(true, true)
+  const inv = root.matrixWorld.clone().invert()
+  const parts = new Map()
+  const idle = group(root)
+  play.traverseVisible((o) => {
+    if (!o.isMesh) return
+    const g = o.geometry
+    const id = g.type === 'PlaneGeometry' ? JSON.stringify(g.parameters) : g.id
+    const key = id + '-' + o.material.id
+    if (!parts.has(key)) parts.set(key, { geometry: g, material: o.material, poses: [] })
+    parts.get(key).poses.push(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld))
+  })
+  for (const { geometry, material, poses } of parts.values()) {
+    const batch =
+      poses.length === 1
+        ? new T.Mesh(geometry, material)
+        : new T.InstancedMesh(geometry, material, poses.length)
+    if (batch.isInstancedMesh) poses.forEach((m, i) => batch.setMatrixAt(i, m))
+    else batch.applyMatrix4(poses[0])
+    idle.add(batch)
+  }
+  idle.visible = false
+  return idle
+}
 export function buildMidway(scene, fx, fright) {
   const light = new T.PointLight(0xffe6bd, 0, 6, 2)
   scene.add(light)
@@ -115,8 +143,10 @@ export function buildMidway(scene, fx, fright) {
   const cans = canAlley(booths[1].play, fx)
   const { b: goal, net } = basket(booths[2].play)
   const pond = booths[3].play
+  const plain = rubberDuck(false),
+    crowned = rubberDuck(true)
   const ducks = Array.from({ length: 10 }, (_, i) => {
-    const d = rubberDuck(i === 1 || i === 6)
+    const d = (i === 1 || i === 6 ? crowned : plain).clone()
     pond.add(d)
     return d
   })
@@ -199,6 +229,7 @@ export function buildMidway(scene, fx, fright) {
     guide.visible = false
   }
   resetModels()
+  for (const b of booths) b.idle = idleDisplay(b)
   function updateBoard() {
     const message =
       feedback ||
@@ -541,7 +572,8 @@ export function buildMidway(scene, fx, fright) {
   function detail(eye) {
     for (const [i, b] of booths.entries()) {
       const d = eye.distanceToSquared(b.root.position)
-      b.play.visible = d < 48 ** 2
+      b.play.visible = i === id
+      b.idle.visible = i !== id && d < 48 ** 2
       b.root.visible = d < 180 ** 2
     }
   }

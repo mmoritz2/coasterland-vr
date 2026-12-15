@@ -1,5 +1,5 @@
 import { stormCards } from './storm-motion.js'
-import { record } from './midway.js?v=duel'
+import { record } from './midway.js?v=skyfire'
 const $ = (id) => document.getElementById(id)
 const paths = {
   full: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
@@ -14,6 +14,8 @@ const paths = {
   right: 'M9 5l7 7-7 7',
   close: 'M5 5l14 14M19 5 5 19',
   speed: 'M3 18a10 10 0 1 1 18 0M12 15l5-6M5 12h1M8 8l.6.6M12 6v1M18 14h1',
+  track:
+    'M6 5H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3h14a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3H8M6 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0M12 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   height: 'M2 19h20L14 5 9 13l-2-3zM11 10l3 2 2-2',
   loop: 'M2 19c13 0 16-6 16-10a6 6 0 0 0-12 0c0 4 3 10 16 10',
   comfort: 'M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
@@ -53,6 +55,38 @@ const data = [
 ]
 export const coasterOrder = [0, 26, 27, 25, 23, 22, 21, 19, 20, 14, 15, 1, 2, 3, 4]
 export const parkOrder = [24, 28, 29, 7, 16, 17, 18, 5, 6, 8]
+const story = [
+  'Race through the pines and dive under the track.',
+  'Climb above the treetops, then turn the sky upside down.',
+  'Five inversions. Watch for the double corkscrew.',
+  'Launch into a top hat and roll out over the valley.',
+  'Skim the lake on sweeping, low turns.',
+  'Catch the fireworks from a gondola above the park.',
+  'Pick out the lights of the midway as you circle the fountain.',
+  'The first drop is a trick. Hold on for the second.',
+  'Swing out over the park with your feet in the air.',
+  'Find three golden tickets along the midway.',
+  'Land a ring on a gold bottle for triple points.',
+  'Knock all twelve cans off the shelves.',
+  'Lead the moving hoop. Sink three baskets to win.',
+  'Scoop a crowned duck for triple points.',
+  'Hang over the edge. Plunge through ten glowing gates.',
+  'Launch backwards over the lake into a blind turn.',
+  'Catapult into the sky and tumble back to earth.',
+  'Swing 130 degrees each way on a spinning platform.',
+  'Watch the cabin go weightless on three launches.',
+  'Chase two zero-gravity rolls over the park.',
+  'Float over four long hills without going upside down.',
+  'Launch backwards, stall, then race through four inversions.',
+  'Hang a mile above the sea. Dive through the clouds.',
+  'Hit the gold gates to outrun the blue train.',
+  'Bank through eighteen rings and beat the other glider.',
+  'Drum to Neon Tide as the track rolls through the city.',
+  'Choose your dive. Left for the furnace, right for the roll.',
+  'Alternate left and right eight times to charge the launch.',
+  'Wait out the false drop, then release the cage yourself.',
+  'Boost at the bottom of each swing to go over the top.',
+]
 const parkHighlights = {
   7: ['height', 'Drops', 2],
   16: ['loop', 'Flips', 2],
@@ -71,6 +105,28 @@ function stat(key, label, val, unit = '') {
 }
 export function setupSelector(list, start, vr, light, passport) {
   let selected = 0
+  // A small layer of independently drifting sparks over the night posters.
+  const sparks = document.createDocumentFragment()
+  for (let i = 0; i < 38; i++) {
+    const dot = document.createElement('i')
+    dot.style.left = 10 + ((i * 37) % 90) + '%'
+    dot.style.top = 36 + ((i * 59) % 50) + '%'
+    dot.style.animationDelay = -i * 0.79 + 's'
+    dot.style.animationDuration = 5 + (i % 9) * 0.42 + 's'
+    sparks.appendChild(dot)
+  }
+  $('embers').replaceChildren(sparks)
+  $('cards').addEventListener(
+    'wheel',
+    (e) => {
+      const row = e.currentTarget
+      if (row.scrollWidth > row.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX) && !e.ctrlKey) {
+        row.scrollLeft += e.deltaY
+        e.preventDefault()
+      }
+    },
+    { passive: false },
+  )
   const groups = [coasterOrder, parkOrder, [9], [10, 11, 12, 13]]
   const nav = ['coasters', 'flats', 'explore', 'games']
   const group = (i) => groups.findIndex((ids) => ids.includes(i))
@@ -98,9 +154,31 @@ export function setupSelector(list, start, vr, light, passport) {
     $('passCount').textContent = passport.count()
     $('passportButton').title = 'Park passport · ' + passport.count() + ' stamps'
     $('fright').hidden = a.kind === 'rhythm'
+    const show = $('skyfire').checked && !a.rhythm && !a.flight && a.kind !== 'game'
+    $('vrQuick').textContent = show
+      ? 'Raise both hands for fireworks · Grip for menu'
+      : 'Grip for menu · Hold A or X for slow motion'
+    $('brief').textContent = i === 0 && show ? 'Race through the sparks and dive into the pines.' : story[i]
+    $('embers').hidden = a.kind === 'flight' || a.kind === 'rhythm'
     $('name').textContent = a.name
     $('name').classList.toggle('wide', a.name.length > 7)
-    $('art').style.backgroundImage = picture(i)
+    if ($('art').dataset.key !== picture(i)) {
+      $('art').dataset.key = picture(i)
+      $('art').style.backgroundImage = picture(i)
+      if (
+        !document.getElementById('title').hidden &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
+        $('art').animate([{ opacity: 0.46 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' })
+        $('name').animate(
+          [
+            { transform: 'translateX(-13px) skewX(-10deg)', opacity: 0.52 },
+            { transform: 'translateX(0) skewX(-10deg)', opacity: 1 },
+          ],
+          { duration: 250, easing: 'ease-out' },
+        )
+      }
+    }
     $('art').classList.toggle(
       'feature',
       i === 0 || !!r?.race || a.kind === 'storm' || a.kind === 'flight' || a.kind === 'rhythm',
@@ -149,7 +227,9 @@ export function setupSelector(list, start, vr, light, passport) {
                         ? stat('height', 'First drop', r.firstDrop, 'm')
                         : r.backwards
                           ? stat('loop', 'Launch', 'Reverse')
-                          : stat('loop', 'Inversions', r.inversions))
+                          : r.inversions
+                            ? stat('loop', 'Inversions', r.inversions)
+                            : stat('track', 'Track length', Math.round(r.L).toLocaleString('en-US'), 'm'))
                   : index === 1
                     ? stat('height', 'Ride height', a.motion?.height ?? [48, 3, null, 13][i - 5], 'm') +
                       stat('clock', 'Cycle', a.motion?.period ?? [52, 14, null, 40][i - 5], 'sec') +
@@ -200,7 +280,14 @@ export function setupSelector(list, start, vr, light, passport) {
       card.classList.toggle('earned', passport.earned.has(ids[j]))
       card.title = list[ids[j]].name + (passport.earned.has(ids[j]) ? '  ·  Stamped' : '')
       card.setAttribute('aria-pressed', active)
-      if (active && index !== 2) card.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      if (active && index !== 2) {
+        const row = $('cards')
+        // Keep the next poster in view. Only scroll inside this row, never the whole page.
+        const left = card.offsetLeft
+        if (left < row.scrollLeft || left + card.offsetWidth > row.scrollLeft + row.clientWidth - 8)
+          row.scrollLeft = left - (row.clientWidth - card.offsetWidth) * 0.5
+        if (ids[0] === i) row.scrollLeft = 0
+      }
     }
     changeLight()
   }

@@ -1,6 +1,6 @@
 import * as T from './assets/three.module.min.js'
 import { label } from './models.js'
-import { coasterOrder, parkOrder } from './selector.js?v=storm'
+import { coasterOrder, parkOrder } from './selector.js?v=skyfire'
 
 const W = 1560,
   H = 1050,
@@ -286,6 +286,18 @@ export function createPanel(parent, camera, list, status) {
           text(s.stick ? 'Use hand steering' : 'Use thumbstick steering', 1064, 968, 37, mint, 'center')
         } else if (tab === 1)
           text('Slipstream   •   Tilt your hands to steer', 1048, 969, 33, chalk, 'center', 900)
+      } else if (tab === 4) {
+        button('music', 40, 922, 562, 92, '#1b3048', s.music ? mint : null)
+        text('Ride music   •   ' + (s.music ? 'On' : 'Off'), 321, 968, 36, s.music ? mint : chalk, 'center')
+        button('skyfire', 620, 922, 900, 92, '#1b3048', s.skyfire ? mint : null)
+        text(
+          'Fireworks   •   ' + (s.skyfire ? 'Raise both hands' : 'Off'),
+          1070,
+          968,
+          36,
+          s.skyfire ? mint : chalk,
+          'center',
+        )
       } else
         text('Hold A or X for slow motion    •    Hold B or Y to recenter', 780, 973, 31, '#c0d3e9', 'center')
     })

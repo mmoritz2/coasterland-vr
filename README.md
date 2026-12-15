@@ -8,6 +8,14 @@
 
 Coasterland is a browser-based 3D park with fifteen roller coasters, ten park rides, four carnival games and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, location recordings, synthesized mechanical sounds and track banking calculated from each route.
 
+## Skyfire and Night Flight
+
+[Board Redline](https://mmoritz2.github.io/coasterland-vr/?ride=redline) to see the signal lights change, roll past the spark fountains and follow the lights up the hill. The moving train display shows speed, G-force and ride status. In VR the racing gloves follow the controllers, and the index fingers move with the triggers. Open the grip menu to see the controllers again.
+
+**Launch fireworks** by holding both controllers near eye level for a moment. Lower them between shows. You can also click either thumbstick, tap the fireworks icon or press **G**. Your head direction sets the location of each burst. After about five seconds you can launch another. Try it from the top of Sky Wheel or the [midway](https://mmoritz2.github.io/coasterland-vr/?ride=explore). Fireworks work on walks, coasters and park rides except Pulse and Slipstream. Fright Night and Twilight also bring automatic displays to the main park.
+
+**Night Flight** is an original looping score. The rhythm track builds as the ride picks up speed. Pulse keeps its own synchronized song, and the carnival games keep their booth audio. In Settings you can turn the ride music and fireworks off separately. Both choices are saved in this browser. The comfort setting reduces the brightness of the fireworks in addition to its other effects.
+
 ## Storm rides
 
 Select one of these rides, sit facing forward and choose **Enter VR**. Watch the screen on the restraint for your next move.
@@ -144,6 +152,7 @@ Choose a ride and click **Ride now**. Drag the view to look around. Use **Skip l
 | Input | Action |
 | --- | --- |
 | 1 / 2 / 3 | Front seat, chase camera, aerial view |
+| G | Launch fireworks when the icon is ready |
 | B | Boost on Inferno when the gate turns gold |
 | Q | Hold for slow motion on a coaster or park ride |
 | P / R | Pause or resume / restart the ride or game |
@@ -166,7 +175,7 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-The tests write screenshots to `output/`. They exercise the four storm rides, route selection, controller gestures and saved scores, the Pulse charts, hand strokes, trigger hits and music pause, the Inferno and Slipstream races, hand and stick steering, slow motion, passport saves, complete coaster circuits, ghost hunting, both park modes, each carnival game, walk-up entry, replays, camera modes and emulated headset input for seats, Star Run, throwing, teleportation and recentering. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
+The tests write screenshots to `output/`. They exercise Skyfire gestures, music and display settings, the four storm rides, route selection, controller gestures and saved scores, the Pulse charts, hand strokes, trigger hits and music pause, the Inferno and Slipstream races, hand and stick steering, slow motion, passport saves, complete coaster circuits, ghost hunting, both park modes, each carnival game, walk-up entry, replays, camera modes and emulated headset input for seats, Star Run, throwing, teleportation and recentering. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
 
 ## Assets
 
@@ -174,6 +183,7 @@ The tests write screenshots to `output/`. They exercise the four storm rides, ro
 - The guest models use [MakeHuman and MPFB body geometry and rig data](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md#c-the-license-for-the-bundled-assets) and [CC0 system outfits, footwear, hair and hats packaged by HumanForge](https://github.com/abdulrehman043/humanforge/blob/main/LICENSE.ASSETS.md). The game fits these assets to 12 dressed characters, each with three mesh resolutions, and applies 24 original portraits. The baked models and clothing textures are in `assets/visitors.bin` and `assets/wardrobe.webp`.
 - [Alps Field](https://polyhaven.com/a/alps_field) by Andreas Mischok and [Grass Path 2](https://polyhaven.com/a/grass_path_2) from Poly Haven are CC0.
 - The four storm ride posters, volcanic panorama and creature face textures were generated for this game. The tracks, animated creatures, ocean and sound effects run in real time.
+- The two synchronized layers of Night Flight, [melody](assets/night-flight.mp3) and [rhythm](assets/night-drive.mp3), were synthesized for Coasterland. The fireworks and launch sequence use procedural particles.
 - The original Pulse soundtrack, **Neon Tide**, was synthesized for this game. The city uses procedural façades and a generated planetary panorama.
 - The promotional art, tropical sky and cliff textures, volcanic panorama and basalt texture, moonlit mountain panorama, Stratos skies, pine cutout, prize shelves, guest portraits, concession interiors and carousel frieze were generated for Coasterland. The fountain, music-box tune and Fright Night sounds are synthesized in Web Audio.
 - Audio clips are trimmed and encoded from BigSoundBank CC0 field recordings. The park uses [Old merry-go-round](https://bigsoundbank.com/old-merry-go-round-s2674.html), [Attraction, flying chairs](https://bigsoundbank.com/attraction-flying-chairs-s1462.html) and [Rollercoaster, OzIris #1](https://bigsoundbank.com/rollercoaster-oziris-1-s1456.html). The games use [Tin can #3](https://bigsoundbank.com/tin-can-3-s0248.html) and [Ball Rebounds](https://bigsoundbank.com/ball-rebounds-s1045.html). Web Audio generates the other effects and mixes sounds as you move.

@@ -420,10 +420,13 @@ export function buildDistrict(park) {
       }
       return true
     },
-    update(eye, t, night) {
+    update(eye, t, night, xr) {
       root.visible = eye.distanceToSquared(root.position) < 360 ** 2
       wash.opacity = night ? 0.4 : 0.052
-      for (const { object, range } of scenery) object.visible = eye.distanceToSquared(object.position) < range
+      for (const { object, range } of scenery) {
+        const limit = xr && range <= 185 ** 2 ? Math.min(range, 80 ** 2) : range
+        object.visible = eye.distanceToSquared(object.position) < limit
+      }
       splash(t, (eye.x - 71) ** 2 + (eye.z - 110) ** 2 + eye.y ** 2)
     },
   }

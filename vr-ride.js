@@ -203,7 +203,7 @@ export function createOnboard(rig, fx, pulse) {
     if (enabled) play(c, hands, dt)
     if (!dash) return
     // Bolt the wing display to the inboard rail, leaving open air below the rider.
-    frame.position.set(-wing * 0.57, wing ? -0.251 : -0.404, wing ? -1.18 : -1.345)
+    frame.position.set(-wing * 0.57, wing ? -0.251 : -0.384, wing ? -1.18 : -1.203)
     frame.rotation.set(wing ? -0.19 : -0.29, wing * 0.44, 0, 'YXZ')
     lastUpdate -= dt
     if (lastUpdate > 0) return
@@ -250,8 +250,16 @@ export function createOnboard(rig, fx, pulse) {
     if (last === key) return
     last = key
     display.material.write((g, w, h) => {
-      g.fillStyle = '#061326'
+      const ink = g.createLinearGradient(0, 0, 0, h)
+      ink.addColorStop(0, '#142433')
+      ink.addColorStop(0.63, '#060f19')
+      ink.addColorStop(1, '#112136')
+      g.fillStyle = ink
       g.fillRect(0, 0, w, h)
+      for (const x of [207, 407]) {
+        g.fillStyle = '#425063'
+        g.fillRect(x, 51, 2, 126)
+      }
       for (let i = 0; i < 36; i++) {
         g.fillStyle = i < progress ? (i > 28 ? '#ff613c' : '#60efd7') : '#223953'
         g.fillRect(i * 17.72 + 3, 7, 14, 14)

@@ -1,8 +1,8 @@
 import * as T from './assets/three.module.min.js'
 import { V, group, mesh, box, label, iron } from './models.js'
 import { stormTrack, stormPose } from './storm-motion.js'
-import { stormWorld, car, lit } from './storm-world.js'
-import { haunting } from './storm-haunt.js'
+import { stormWorld, car, lit } from './storm-world.js?v=skyfire'
+import { haunting } from './storm-haunt.js?v=skyfire'
 
 const island = 17200
 const waves = {

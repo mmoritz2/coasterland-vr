@@ -250,13 +250,20 @@ export function createVisitors(scene, coasters, rides, shops) {
     const { x, z } = c.P[c.idxAt(c.sStop)]
     const offshore = !!c.summit
     for (const s of [-1, 1]) {
+      // Offset the two queues to avoid identical outfits and poses on opposite gates.
+      const shift = s > 0 ? 3 : 0
       for (let k = 0; k < 8; k++)
-        add(x + s * 3.48, z + 2.2 - 2.28 * k, (-s * PI) / 2, {
-          y: 2.62,
-          offshore,
-          chat: k % 3 === 0,
-          pack: k % 2 === 0,
-        })
+        add(
+          x + s * (3.44 + 0.12 * sin(k + s)),
+          z + 2.2 - 2.28 * ((k + shift) % 8),
+          (-s * PI) / 2 + 0.18 * sin(k * 4 + s),
+          {
+            y: 2.62,
+            offshore,
+            chat: k % 3 === 0,
+            pack: k % 2 === 0,
+          },
+        )
       add(x + s * 2.28, z + 5.9, PI + s * 0.35, { offshore, y: 2.62, wave: true }, true)
     }
     c.rivalCars?.forEach((car, i) => {

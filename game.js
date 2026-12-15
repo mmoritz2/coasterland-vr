@@ -1,29 +1,32 @@
+import { dispatch, midwayLights } from './marquee.js'
+import { cabin, runway, glove } from './cabins.js'
+import { skyfire } from './skyfire.js'
 import { stormCards } from './storm-motion.js'
-import { createStorm } from './storm.js'
+import { createStorm } from './storm.js?v=skyfire'
 import { createPulse } from './pulse.js'
 import { createFlight } from './slipstream.js'
-import { buildDistrict, shops } from './district.js'
+import { buildDistrict, shops } from './district.js?v=skyfire'
 import { buildStation } from './station.js'
-import { createVisitors } from './visitors.js?v=duel'
+import { createVisitors } from './visitors.js?v=skyfire'
 import { buildFright } from './fright.js'
 import { buildAbyss } from './abyss.js'
 import { buildEclipse, swingLaunch } from './eclipse.js'
-import { parkPassport } from './passport.js?v=storm'
+import { parkPassport } from './passport.js?v=skyfire'
 import { infernoTrack, raceController, buildCaldera, racingShell } from './inferno.js'
 import { buildStratos } from './stratos.js'
-import { createPanel, seats } from './vr-panel.js?v=storm'
-import { createOnboard, handset } from './vr-ride.js?v=duel'
+import { createPanel, seats } from './vr-panel.js?v=skyfire'
+import { createOnboard, handset } from './vr-ride.js?v=skyfire'
 import { wingSeat, wingOffset } from './vr-wing.js'
 import { createRush } from './vr-rush.js?v=storm'
 import { paving, promenade } from './promenade.js'
 import { games } from './booths.js'
-import { buildMidway } from './midway.js?v=duel'
-import { createSound } from './sound.js?v=storm'
+import { buildMidway } from './midway.js?v=skyfire'
+import { createSound } from './sound.js?v=skyfire'
 import { buildRides } from './attractions.js'
 import * as THREE from './assets/three.module.min.js'
-import { alpineValley, batch } from './landscape.js'
+import { alpineValley, batch } from './landscape.js?v=skyfire'
 import { newTracks } from './rides.js'
-import { setupSelector, icon } from './selector.js?v=storm'
+import { setupSelector, icon } from './selector.js?v=skyfire'
 const $ = (id) => document.getElementById(id)
 const G = 9.81
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
@@ -699,17 +702,18 @@ function buildCoaster(cfg) {
       simpler.setIndex(far)
       return simpler
     }
-    // Keep a full-detail section around the train on long or double tracks.
+    // Keep full detail around the current train. Build the extra strips
+    // lazily on short tracks, since a visitor may never board them.
     // All variants share vertex data, with no rebuilding during a ride.
-    const sections =
-      (peaks || cfg.duel) && Array.from({ length: 16 }, (_, j) => simplified(4, (rings * j) / 16))
+    const sections = []
+    const section = (j) => (sections[j] ??= simplified(4, (rings * j) / 16))
     rails.push({
       mesh,
       near: g,
       distant: simplified(4),
       skyline: simplified(8, -1, 2),
       strip: radius < 0.05,
-      sections,
+      section,
     })
     mesh.userData.dynamic = true
   }
@@ -937,21 +941,25 @@ function buildCoaster(cfg) {
       for (const row of [1.12, 1.24, 1.36]) box(0.5, 0.028, 0.04, edge * 0.42, row, 0.417, mats.body, g)
     }
     if (c === 0) {
+      const handles = new THREE.Group()
+      handles.name = 'frontHandles'
+      g.add(handles)
       const bar = paint(0xb9c1c4)
       for (const x of [-0.42, 0.42]) {
         for (const side of [-1, 1])
-          strut(V3(x + side * 0.23, 0.53, -1.24), V3(x + side * 0.23, 0.87, -1.04), 0.024, bar, g)
-        strut(V3(x - 0.23, 0.87, -1.04), V3(x + 0.23, 0.87, -1.04), 0.027, bar, g)
-        strut(V3(x - 0.16, 0.87, -1.04), V3(x + 0.16, 0.87, -1.04), 0.035, MAT.dark, g)
-        box(0.66, 0.19, 0.04, x, 0.59, -1.445, MAT.dark, g)
-        box(0.48, 0.023, 0.045, x, 0.64, -1.44, glow, g)
-        for (let j = -2; j <= 2; j++) box(0.07, 0.017, 0.045, x + j * 0.1, 0.571, -1.44, mats.trim, g)
+          strut(V3(x + side * 0.23, 0.53, -1.24), V3(x + side * 0.23, 0.87, -1.04), 0.024, bar, handles)
+        strut(V3(x - 0.23, 0.87, -1.04), V3(x + 0.23, 0.87, -1.04), 0.027, bar, handles)
+        strut(V3(x - 0.16, 0.87, -1.04), V3(x + 0.16, 0.87, -1.04), 0.035, MAT.dark, handles)
+        box(0.66, 0.19, 0.04, x, 0.59, -1.445, MAT.dark, handles)
+        box(0.48, 0.023, 0.045, x, 0.64, -1.44, glow, handles)
+        for (let j = -2; j <= 2; j++) box(0.07, 0.017, 0.045, x + j * 0.1, 0.571, -1.44, mats.trim, handles)
         for (const edge of [-1, 1]) {
           const xx = x + edge * 0.23
-          box(0.105, 0.15, 0.09, xx, 0.51, -1.27, MAT.dark, g)
-          cyl(0.027, 0.027, 0.045, xx, 0.52, -1.207, bar, g).rotation.x = Math.PI / 2
+          box(0.105, 0.15, 0.09, xx, 0.51, -1.27, MAT.dark, handles)
+          cyl(0.027, 0.027, 0.045, xx, 0.52, -1.207, bar, handles).rotation.x = Math.PI / 2
         }
       }
+      batch(handles)
     }
     if (cfg.duel) racingShell(g, c === 0, mats.body, mats.trim, MAT.dark, glow)
     batch(g)
@@ -975,6 +983,7 @@ function buildCoaster(cfg) {
     name: cfg.name,
     key: cfg.key,
     trim: cfg.mats.body,
+    accent: cfg.glow || (cfg.key === 'redline' ? 0xff6934 : cfg.key === 'wing' ? 0xff6eff : 0x5eecff),
     L,
     ds,
     M,
@@ -1044,8 +1053,10 @@ function buildCoaster(cfg) {
     })
   }
   const station = buildStation(park, ox, oz, cfg, cars)
+  const handles = cars[0].getObjectByName('frontHandles')
   c.detail = function (eye, riding) {
     station(eye, c)
+    handles.visible = !(cur().ref === c && (inXR ? !vr.wing && vr.seat === 0 : view === 'rider'))
     const near = riding || samples.some((p) => p.distanceToSquared(eye) < (inXR ? 24 ** 2 : 130 ** 2))
     const showTrain = !inXR || cars[0].position.distanceToSquared(eye) < 165 ** 2
     for (const car of cars) car.visible = showTrain
@@ -1061,14 +1072,13 @@ function buildCoaster(cfg) {
     if (storm) storm.update(c === cur().ref, eye, t, haunted)
     for (const rail of rails) {
       rail.mesh.visible = !obscured && !(far && rail.strip)
-      rail.mesh.geometry =
-        riding && rail.sections
-          ? rail.sections[Math.round((c.s / L) * 16) % 16]
-          : near
-            ? rail.near
-            : far
-              ? rail.skyline
-              : rail.distant
+      rail.mesh.geometry = riding
+        ? rail.section((Math.round((c.s / L) * 16) + 16) % 16)
+        : near
+          ? rail.near
+          : far
+            ? rail.skyline
+            : rail.distant
     }
     for (const { im, blocks } of ties) {
       im.visible = near && !inXR
@@ -1293,7 +1303,7 @@ for (const [x1, z1, x2, z2, w] of PATHS) {
 }
 park.add(paving(new THREE.CircleGeometry(30, 48).rotateX(-Math.PI / 2).translate(55, 0.07, 110)))
 const district = buildDistrict(park)
-;(function lamps() {
+const walkway = (function lamps() {
   const spots = []
   for (let z = -70; z <= 100; z += 20) {
     if (z === -50) continue
@@ -1325,6 +1335,7 @@ const district = buildDistrict(park)
   })
   posts.castShadow = true
   park.add(posts, globes)
+  return midwayLights(park, spots)
 })()
 
 // ---------------------------------------------------------------- trees & people
@@ -1430,6 +1441,7 @@ function updateAudio(a, v, onLift, dt) {
     sidePan: inXR ? listenerRight.dot(carRight.set(1, 0, 0).applyQuaternion(rig.quaternion)) : 1,
     wing: inXR && a.ref ? vr.wing : 0,
     ambient,
+    music: $('music').checked,
     seat: inXR ? vr.seat : 0,
   })
 }
@@ -1828,6 +1840,8 @@ const panelVR = createPanel(lookPivot, riderCam, ATTRACTIONS, () => {
   const c = cur().ref
   return {
     ...vr,
+    music: $('music').checked,
+    skyfire: $('skyfire').checked,
     stick: flight?.stick,
     haunted,
     index: current,
@@ -1844,6 +1858,27 @@ const hands = [],
 const onboard = createOnboard(rig, effect, pulse)
 const passport = parkPassport(park, ATTRACTIONS, effect, pulse, onboard.announce)
 const nearby = () => passport.near(walkPos) || midway.nearby(walkPos)
+const stationShow = dispatch(scene)
+const interior = cabin(rig)
+const railLights = runway(scene)
+const displayShow = skyfire(scene, effect, pulse)
+let requestedShow = false
+function showPreferences() {
+  if (!title.hidden) selector.choose(selector.selected)
+  for (const key of ['music', 'skyfire'])
+    try {
+      localStorage.setItem('coasterland.' + key, $(key).checked ? 'on' : 'off')
+    } catch {}
+}
+for (const key of ['music', 'skyfire']) {
+  try {
+    $(key).checked = localStorage.getItem('coasterland.' + key) !== 'off'
+  } catch {}
+  $(key).onchange = showPreferences
+}
+$('salute').onclick = () => {
+  if (!paused) requestedShow = true
+}
 const rush = createRush(rig, effect, pulse)
 const forwardRay = V3(),
   headLocal = V3(),
@@ -2031,6 +2066,10 @@ function chooseVR(id) {
     fade = 1
     return closeMenu()
   }
+  if (id === 'music' || id === 'skyfire') {
+    $(id).checked = !$(id).checked
+    showPreferences()
+  }
   if (id === 'comfort') setComfort(!comfort)
   if (id === 'audio') setMuted(!muted)
   if (id === 'stars' || id === 'handsUp') {
@@ -2099,6 +2138,7 @@ function buildMenu() {
     c.add(ray, dot)
     lookPivot.add(c, grip)
     const h = { c, grip, ray, dot, side: null, source: null, hover: null, ...handset(grip) }
+    h.animateGlove = glove(h)
     hands.push(h)
     c.addEventListener('connected', (e) => {
       h.source = e.data
@@ -2214,7 +2254,12 @@ function beginVRRide() {
   else if (cur().ref?.race) onboard.announce('Trigger on gold for boost     /     Grip for menu', 5)
   else if (cur().ref && vr.stars) onboard.announce('★  Raise the matching hand at each star', 5)
   else if ((cur().ref || cur().motion) && vr.handsUp)
-    onboard.announce('50 km/h  •  Both hands up     /     Grip for menu', 4)
+    onboard.announce(
+      $('skyfire').checked
+        ? 'Hands up for fireworks    /    Grip for menu'
+        : '50 km/h  •  Both hands up     /     Grip for menu',
+      4,
+    )
   else if (cur().kind === 'walk') onboard.announce('Push right stick forward • Aim at path • Release', 6)
   else if (cur().kind !== 'game') onboard.announce('Squeeze grip for the park menu', 3.8)
 }
@@ -2241,6 +2286,9 @@ function updateHUD() {
   const ride = cur().ref
   tSkip.hidden = !ride || ride.launch || ride.idxAt(ride.s) >= ride.iCrest
   const a = cur()
+  const show = displayShow.state()
+  $('salute').hidden = !show.enabled
+  $('salute').disabled = paused || !show.ready
   if (a.storm) {
     trackBar.hidden = true
     const r = a.storm.state()
@@ -2423,7 +2471,10 @@ function tick(step) {
   if (a.kind === 'flat') flatKin(a, t)
   if (!menu.open) placeRig(dt)
   updateCameras(dt)
-  if (inXR) updatePointer()
+  if (inXR) {
+    updatePointer()
+    for (const h of hands) h.animateGlove(menu.open, delta)
+  }
   if (a.kind === 'game' && !paused && !menu.open) midway.update(dt)
   if (!paused && !menu.open && !a.ref?.race && !a.flight && !a.rhythm && !a.storm)
     fright.update(a, current, dt, riderCam, view === 'rider' || inXR, inXR, comfort)
@@ -2439,6 +2490,21 @@ function tick(step) {
     wing.update(a.ref, vr.wing)
     onboard.update(a, hands, dt, vr.dash, vr.stars, vr.seat, vr.wing)
     rush.update(a, dt, v, onLift, hands, vr.handsUp, comfort, onboard.notice)
+  }
+  if (!paused && !menu.open) {
+    displayShow.update(
+      dt,
+      a,
+      inXR || view === 'rider' ? riderCam : freeCam,
+      v,
+      hands,
+      inXR,
+      comfort,
+      $('skyfire').checked,
+      haunted || $('lighting').value === 'night',
+      requestedShow,
+    )
+    requestedShow = false
   }
   if (!paused && !menu.open) passport.update(current, t, t - flatEpoch, walkPos, inXR, comfort, midway)
   if (step === undefined || step === 0) updateAudio(a, v, onLift, dt)
@@ -2459,6 +2525,15 @@ function tick(step) {
   vig.visible = vigK > 0.001 || fade > 0
   if (!inXR) updateHUD()
   if (step !== undefined && (step !== 0 || inXR)) return
+  const inSeat = inXR || view === 'rider'
+  interior(a.ref, inSeat && !(inXR && vr.wing))
+  const night = haunted || $('lighting').value === 'night'
+  railLights(a.ref, t, night)
+  stationShow(a.ref, t, night, $('skyfire').checked, comfort)
+  walkway(night)
+  if (!inXR) onboard.update(a, hands, step === 0 ? 0.12 : dt, inSeat, false, 0, 0)
+  if (!inXR) hud.classList.toggle('cluster', inSeat && !!a.ref)
+
   const eye = inXR || view === 'rider' ? rig.position : freeCam.position
   const offshore = !!a.ref?.summit
   const duel = !!a.ref?.race,
@@ -2490,7 +2565,7 @@ function tick(step) {
     scene.fog.color.set(0x733d41)
     scene.fog.density = 0.00168
     a.ref.volcano(eye, t, comfort)
-  } else if (!offshore) district.update(eye, t, haunted || $('lighting').value === 'night')
+  } else if (!offshore) district.update(eye, t, night, inXR)
   if (!duel && !flying) {
     midway.detail(eye)
     flatRides.detail(eye, inXR)
@@ -2594,6 +2669,10 @@ function selectAttraction(i, fromTitle = false) {
     a.storm.reset()
     setView('rider')
   }
+  requestedShow = false
+  displayShow.reset(a, $('skyfire').checked)
+  $('salute').hidden = !displayShow.state().enabled
+  $('salute').disabled = false
   hud.classList.toggle('stormRide', !!a.storm)
   $('stormHud').hidden = !a.storm
   if (a.kind === 'rhythm') {
@@ -2778,6 +2857,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyD' || e.code === 'ArrowLeft') rhythm.strike(0)
     if (e.code === 'KeyK' || e.code === 'ArrowRight') rhythm.strike(1)
   }
+  if (e.code === 'KeyG' && !paused) requestedShow = true
   if (e.code === 'KeyB' && !paused) cur().ref?.race?.fire()
   if (e.code === 'KeyE') playNearby()
   if (e.key === '1') setView('rider')
@@ -2993,6 +3073,8 @@ window.render_game_to_text = () => {
     comfort,
     muted,
     recordings: sound?.loaded(),
+    skyfire: title.hidden ? displayShow.state() : undefined,
+    soundtrack: { enabled: $('music').checked, ...sound?.scoreStatus() },
     inXR,
     vr: inXR
       ? {

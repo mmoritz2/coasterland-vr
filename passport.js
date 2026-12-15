@@ -1,6 +1,6 @@
 import * as T from './assets/three.module.min.js'
 import { group, mesh, box, label, gold, iron, photo, weld } from './models.js'
-import { record } from './midway.js?v=duel'
+import { record } from './midway.js?v=skyfire'
 
 const $ = (id) => document.getElementById(id)
 const key = 'coasterland.passport.v1'
