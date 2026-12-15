@@ -47,8 +47,9 @@ const data = [
   ['Mile-high dive', 'Extreme', 5, 'gold'],
   ['Volcano race', 'Extreme', 5, 'gold'],
   ['Glider race', 'Intense', 4, 'gold'],
+  ['Rhythm coaster', 'Extreme', 5, 'night'],
 ]
-export const coasterOrder = [0, 23, 22, 21, 19, 20, 14, 15, 1, 2, 3, 4]
+export const coasterOrder = [0, 25, 23, 22, 21, 19, 20, 14, 15, 1, 2, 3, 4]
 export const parkOrder = [24, 7, 16, 17, 18, 5, 6, 8]
 const parkHighlights = {
   7: ['height', 'Drops', 2],
@@ -82,6 +83,7 @@ export function setupSelector(list, start, vr, light, passport) {
       $('lighting').value === 'auto' ? data[selected][3] : $('lighting').value,
       list[selected].ref?.key === 'eclipse',
       list[selected].kind === 'flight',
+      list[selected].kind === 'rhythm',
     )
   function choose(i) {
     selected = i
@@ -93,10 +95,11 @@ export function setupSelector(list, start, vr, light, passport) {
     for (const [j, id] of nav.entries()) $(id).classList.toggle('active', index === j)
     $('passCount').textContent = passport.count()
     $('passportButton').title = 'Park passport · ' + passport.count() + ' stamps'
+    $('fright').hidden = a.kind === 'rhythm'
     $('name').textContent = a.name
     $('name').classList.toggle('wide', a.name.length > 7)
     $('art').style.backgroundImage = picture(i)
-    $('art').classList.toggle('feature', i === 0 || !!r?.race || a.kind === 'flight')
+    $('art').classList.toggle('feature', i === 0 || !!r?.race || a.kind === 'flight' || a.kind === 'rhythm')
     $('category').innerHTML =
       meter(n) +
       '<em>' +
@@ -105,43 +108,51 @@ export function setupSelector(list, start, vr, light, passport) {
       (index === 3 ? (record(a.id) >= a.goal ? '★ ' + a.prize + ' won' : 'Win a ' + a.prize) : type)
     const race = r?.race?.state()
     $('stats').innerHTML =
-      a.kind === 'flight'
-        ? stat('height', 'Course', '2.82', 'km') + stat('loop', 'Rings', 18) + stat('speed', 'Pilot', 'You')
-        : race?.best
-          ? stat('clock', 'Best time', race.best.toFixed(2), 's') +
-            stat('loop', 'Wins', race.wins) +
-            stat('height', 'Height', r.maxH, 'm')
-          : index === 3
-            ? stat('loop', a.unit, a.tries) +
-              stat('height', 'Target', a.goal, 'pts') +
-              stat('speed', 'Best', record(a.id), 'pts')
-            : r
-              ? stat('speed', race ? 'Launch' : 'Top speed', Math.round(r.vMax * 3.6), 'km/h') +
-                (r.summit ? stat('height', 'Height', '5,280', 'ft') : stat('height', 'Height', r.maxH, 'm')) +
-                (r.zeroG
-                  ? stat('loop', r.inversions ? 'Zero-G rolls' : 'Zero-G hills', r.floats)
-                  : r.cliff
-                    ? stat('height', 'First drop', r.firstDrop, 'm')
-                    : r.backwards
-                      ? stat('loop', 'Launch', 'Reverse')
-                      : stat('loop', 'Inversions', r.inversions))
-              : index === 1
-                ? stat('height', 'Ride height', a.motion?.height ?? [48, 3, null, 13][i - 5], 'm') +
-                  stat('clock', 'Cycle', a.motion?.period ?? [52, 14, null, 40][i - 5], 'sec') +
-                  (parkHighlights[i] ? stat(...parkHighlights[i]) : '')
-                : stat('loop', 'Coasters', coasterOrder.length) +
-                  stat('height', 'Park rides', parkOrder.length) +
-                  stat('clock', 'Gold tickets', passport.state().tickets + '/3')
+      a.kind === 'rhythm'
+        ? stat('loop', 'Tempo', 128, 'BPM') +
+          stat('height', 'Drop', 185, 'm') +
+          stat('clock', 'Track', 67.5, 's')
+        : a.kind === 'flight'
+          ? stat('height', 'Course', '2.82', 'km') + stat('loop', 'Rings', 18) + stat('speed', 'Pilot', 'You')
+          : race?.best
+            ? stat('clock', 'Best time', race.best.toFixed(2), 's') +
+              stat('loop', 'Wins', race.wins) +
+              stat('height', 'Height', r.maxH, 'm')
+            : index === 3
+              ? stat('loop', a.unit, a.tries) +
+                stat('height', 'Target', a.goal, 'pts') +
+                stat('speed', 'Best', record(a.id), 'pts')
+              : r
+                ? stat('speed', race ? 'Launch' : 'Top speed', Math.round(r.vMax * 3.6), 'km/h') +
+                  (r.summit
+                    ? stat('height', 'Height', '5,280', 'ft')
+                    : stat('height', 'Height', r.maxH, 'm')) +
+                  (r.zeroG
+                    ? stat('loop', r.inversions ? 'Zero-G rolls' : 'Zero-G hills', r.floats)
+                    : r.cliff
+                      ? stat('height', 'First drop', r.firstDrop, 'm')
+                      : r.backwards
+                        ? stat('loop', 'Launch', 'Reverse')
+                        : stat('loop', 'Inversions', r.inversions))
+                : index === 1
+                  ? stat('height', 'Ride height', a.motion?.height ?? [48, 3, null, 13][i - 5], 'm') +
+                    stat('clock', 'Cycle', a.motion?.period ?? [52, 14, null, 40][i - 5], 'sec') +
+                    (parkHighlights[i] ? stat(...parkHighlights[i]) : '')
+                  : stat('loop', 'Coasters', coasterOrder.length) +
+                    stat('height', 'Park rides', parkOrder.length) +
+                    stat('clock', 'Gold tickets', passport.state().tickets + '/3')
     $('launch').textContent =
-      a.kind === 'flight'
-        ? 'Fly now'
-        : r?.race
-          ? 'Race now'
-          : index === 3
-            ? 'Play now'
-            : i === 9
-              ? 'Explore park'
-              : 'Ride now'
+      a.kind === 'rhythm'
+        ? 'Play Pulse'
+        : a.kind === 'flight'
+          ? 'Fly now'
+          : r?.race
+            ? 'Race now'
+            : index === 3
+              ? 'Play now'
+              : i === 9
+                ? 'Explore park'
+                : 'Ride now'
     $('wingToggle').hidden = $('starToggle').hidden = !r
     $('handsToggle').hidden = !r && !list[i].motion
     $('ride').disabled = false
@@ -156,6 +167,7 @@ export function setupSelector(list, start, vr, light, passport) {
         ...ids.map((j) => {
           const el = document.createElement('button')
           el.className = 'card'
+          if (list[j].kind === 'rhythm') el.classList.add('pulse')
           if (list[j].kind === 'flight') el.classList.add('air')
           if (list[j].ref?.race) el.classList.add('duel')
           el.style.backgroundImage = picture(j)

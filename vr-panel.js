@@ -1,6 +1,6 @@
 import * as T from './assets/three.module.min.js'
 import { label } from './models.js'
-import { coasterOrder, parkOrder } from './selector.js?v=flight'
+import { coasterOrder, parkOrder } from './selector.js?v=pulse'
 
 const W = 1560,
   H = 1050,
@@ -161,7 +161,7 @@ export function createPanel(parent, camera, list, status) {
           const n = [first, next, remaining - next][row]
           const col = i - [0, first, first + next][row]
           const a = list[id],
-            w = n === 4 ? 356 : n === 3 ? 481 : 730,
+            w = (1480 - 18 * (n - 1)) / n,
             x = 40 + col * (w + 18),
             y = 252 + row * (compact ? 174 : 261)
           const key = 'ride' + id,
@@ -223,7 +223,12 @@ export function createPanel(parent, camera, list, status) {
                   : a.sub
           text(caption, x + 25, y + h - (compact ? 32 : 38), 32, '#d5e6fb', 'left', w - 51)
         })
-        if (tab === 0) {
+        if (tab === 0 && cur.rhythm) {
+          button('level', 40, 922, 695, 92, '#22315b', mint)
+          text('Restart in ' + (cur.rhythm.expert ? 'Arcade' : 'Expert'), 387, 967, 38, chalk, 'center')
+          button('pace', 753, 922, 767, 92, '#143e45', mint)
+          text('Tempo   •   ' + s.pace + '%', 1136, 967, 38, mint, 'center')
+        } else if (tab === 0) {
           button('stars', 40, 922, 445, 92, s.stars ? '#143e45' : '#1b3048', s.stars ? mint : null)
           text('★  Star Run   •   ' + (s.stars ? 'On' : 'Off'), 262, 969, 37, gold, 'center')
           button('wing', 503, 922, 455, 92, s.wing ? '#143e45' : '#1b3048', s.wing ? mint : null)
@@ -244,7 +249,9 @@ export function createPanel(parent, camera, list, status) {
           ? s.canSkip
             ? ['skip', 'Skip lift']
             : ['pace', 'Speed • ' + s.pace + '%']
-          : ['audio', s.muted ? 'Unmute' : 'Mute'],
+          : cur.rhythm && tab === 0
+            ? ['strokes', cur.rhythm.strokes ? 'Strokes • On' : 'Strokes • Off']
+            : ['audio', s.muted ? 'Unmute' : 'Mute'],
         ['exit', 'Leave VR'],
       ]
       actions.forEach(([id, t], i) => {
@@ -252,6 +259,7 @@ export function createPanel(parent, camera, list, status) {
         button(id, x, 790, 355, 108, '#1c3148')
         text(t, x + 177, 845, 38, id === 'exit' ? '#ffb5a1' : chalk, 'center', 330)
       })
+      if (tab === 0 && cur.rhythm) return
       if (tab === 0 || tab === 1) {
         const x = tab === 0 ? 976 : 40
         if (tab === 1 && cur.flight) {
@@ -281,7 +289,7 @@ export function createPanel(parent, camera, list, status) {
   function open() {
     load()
     const a = list[status().index]
-    tab = a.kind === 'coaster' ? 0 : a.kind === 'game' ? 2 : 1
+    tab = a.kind === 'coaster' || a.kind === 'rhythm' ? 0 : a.kind === 'game' ? 2 : 1
     const angles = new T.Euler().setFromQuaternion(camera.quaternion, 'YXZ')
     // Anchor once on opening. Head movements can then scan the panel freely.
     angles.x = T.MathUtils.clamp(angles.x, -0.65, 0.55)

@@ -1,12 +1,22 @@
 # Coasterland VR
 
-[Play in a headset or desktop browser](https://mmoritz2.github.io/coasterland-vr/) · [Fly Slipstream](https://mmoritz2.github.io/coasterland-vr/?ride=slipstream) · [Race Inferno](https://mmoritz2.github.io/coasterland-vr/?ride=inferno)
+[Play in a headset or desktop browser](https://mmoritz2.github.io/coasterland-vr/) · [Play Pulse](https://mmoritz2.github.io/coasterland-vr/?ride=pulse) · [Fly Slipstream](https://mmoritz2.github.io/coasterland-vr/?ride=slipstream) · [Race Inferno](https://mmoritz2.github.io/coasterland-vr/?ride=inferno)
 
 [Walk the park](https://mmoritz2.github.io/coasterland-vr/?ride=explore) to start on the midway. Follow the flags past the games and food stands to the carousel and fountain. At coaster stations, watch the platform gates close and the dispatch lights change before the train leaves.
 
 ![Fright Night on Redline](assets/fright.webp)
 
-Coasterland is a browser-based 3D park with twelve roller coasters, eight park rides, four carnival games and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, location recordings, synthesized mechanical sounds and track banking calculated from each route.
+Coasterland is a browser-based 3D park with thirteen roller coasters, eight park rides, four carnival games and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, location recordings, synthesized mechanical sounds and track banking calculated from each route.
+
+## Pulse
+
+[Play Pulse](https://mmoritz2.github.io/coasterland-vr/?ride=pulse) to drum along to [Neon Tide](assets/neon-tide.mp3), an original 128 BPM track. The train dives 185 metres, loops over the waterfront and rolls through a tunnel of lights. Pulse has its own front seat with two drum pads. The VR comfort setting softens the banking and keeps the seat upright through the roll. The vertical loop still turns you upside down.
+
+- **Start seated** and pull either trigger. Watch the countdown. When the center of a note reaches its pad, make a short downward stroke with the matching controller. Lift it again for the next hit. Cyan is left, pink is right and paired notes take both hands.
+- **Use the triggers** for the same notes if you prefer. Squeeze the grip and switch **Strokes** off to ignore controller movement. The grip menu also lets you slow the song and ride together, restart or switch difficulty.
+- **On a screen**, tap either side or press **D** and **K**. Space starts the song or retries after a run. Press **P** to pause.
+- **Arcade** has 99 notes. **Expert** adds half beats for 166 notes with a tighter timing window. A good hit earns 100 points and a perfect hit earns 150. Five hits in a row earn double points. At twelve, Overdrive gives triple points until you miss or play off beat.
+- Hit at least half the notes for bronze and a passport stamp, 75% for silver or 92% for gold. The browser saves your highest score and best medal for each difficulty.
 
 ## Slipstream
 
@@ -28,7 +38,7 @@ Take the orange train and beat the blue train through a 185 m climb, crater dive
 
 ## Park passport
 
-Open the passport beside the sound button to pick from 25 stamps. Finish a coaster lap, ride a full park ride cycle, hit a carnival game's target, win Inferno or finish Slipstream with nine rings. In [Explore](https://mmoritz2.github.io/coasterland-vr/?ride=explore), follow the three golden tickets down the midway to earn the walking stamp. Under the Inferno sign, press **E**, tap the prompt or pull a trigger to enter the race.
+Open the passport beside the sound button to pick from 26 stamps. Finish a coaster lap, ride a full park ride cycle, hit a carnival game's target, win Inferno, finish Slipstream with nine rings or hit half the notes on Pulse. In [Explore](https://mmoritz2.github.io/coasterland-vr/?ride=explore), follow the three golden tickets down the midway to earn the walking stamp. Under the Inferno sign, press **E**, tap the prompt or pull a trigger to enter the race.
 
 The VR menu marks completed attractions with checkmarks. This browser saves stamps, tickets, race wins and the fastest finish when local storage is available.
 
@@ -44,13 +54,13 @@ Fright Night starts on for new visitors. It adds a blood moon, bat swarms, pumpk
 
 1. Open the [game](https://mmoritz2.github.io/coasterland-vr/) in a WebXR browser such as Meta Quest Browser.
 2. Sit down facing forward, select a ride and press **Enter VR**. Accept the browser's immersive session prompt if it appears.
-3. Squeeze the grip to pause and open the park menu. The trigger launches and boosts in Slipstream, boosts in Inferno and opens the menu on the other rides. Aim at an option and pull the trigger again to select. Squeeze the grip to resume. Choose **Leave VR** to return to the browser.
+3. Squeeze the grip to pause and open the park menu. The trigger launches and boosts in Slipstream, boosts in Inferno, plays the drums in Pulse and opens the menu on the other rides. Aim at an option and pull the trigger again to select. Squeeze the grip to resume. Choose **Leave VR** to return to the browser.
 
 ### In the headset
 
 - Hold **A or X** on a Quest controller during a ride to slow it to 24% of your chosen speed. Head tracking stays responsive. Release the button to return to normal.
 - **Seat** cycles through the front, middle and back of the train. Resume to see the new view. **Skip lift** goes straight to the crest when available.
-- **Wing seat** cycles through the right wing, left wing and inside the train on all twelve coasters. You can choose a wing before entering VR or from **Coasters** in the grip menu. The wing has no floor. Look down to see the water or ground through the gap beside the train.
+- **Wing seat** cycles through the right wing, left wing and inside the train on the twelve coasters with standard trains. You can choose a wing before entering VR or from **Coasters** in the grip menu. The wing has no floor. Look down to see the water or ground through the gap beside the train.
 - Hold **B or Y** for half a second or choose **Recenter** in the grip menu. This places your head and controllers back in the seat. Look forward as you select it. Real head motion still works after centering.
 - Open **Settings** in VR to switch the comfort vignette, controller vibration, sound, lighting or the speed and G-force display. **Ride speed** cycles through 100%, 80% and 60% for coasters and park rides. The display shows simulated ride values at normal speed.
 - In **Explore**, use the left stick to walk and the right stick to snap-turn. To teleport, push the right stick forward and aim the right controller at a paved path. Release over a green marker to hop there. A red marker cancels the hop.
@@ -70,6 +80,7 @@ The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The 
 
 | Coaster | Highlight |
 | --- | --- |
+| Pulse | Drum in time with a neon roller coaster to build a multiplier and earn medals |
 | Inferno | Race a second train over lava, time four boost gates and barrel roll around your opponent |
 | Redline | An 84 m climb above the station and a long plunge into the forest |
 | Stratos | A 5,280 ft climb, a suspended dive through the clouds at up to 522 km/h, two vertical loops and a zero-G roll |
@@ -119,7 +130,8 @@ Choose a ride and click **Ride now**. Drag the view to look around. Use **Skip l
 | B | Boost on Inferno when the gate turns gold |
 | Q | Hold for slow motion on a coaster or park ride |
 | P / R | Pause or resume / restart the ride or game |
-| Space | Launch, boost or retry in Slipstream, pause or resume on other rides |
+| D / K | Left and right drum pads in Pulse |
+| Space | Start or retry Pulse, launch, boost or retry in Slipstream, pause or resume on other rides |
 | Tab / Esc | Next attraction / back to the selector |
 | M / C / F | Toggle sound / comfort vignette / fullscreen |
 | WASD or arrows / Shift | Steer in Slipstream or walk / run in Explore |
@@ -137,13 +149,14 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-The tests write screenshots to `output/`. They exercise the Inferno and Slipstream races, hand and stick steering, slow motion, passport saves, complete coaster circuits, ghost hunting, both park modes, each carnival game, walk-up entry, replays, camera modes and emulated headset input for seats, Star Run, throwing, teleportation and recentering. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
+The tests write screenshots to `output/`. They exercise the Pulse charts, hand strokes, trigger hits and music pause, the Inferno and Slipstream races, hand and stick steering, slow motion, passport saves, complete coaster circuits, ghost hunting, both park modes, each carnival game, walk-up entry, replays, camera modes and emulated headset input for seats, Star Run, throwing, teleportation and recentering. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
 
 ## Assets
 
 - Three.js r180, cannon-es 0.20.0, Inter and Anton are served locally. See their licenses in [assets](assets/).
 - The guest models use [MakeHuman and MPFB body geometry and rig data](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md#c-the-license-for-the-bundled-assets) and [CC0 system outfits, footwear, hair and hats packaged by HumanForge](https://github.com/abdulrehman043/humanforge/blob/main/LICENSE.ASSETS.md). The game fits these assets to 12 dressed characters, each with three mesh resolutions, and applies 24 original portraits. The baked models and clothing textures are in `assets/visitors.bin` and `assets/wardrobe.webp`.
 - [Alps Field](https://polyhaven.com/a/alps_field) by Andreas Mischok and [Grass Path 2](https://polyhaven.com/a/grass_path_2) from Poly Haven are CC0.
+- The original Pulse soundtrack, **Neon Tide**, was synthesized for this game. The city uses procedural façades and a generated planetary panorama.
 - The promotional art, tropical sky and cliff textures, volcanic panorama and basalt texture, moonlit mountain panorama, Stratos skies, pine cutout, prize shelves, guest portraits, concession interiors and carousel frieze were generated for Coasterland. The fountain, music-box tune and Fright Night sounds are synthesized in Web Audio.
 - Audio clips are trimmed and encoded from BigSoundBank CC0 field recordings. The park uses [Old merry-go-round](https://bigsoundbank.com/old-merry-go-round-s2674.html), [Attraction, flying chairs](https://bigsoundbank.com/attraction-flying-chairs-s1462.html) and [Rollercoaster, OzIris #1](https://bigsoundbank.com/rollercoaster-oziris-1-s1456.html). The games use [Tin can #3](https://bigsoundbank.com/tin-can-3-s0248.html) and [Ball Rebounds](https://bigsoundbank.com/ball-rebounds-s1045.html). Web Audio generates the other effects and mixes sounds as you move.
 

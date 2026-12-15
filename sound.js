@@ -150,6 +150,16 @@ export function createSound() {
   function fx(event, pan = 0, strength = 1) {
     const k = 0.94 + Math.random() * 0.12
     switch (event) {
+      case 'drum': {
+        const f = pan < 0 ? 208 : 311
+        tone(f * 1.85, 0.23 * strength, 0.205, pan, 0, f * 0.43)
+        tone(f * 3, 0.085 * strength, 0.33, pan)
+        hiss(pan < 0 ? 1750 : 4150, 1.8, 0.17 * strength, 0.153, pan)
+        break
+      }
+      case 'surge':
+        for (const [i, n] of [370, 554, 740, 1108].entries()) tone(n, 0.081, 0.69, 0.2 * i - 0.32, i * 0.08)
+        break
       case 'chime': {
         const pitch = [523, 659, 784, 988, 1175, 1318, 1568, 1976][Math.min(7, strength - 1)]
         tone(pitch, 0.086, 0.34, pan)
@@ -299,15 +309,77 @@ export function createSound() {
     active = false,
     ride = '',
     lastCreak = 0
+  // The score shares the ride clock so grip pause, pace and slow motion
+  // keep each drum cue on the same beat even after a missed render frame.
+  let song,
+    loading,
+    source,
+    offset = 0,
+    anchor = 0,
+    tempo = 1
+  function loadPulse() {
+    loading ??= fetch('assets/neon-tide.mp3')
+      .then((r) => r.arrayBuffer())
+      .then((a) => ac.decodeAudioData(a))
+      .then((b) => {
+        song = b
+      })
+      .catch(() => {
+        loading = null
+        console.warn('Music unavailable')
+      })
+  }
+  function syncSong(time, scale) {
+    const now = ac.currentTime
+    if (source) offset += tempo * (now - anchor)
+    else offset = 0
+    anchor = now
+    if (source && (time == null || Math.abs(offset - time) > 0.083)) {
+      source.stop()
+      source.disconnect()
+      source = null
+    }
+    if (time == null || !song || time >= song.duration) return
+    if (!source) {
+      offset = time
+      source = ac.createBufferSource()
+      source.buffer = song
+      source.connect(scoreBus)
+      source.playbackRate.value = scale
+      source.start(now, time)
+    }
+    tempo = scale * (1 + Math.max(-0.024, Math.min(0.024, (time - offset) * 0.75)))
+    source.playbackRate.value = tempo
+  }
+  const scoreBus = ac.createGain()
+  scoreBus.gain.value = 0.76
+  scoreBus.connect(mix)
   function play(on) {
+    if (!on) syncSong(null, 1)
     if (active === on) return
     active = on
     target(mix.gain, on ? 1 : 0, 0.025)
   }
-  function update({ a, t, rate = 1, v, onLift, dt, eye, right, ambient, seat, frontPan, sidePan, wing }) {
+  function update({
+    a,
+    t,
+    rate = 1,
+    scale = 1,
+    v,
+    onLift,
+    dt,
+    eye,
+    right,
+    ambient,
+    seat,
+    frontPan,
+    sidePan,
+    wing,
+  }) {
     play(true)
     target(timeFilter.frequency, 1000 + 20000 * rate * rate, 0.08)
-    if (haunted && !a.flight) hauntedPark(dt, t, ambient)
+    syncSong(a.rhythm?.audioTime, scale)
+    if (haunted && !a.flight && !a.rhythm) hauntedPark(dt, t, ambient)
     const c = a.ref,
       i = c?.idxAt(c.rowAt(seat * 6)),
       type = a.name,
@@ -452,7 +524,8 @@ export function createSound() {
     target(motorLevel.gain, Math.min(1, speed / 3) * (launch ? 0.048 : motorOn ? 0.02 : 0.014))
     target(
       wind.g.gain,
-      Math.min(1, speed / 28) * (state === 'stall' ? 0.065 : 0.21 + 0.02 * Math.sin(t * 3.7)),
+      Math.min(1, speed / 28) *
+        (state === 'stall' ? 0.065 : a.rhythm ? 0.095 : 0.21 + 0.02 * Math.sin(t * 3.7)),
     )
     target(
       wind.f.frequency,
@@ -502,7 +575,7 @@ export function createSound() {
       -43,
       0.55,
       42,
-      a.flight ? 0 : swing ? 0.6 : walk ? 0.11 : 0.09,
+      a.flight || a.rhythm ? 0 : swing ? 0.6 : walk ? 0.11 : 0.09,
       walk || swing || a.kind === 'game' ? 9600 : 3700,
     )
     if (loops.rush) {
@@ -527,6 +600,8 @@ export function createSound() {
     play,
     resume: () => ac.resume(),
     mute: (m) => target(master.gain, m ? 0 : 0.86, 0.014),
+    loadPulse,
+    songStatus: () => ({ loaded: !!song, playing: !!source, offset: +offset.toFixed(3) }),
     loaded: () => Object.keys(banks),
   }
 }

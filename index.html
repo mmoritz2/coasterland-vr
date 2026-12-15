@@ -7,7 +7,7 @@
     <title>Coasterland VR • Alpine Park</title>
     <link rel="icon" href="mark.svg" />
     <link rel="preload" href="assets/fright.webp" as="image" />
-    <link rel="stylesheet" href="style.css?v=flight" />
+    <link rel="stylesheet" href="style.css?v=pulse" />
   </head>
   <body>
     <div id="app"></div>
@@ -77,6 +77,14 @@
           ><button id="tSwitch" data-icon="right"></button>
         </div>
       </div>
+      <div id="pulseHud" hidden>
+        <button id="pulseL" aria-label="Left drum">L <kbd>D</kbd></button>
+        <div><span id="pulseInfo"></span>
+          <button id="pulseStart">Start track</button>
+          <button id="pulseLevel">Switch to Expert</button>
+        </div>
+        <button id="pulseR" aria-label="Right drum">R <kbd>K</kbd></button>
+      </div>
       <div id="warp" hidden>Slow motion</div>
       <button id="flightAction" hidden>Launch</button><div id="flightStats" hidden></div>
       <div id="raceHud" hidden>
@@ -135,6 +143,11 @@
       </div>
       <p id="vrNote">Open this page in a WebXR headset browser to enter VR.</p>
       <p>
+        In Pulse, pull either trigger to start. Tap down with your left controller for cyan and your right
+        for pink. You can also pull the matching trigger. Use both for paired notes. On a screen press
+        D and K or tap the left and right sides.
+      </p>
+      <p>
         Ride seated in VR. Hold A or X for slow motion, or B or Y to recenter. In Slipstream, start with your
         controllers level and pull the trigger. Lower one hand to turn that way, lift both to climb or lower
         both to dive. You can also steer with either stick. Pull the trigger again to boost.
@@ -146,6 +159,6 @@
         teleport.
       </p>
     </dialog>
-    <script type="module" src="game.js?v=flight"></script>
+    <script type="module" src="game.js?v=pulse"></script>
   </body>
 </html>

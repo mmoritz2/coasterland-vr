@@ -1,3 +1,4 @@
+import { createPulse } from './pulse.js'
 import { createFlight } from './slipstream.js'
 import { buildDistrict, shops } from './district.js'
 import { buildStation } from './station.js'
@@ -5,22 +6,22 @@ import { createVisitors } from './visitors.js?v=duel'
 import { buildFright } from './fright.js'
 import { buildAbyss } from './abyss.js'
 import { buildEclipse, swingLaunch } from './eclipse.js'
-import { parkPassport } from './passport.js?v=flight'
+import { parkPassport } from './passport.js?v=pulse'
 import { infernoTrack, raceController, buildCaldera, racingShell } from './inferno.js'
 import { buildStratos } from './stratos.js'
-import { createPanel, seats } from './vr-panel.js?v=flight'
+import { createPanel, seats } from './vr-panel.js?v=pulse'
 import { createOnboard, handset } from './vr-ride.js?v=duel'
 import { wingSeat, wingOffset } from './vr-wing.js'
 import { createRush } from './vr-rush.js?v=flight'
 import { paving, promenade } from './promenade.js'
 import { games } from './booths.js'
 import { buildMidway } from './midway.js?v=duel'
-import { createSound } from './sound.js?v=flight'
+import { createSound } from './sound.js?v=pulse'
 import { buildRides } from './attractions.js'
 import * as THREE from './assets/three.module.min.js'
 import { alpineValley, batch } from './landscape.js'
 import { newTracks } from './rides.js'
-import { setupSelector, icon } from './selector.js?v=flight'
+import { setupSelector, icon } from './selector.js?v=pulse'
 const $ = (id) => document.getElementById(id)
 const G = 9.81
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
@@ -1419,6 +1420,7 @@ function updateAudio(a, v, onLift, dt) {
     onLift,
     dt,
     rate,
+    scale: rate * (inXR ? vr.pace / 100 : 1),
     t: t - flatEpoch,
     eye: rig.position,
     right: listenerRight,
@@ -1476,8 +1478,9 @@ const ATTRACTIONS = [
   thrillRide('Zero G', pod, 'Launch pod', -0.21),
   ...coasterCards.slice(7),
   { name: 'Slipstream', kind: 'flight', key: 'slipstream', sub: 'Air race  /  18 rings' },
+  { name: 'Pulse', kind: 'rhythm', key: 'pulse', sub: 'Rhythm  /  128 BPM' },
 ]
-let flight
+let flight, rhythm
 let current = 0
 const cur = () => ATTRACTIONS[current]
 
@@ -1734,6 +1737,9 @@ function placeRig(dt) {
     mk.matrixWorld.decompose(tmpP, tmpQ, tmpS)
     rig.position.copy(tmpP)
     rig.quaternion.copy(tmpQ)
+  } else if (a.rhythm) {
+    rhythm.pose(rig, inXR, comfort, riderCam.aspect)
+    hudSpeed = rhythm.speed
   } else if (a.flight) {
     a.flight.pose(paused ? 0 : dt, rig, inXR, comfort)
     hudSpeed = a.flight.speed
@@ -1777,7 +1783,7 @@ function updateCameras(dt) {
     freeCam.lookAt(tmpL.copy(rig.position).addScaledVector(tmpT, -6))
   } else {
     const a = t * 0.032
-    if (cur().flight) {
+    if (cur().flight || cur().rhythm) {
       freeCam.position.copy(rig.position).add(tmpO.set(21, 10, 24))
       freeCam.lookAt(rig.position)
       return
@@ -1968,6 +1974,7 @@ function openMenu() {
   sound?.play(false)
 }
 function closeMenu() {
+  cur().rhythm?.resetHands()
   menu.open = false
   panelVR.close()
   for (const h of hands) {
@@ -1993,6 +2000,15 @@ function chooseVR(id) {
     return
   }
   if (id.startsWith('tab')) return panelVR.tab(Number(id.slice(3)))
+  if (id === 'strokes' && cur().rhythm) {
+    rhythm.toggleStrokes()
+    panelVR.draw()
+    return
+  }
+  if (id === 'level' && cur().rhythm) {
+    rhythm.switchLevel()
+    return closeMenu()
+  }
   if (id === 'steer' && cur().flight) {
     flight.toggle(hands)
     panelVR.draw()
@@ -2092,6 +2108,10 @@ function buildMenu() {
         chooseVR(hit(h))
         return
       }
+      if (cur().rhythm) {
+        rhythm.strike(h.side === 'right' ? 1 : 0)
+        return
+      }
       if (cur().flight) {
         flight.action(hands)
         return
@@ -2171,7 +2191,8 @@ function beginVRRide() {
   onboard.reset(cur().ref, vr.stars)
   hop.cancel()
   lastNear = null
-  if (cur().flight) onboard.announce('Trigger to launch or boost    /    Grip for menu', 6)
+  if (cur().rhythm) onboard.announce('Match the colors    /    Grip for menu', 4)
+  else if (cur().flight) onboard.announce('Trigger to launch or boost    /    Grip for menu', 6)
   else if (cur().ref?.race) onboard.announce('Trigger on gold for boost     /     Grip for menu', 5)
   else if (cur().ref && vr.stars) onboard.announce('★  Raise the matching hand at each star', 5)
   else if ((cur().ref || cur().motion) && vr.handsUp)
@@ -2202,6 +2223,22 @@ function updateHUD() {
   const ride = cur().ref
   tSkip.hidden = !ride || ride.launch || ride.idxAt(ride.s) >= ride.iCrest
   const a = cur()
+  if (a.rhythm) {
+    trackBar.hidden = true
+    const r = rhythm.state()
+    const show = r.phase !== 'playing'
+    $('pulseStart').hidden = $('pulseLevel').hidden = !show
+    $('pulseStart').textContent = r.phase === 'ready' ? 'Start track' : 'Play again'
+    $('pulseLevel').textContent = rhythm.expert ? 'Switch to Arcade' : 'Switch to Expert'
+    $('pulseInfo').textContent = paused
+      ? 'Paused'
+      : show
+        ? r.phase === 'ready'
+          ? 'Match the notes when they reach the pads'
+          : r.medal + '   •   ' + r.hits + '/' + r.total + ' notes   •   Best ' + r.best
+        : Math.round(hudSpeed * 3.6) + ' km/h   •   ' + r.hits + '/' + r.total + ' notes'
+    return
+  }
   if (a.flight) {
     trackBar.hidden = true
     const run = flight.state()
@@ -2302,7 +2339,7 @@ function rideRate(a, delta) {
       onboard.announce('View centered', 1.35)
     }
   } else centerTime = 0
-  const ride = a.ref || a.motion || a.kind === 'flat' || a.flight
+  const ride = a.ref || a.motion || a.kind === 'flat' || a.flight || a.rhythm
   const held =
     !!ride &&
     !menu.open &&
@@ -2327,14 +2364,17 @@ function tick(step) {
   if (!paused && !menu.open) {
     t += dt
     for (const c of coasters) {
-      if (cur().flight || ((cur().ref?.race || c.race) && cur().ref !== c)) continue
+      if (cur().rhythm || cur().flight || ((cur().ref?.race || c.race) && cur().ref !== c)) continue
       c.update(dt)
       c.place()
     }
-    if (cur().flight) flight.step(dt, hands, keys, inXR)
+    if (cur().rhythm) rhythm.step(dt, hands, inXR)
+    else if (cur().flight) flight.step(dt, hands, keys, inXR)
     else if (!cur().ref?.race) updatePark(dt)
   }
   const a = cur()
+  if (a.rhythm && inXR && !menu.open)
+    for (const h of hands) h.led.color.setHex(h.side === 'left' ? 0x20eafa : 0xff368d)
   if (a.flight && inXR && !menu.open) {
     for (const hand of hands) {
       hand.led.color.setHex(a.flight.boost ? 0xffe64e : hand.side === 'left' ? 0x69fddd : 0xff743f)
@@ -2345,7 +2385,7 @@ function tick(step) {
   updateCameras(dt)
   if (inXR) updatePointer()
   if (a.kind === 'game' && !paused && !menu.open) midway.update(dt)
-  if (!paused && !menu.open && !a.ref?.race && !a.flight)
+  if (!paused && !menu.open && !a.ref?.race && !a.flight && !a.rhythm)
     fright.update(a, current, dt, riderCam, view === 'rider' || inXR, inXR, comfort)
 
   let v = 0,
@@ -2381,8 +2421,9 @@ function tick(step) {
   const eye = inXR || view === 'rider' ? rig.position : freeCam.position
   const offshore = !!a.ref?.summit
   const duel = !!a.ref?.race,
-    flying = !!a.flight
-  if (flight) flight.root.visible = flying
+    flying = !!(a.flight || a.rhythm)
+  if (rhythm) rhythm.root.visible = !!a.rhythm
+  if (flight) flight.root.visible = !!a.flight
   if (
     coast.visible !== offshore ||
     caldera.visible !== duel ||
@@ -2394,7 +2435,10 @@ function tick(step) {
     renderer.shadowMap.needsUpdate = true
   }
   valley.altitude(offshore, eye.y)
-  if (flying) {
+  if (a.rhythm) {
+    scene.fog.color.set(0x733974)
+    scene.fog.density = 0.00242
+  } else if (flying) {
     scene.fog.color.set(0xc5e6e7)
     scene.fog.density = 0.00183
   } else if (duel) {
@@ -2428,7 +2472,8 @@ const selector = setupSelector(
   ATTRACTIONS,
   startRide,
   enterVR,
-  (mode, eclipse, air) => valley.light(air ? 'gold' : haunted ? 'fright' : mode, eclipse),
+  (mode, eclipse, air, concert) =>
+    valley.light(concert ? 'night' : air ? 'gold' : haunted ? 'fright' : mode, eclipse),
   passport,
 )
 $('passportButton').onclick = () => passport.open(selector.choose)
@@ -2436,7 +2481,7 @@ function setFright(enabled) {
   haunted = enabled
   document.body.classList.toggle('fright', enabled)
   $('fright').setAttribute('aria-pressed', String(enabled))
-  fright.enable(enabled && !cur().ref?.race && !cur().flight)
+  fright.enable(enabled && !cur().ref?.race && !cur().flight && !cur().rhythm)
   midway.setFright(enabled)
   sound?.theme(enabled)
   $('cards').dataset.group = ''
@@ -2451,7 +2496,7 @@ $('lighting').addEventListener('change', () => {
 })
 setFright(haunted)
 function setView(vw) {
-  if (cur().kind === 'game' && title.hidden) vw = 'rider'
+  if ((cur().kind === 'game' || cur().rhythm) && title.hidden) vw = 'rider'
   view = vw
   tView.textContent = { rider: 'Front', chase: 'Chase', park: 'Aerial' }[vw]
   if (vw === 'chase') chasePos.copy(rig.position).add(tmpO.set(0, 6, -12))
@@ -2477,7 +2522,7 @@ function selectAttraction(i, fromTitle = false) {
   const a = ATTRACTIONS[i]
   yaw = pitch = 0
   if (a.kind === 'walk') {
-    if (fromTitle || !walkStarted || cur().flight || cur().ref?.race || cur().ref?.summit) {
+    if (fromTitle || !walkStarted || cur().rhythm || cur().flight || cur().ref?.race || cur().ref?.summit) {
       walkPos.set(42, 0, -62)
       walkYaw = yaw = Math.PI
     } else if (current !== i) {
@@ -2491,6 +2536,15 @@ function selectAttraction(i, fromTitle = false) {
   if (a.kind === 'flat') flatEpoch = t
   current = i
   rate = 1
+  if (a.kind === 'rhythm') {
+    sound?.loadPulse()
+    rhythm ??= createPulse(scene, effect, pulse)
+    a.rhythm = rhythm
+    rhythm.reset()
+    setView('rider')
+  }
+  $('pulseHud').hidden = !a.rhythm
+  hud.classList.toggle('drumming', !!a.rhythm)
   if (a.kind === 'flight') {
     flight ??= createFlight(scene, effect, pulse)
     a.flight = flight
@@ -2500,7 +2554,7 @@ function selectAttraction(i, fromTitle = false) {
   hud.classList.toggle('flying', !!a.flight)
   $('flightAction').hidden = $('flightStats').hidden = !a.flight
   passport.reset()
-  fright.enable(haunted && !a.ref?.race && !a.flight)
+  fright.enable(haunted && !a.ref?.race && !a.flight && !a.rhythm)
   $('raceHud').hidden = $('boost').hidden = !a.ref?.race
   const game = a.kind === 'game'
   heldBy = activeHand = drag = null
@@ -2511,7 +2565,8 @@ function selectAttraction(i, fromTitle = false) {
     pitch = a.id === 2 ? 0.043 : -0.088
   }
   hud.classList.toggle('gaming', game)
-  tView.hidden = $('tComfort').hidden = game
+  tView.hidden = game || !!a.rhythm
+  $('tComfort').hidden = game
   $('gameHelp').hidden = !game
   $('gameHelp').textContent =
     a.id === 3
@@ -2615,6 +2670,17 @@ function skipLift() {
   c.place()
   setPaused(false)
 }
+$('pulseStart').onclick = () => {
+  if (!paused) cur().rhythm?.strike(0)
+}
+$('pulseLevel').onclick = () => {
+  if (!paused) cur().rhythm?.switchLevel()
+}
+for (const [i, id] of ['pulseL', 'pulseR'].entries())
+  $(id).onpointerdown = (e) => {
+    e.preventDefault()
+    if (!paused) cur().rhythm?.strike(i)
+  }
 $('flightAction').onclick = () => {
   if (!paused) cur().flight?.action([])
 }
@@ -2638,6 +2704,10 @@ window.addEventListener('keydown', (e) => {
     showMenu()
     return
   }
+  if (cur().rhythm && !paused) {
+    if (e.code === 'KeyD' || e.code === 'ArrowLeft') rhythm.strike(0)
+    if (e.code === 'KeyK' || e.code === 'ArrowRight') rhythm.strike(1)
+  }
   if (e.code === 'KeyB' && !paused) cur().ref?.race?.fire()
   if (e.code === 'KeyE') playNearby()
   if (e.key === '1') setView('rider')
@@ -2646,7 +2716,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') selectAttraction(current, true)
   if (e.code === 'Space') {
     e.preventDefault()
-    if (cur().flight && !paused) flight.action([])
+    if (cur().rhythm && !paused && rhythm.audioTime == null) rhythm.strike(0)
+    else if (cur().flight && !paused) flight.action([])
     else setPaused(!paused)
   }
   if (e.code === 'KeyP') setPaused(!paused)
@@ -2681,6 +2752,10 @@ function pointerAim(e) {
   return true
 }
 renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (cur().rhythm) {
+    if (!paused && !inXR) rhythm.strike(e.clientX < innerWidth / 2 ? 0 : 1)
+    return
+  }
   if (!e.isPrimary || e.button !== 0) return
   renderer.domElement.setPointerCapture(e.pointerId)
   if (pointerAim(e)) {
@@ -2867,14 +2942,24 @@ window.render_game_to_text = () => {
         }
       : undefined,
     fright: fright.state(),
-    lighting: haunted ? 'fright' : $('lighting').value,
-    coordinates: a.flight ? 'metres, Y up, flight along -Z' : 'metres, Y up, station departs along +Z',
+    lighting:
+      a.kind === 'rhythm'
+        ? 'afterglow'
+        : a.kind === 'flight'
+          ? 'gold'
+          : haunted
+            ? 'fright'
+            : $('lighting').value,
+    coordinates:
+      a.flight || a.rhythm ? 'metres, Y up, flight along -Z' : 'metres, Y up, station departs along +Z',
     facing: c ? (c.backwards ? 'backward' : 'forward') : undefined,
     hanging: c?.hanging,
     abyss: c?.cliff ? c.phaseAt(row) : undefined,
     eclipse: c?.swing ? c.phaseAt(row) : undefined,
     passport: passport.state(),
     flight: a.flight?.state(),
+    pulse: a.rhythm?.state(),
+    music: a.rhythm ? sound?.songStatus() : undefined,
     slowMotion: slow,
     simulationRate: +rate.toFixed(3),
     race: c?.race?.state(),
@@ -2882,8 +2967,11 @@ window.render_game_to_text = () => {
     heightFt: c?.summit ? Math.round((c.P[row].y - 3) / 0.3048) : undefined,
     gForce: c ? c.loadAt(row) : a.kind === 'flat' ? hudG : undefined,
     zeroG: c ? c.floating(row) : a.motion?.pose(t - flatEpoch).phase === 'air' && hudG < 0.15,
-    up: c || a.flight ? V3(0, 1, 0).applyQuaternion(rig.quaternion).toArray() : undefined,
-    forward: c || a.motion || a.flight ? V3(0, 0, -1).applyQuaternion(rig.quaternion).toArray() : undefined,
+    up: c || a.flight || a.rhythm ? V3(0, 1, 0).applyQuaternion(rig.quaternion).toArray() : undefined,
+    forward:
+      c || a.motion || a.flight || a.rhythm
+        ? V3(0, 0, -1).applyQuaternion(rig.quaternion).toArray()
+        : undefined,
     motion:
       a.motion && title.hidden
         ? { ...a.motion.pose(t - flatEpoch), seconds: (t - flatEpoch) % a.motion.period, g: hudG }

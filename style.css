@@ -1272,3 +1272,98 @@ p {
     max-width: 86vw;
   }
 }
+
+.card.pulse:after {
+  content: 'RHYTHM';
+  position: absolute;
+  left: 9px;
+  top: 9px;
+  border-radius: 4px;
+  color: white;
+  background: #bd156a;
+  padding: 4px 7px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  font-weight: 900;
+}
+.drumming .gauges {
+  display: none;
+}
+#pulseHud {
+  position: absolute;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  bottom: 18px;
+  left: 3%;
+  width: 94%;
+  gap: 7px;
+}
+#pulseHud button {
+  touch-action: none;
+  pointer-events: auto;
+  background: #101632e8;
+  color: white;
+  padding: 13px 21px;
+  border-radius: 13px;
+  font-weight: 850;
+}
+#pulseHud > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 480px;
+}
+#pulseInfo {
+  flex: 100%;
+  padding: 7px;
+  border-radius: 10px;
+  text-align: center;
+  background: #090e21de;
+  font-size: 14px;
+  color: white;
+}
+#pulseHud #pulseStart {
+  background: #fa4c26;
+}
+#pulseHud #pulseL,
+#pulseHud #pulseR {
+  font-size: 21px;
+  min-width: 110px;
+  border: 2px solid currentColor;
+  color: #53f4ff;
+}
+#pulseHud #pulseR {
+  color: #ff67a4;
+}
+#pulseHud button:active {
+  filter: brightness(1.8);
+}
+#pulseHud kbd {
+  font: 700 15px Arial;
+  padding: 3px 6px;
+  background: #ffffff24;
+  margin-left: 9px;
+  border-radius: 5px;
+}
+@media (max-width: 780px), (max-height: 550px) {
+  #pulseHud {
+    bottom: 8px;
+  }
+  #pulseHud #pulseL,
+  #pulseHud #pulseR {
+    min-width: 49px;
+    padding: 13px;
+  }
+  #pulseHud button {
+    padding: 9px;
+    font-size: 12px;
+  }
+  #pulseInfo {
+    font-size: 11px;
+  }
+  #pulseHud kbd {
+    display: none;
+  }
+}
