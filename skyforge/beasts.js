@@ -24,7 +24,7 @@ export function creatures(scene){
   const amber=new T.Color(1,.49,.15)
   let flash
   const white=0xffebbe,bone=0xcfb68e,bark=0x573444,fur=0x37324c,ink=0x151731
-  const colors=[0xff5515,0xd654ff,0x37ffcf]
+  const colors=[0xff5515,0xd654ff,0x37ffcf,0x67eaff,0xffda45,0xff70d2,0xff7012]
   function box(x,y,z,a,b,d,color,rx=0,rz=0,batch=bodies){
     part.position.set(x,y,z)
     part.rotation.set(rx,0,rz)
@@ -119,6 +119,82 @@ export function creatures(scene){
       }
     }
   }
+  function frost(m,t){
+    const whiteIce=0xc8eaff,ice=0x568bc3,navy=0x17305c
+    const y=.82+Math.cos(m.stride*2)*.04,h=y+.18-(m.warning?.22:0)
+    box(0,y,-.13,.74,.59,1.4,ice)
+    box(0,y+.09,.37,.86,.8,.5,whiteIce)
+    box(0,h,.63,.71,.56,.53,navy)
+    box(0,h-.14,.94,.45,.24,.29,ice)
+    box(0,h-.04,1.08,.25,.12,.105,navy)
+    for(const s of [-1,1]){
+      box(.25*s,h+.37,.52,.177,.37,.16,ice,-.38,-s*.2)
+      lit(.19*s,h+.035,.908,.152,.065,colors[3])
+      box(.19*s,h+.142,.903,.29,.066,.07,whiteIce,0,s*.25)
+      box(.17*s,h-.305,1.01,.068,.26,.08,whiteIce)
+      for(let i=0;i<5;i++)box(s*.33,y+.34-i*.037,.26-i*.22,.11,.68-i*.054,.13,
+        i%2?whiteIce:colors[3],-.61,-s*.47)
+      for(const end of [-1,1]){
+        const z=end*.46-.106+s*end*Math.sin(m.stride)*.19
+        box(.27*s,.42,z,.22,.64,.26,navy)
+        box(.27*s,.13,z+.048,.25,.24,.33,whiteIce)
+      }
+    }
+    for(let i=0;i<4;i++)box(Math.sin(t*4)*.045*i,.82+i*.082,-.81-i*.17,.25,.25,.26,i===3?colors[3]:ice,.42)
+  }
+  function scarab(m,t){
+    const y=.57+.045*Math.sin(t*5)
+    box(0,y,-.03,1.03,.58,1.24,ink)
+    box(0,y+.28,-.04,.13,.18,1.18,colors[4])
+    for(const s of [-1,1]){
+      box(s*.31,y+.18,-.09,.5,.385,1.06,0x149791,0,-s*.23)
+      for(let i=0;i<3;i++){
+        const a=Math.sin(m.stride+i*2)*.13*s
+        box(.711*s,.43,a+.4-i*.39,.56,.122,.15,0xc67a29,.11,-s*.28)
+        box(.965*s,.21,a+.4-i*.39,.094,.46,.116,0x74523c,.11,s*.31)
+        box(.4*s,y+.36,.25-i*.32,.35,.07,.072,0xffbb3d,0,-s*.28)
+      }
+      lit(.255*s,y,.62,.15,.094,colors[4])
+      box(.385*s,y-.17,.74,.127,.17,.47,0xffc468,.12)
+      box(.291*s,y-.083,.986,.22,.114,.129,0xffda85,.47)
+    }
+  }
+  function wisp(m,t){
+    const y=.67+.043*Math.sin(t*5)
+    box(0,y,0,.59,.59,.56,0x703875)
+    box(0,y+.26,0,.79,.14,.78,0xc16bcc)
+    box(0,y+.405,0,.49,.165,.5,colors[5])
+    box(0,y,.286,.52,.21,.055,ink)
+    for(const s of [-1,1])lit(s*.127,y,.327,.074,.137,colors[5])
+    for(let j=0;j<6;j++){
+      const a=j*Math.PI/3+t*1.22
+      for(let i=0;i<5;i++){
+        const r=.28+.14*Math.sin(i*.7+t*3+j)
+        box(r*Math.cos(a),y-.22-.11*i,r*Math.sin(a),.085,.144,.092,i===4?colors[5]:0xc1abef)
+      }
+      box(.59*Math.cos(a),y+.11*Math.sin(a*2),.59*Math.sin(a),.14,.146,.14,colors[5],t,t)
+    }
+  }
+  function cinder(m,t){
+    const y=1.49+.06*Math.cos(m.stride*2)
+    box(0,y,0,1.08,1.07,.73,0x44283b)
+    box(0,y+.67,.07,.74,.66,.66,ink)
+    lit(0,y+.7,.411,.43,.084,colors[6])
+    lit(0,y,.38,.25,.25,colors[6])
+    for(const s of [-1,1]){
+      const move=s*Math.sin(m.stride)*.22
+      box(.74*s,y+.22,-move,.48,.63,.74,0x70493f)
+      box(.78*s,y-.26,-move,.38,.46,.42,colors[6])
+      box(.78*s,y-.72+(m.warning?.46:0),-move,.54,.77,.64,0x342437)
+      box(.25*s,.56,move,.32,.93,.41,0x703848,-move*.6)
+      box(.25*s,.22,move+.067,.45,.42,.62,ink)
+      for(let j=0;j<3;j++){
+        box(.34*s,y+.29-.26*j,.39,.31,.079,.074,j===1?colors[6]:0xb85a35,0,.32*s)
+        box((.39+j*.216)*s,y+.49,.01,.128,.648-j*.12,.171,0x934733,-.26,-.54*s)
+      }
+      for(let j=0;j<5;j++)box(s*(.7+.1*Math.cos(t*3+j)),y+.61+(t+j*.2)%1,-.24,.07,.085,.06,colors[6],t,j)
+    }
+  }
   return (g,playing,preview)=>{
     bodies.count=haze.count=flashes.count=shadows.count=0
     const mobs=playing?g.night.mobs:preview?[{kind:2,x:-9.5,y:g.land.height(-10,-13)+1,z:-12.55,
@@ -130,7 +206,7 @@ export function creatures(scene){
       root.position.set(m.x,m.y,m.z);root.rotation.y=m.yaw
       root.scale.set(size,emerge*size,size);root.updateMatrix()
       flash=m.blink>.19
-      ;[briar,wing,stag][m.kind](m,t)
+      ;[briar,wing,stag,frost,scarab,wisp,cinder][m.kind](m,t)
       if(m.warning)box(0,.06,0,3.2-m.warning,3.2-m.warning,1,0xff5023,-Math.PI/2,0,flashes)
       const floor=g.land.height(Math.floor(m.x),Math.floor(m.z))+1
       if(floor<=m.y+.25)box(0,floor-m.y+.02,0,2,2,1,0xffffff,-Math.PI/2,0,shadows)

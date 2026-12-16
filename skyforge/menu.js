@@ -1,4 +1,6 @@
 import {names,recipes,hints,isTool} from './land.js'
+import {offers} from './locals.js'
+import {regions} from './regions.js'
 import {places,storage} from './play.js'
 import {icon} from './tiles.js'
 import {food,chestContents,inventoryIds} from './farm.js'
@@ -29,15 +31,48 @@ function button(id,title,x,y,w,h,selected=false,size=25){
   controls.push({id,x,y,w,h})
   text(title,x+w/2,y+h/2,size,selected?navy:white,'center',800,w-12)
 }
-export function drawPanel(g,page,hover,vr,message,sound){
+export function drawPanel(g,page,hover,vr,message,sound,mix){
   focus=hover;controls.length=0
   c.clearRect(0,0,980,700)
   box(0,0,980,700,'#0c2137',34)
   box(4,4,972,688,navy,32)
   button('close','×',882,30,62,60,false,42)
-  const heading=page==='chest'?'Chest':page==='food'?'Supplies':page==='worlds'?'Choose your world':page==='help'?'How to play':page==='pause'?g.name:page==='craft'?'Crafting':page==='kit'?'Gear':'Block bag'
+  const heading=page==='atlas'?'Villages':page==='trade'?'Trade with '+g.vendor.name:page==='mixer'?'Sound settings':page==='chest'?'Chest':page==='food'?'Supplies':page==='worlds'?'Choose your world':page==='help'?'How to play':page==='pause'?g.name:page==='craft'?'Crafting':page==='kit'?'Gear':'Block bag'
   text(heading,44,62,40,white,'left',900)
-  if(page==='chest'){
+  if(page==='atlas'){
+    text('Choose a destination',853,63,24,gold,'right')
+    for(const [i,town] of regions.entries()){
+      const x=42+i%2*457,y=114+Math.floor(i/2)*162
+      button('go-'+i,'',x,y,440,148)
+      box(x+15,y+18,8,112,'#'+town.color.toString(16).padStart(6,'0'),4)
+      icon(c,town.icon,x+77,y+75,78)
+      text(town.name,x+138,y+39,30)
+      if(g.visited[i])text('✓',x+404,y+40,25,gold,'center')
+      text(town.biome,x+138,y+79,23,pale)
+      text(town.animals.join('  /  '),x+138,y+112,21,gold)
+    }
+    text('Visit traders by day. Feed animals grain or apples to make friends.',46,638,23,pale)
+  }else if(page==='trade'){
+    text(regions[g.vendor.region].name,841,62,26,gold,'right')
+    for(const [i,[cost,n,id,amount]] of offers(g.vendor.region).entries()){
+      const x=42+i%2*457,y=114+Math.floor(i/2)*162
+      button('trade-'+i,'',x,y,440,148)
+      icon(c,id,x+70,y+74,88)
+      text(amount+' × '+names[id],x+135,y+42,27)
+      const ok=g.creative||(g.pack[cost]||0)>=n
+      text('Give '+n+' × '+names[cost],x+135,y+82,23,ok?gold:pale)
+      text(g.creative?'Free in Creative':(g.pack[cost]||0)+' in bag',x+135,y+114,21,ok?pale:'#ffb9ab')
+    }
+    text(message||'Choose an offer to trade. Find your new items in your bag.',46,638,23,message?gold:pale)
+  }else if(page==='mixer'){
+    button('audio',sound?'Sound on':'Sound off',580,30,275,60,sound,24)
+    for(const [i,key] of ['effects','voices','nature'].entries()){
+      const y=144+152*i
+      text(['Building, movement and menus','Creatures and villagers','Weather and surroundings'][i],48,y,27)
+      for(let n=0;n<=4;n++)button('volume-'+key+'-'+n*25,n?n*25+'%':'Off',44+n*181,y+30,168,76,mix[key]===n/4)
+    }
+    text('Turn toward a sound to find its source. Headphones help.',46,632,24,pale)
+  }else if(page==='chest'){
     const contents=chestContents(g,g.openChest)
     const bag=inventoryIds(g.pack),stored=inventoryIds(contents)
     const pages=Math.max(1,Math.ceil(bag.length/16))
@@ -89,7 +124,7 @@ export function drawPanel(g,page,hover,vr,message,sound){
       ['Flight • Creative','B, then A / Y up / down','G, Space / Shift'],
       ['Open bag / menu','X','E / Esc  •  C Craft, T Gear'],
       ['Undo last edit','In the bag','Z'],
-      ['Return to camp','Bag → Menu → Home','H'],
+      ['Villages / camp','Bag → Villages','V / H'],
     ]
     for(const [i,row] of rows.entries()){
       const y=193+i*52
@@ -99,10 +134,11 @@ export function drawPanel(g,page,hover,vr,message,sound){
     text('Tap the gold button to swap triggers. Either one repels monsters.',50,614,23,gold)
     text('Use Place on a chest, wheat bed, workbench, kiln or bedroll.',50,651,22,pale)
   }else if(page==='pause'){
+    button('atlas','Villages',584,30,270,60)
     text(g.mode+'    /    '+g.broken+' mined    /    '+g.built+' placed    /    '+g.crafted+' crafted',46,130,24,pale)
     for(const [i,[id,label]] of [
       ['close','Resume'],['bag','Block bag'],['help','Controls'],['home','Home'],
-      ['audio',sound?'Sound on':'Sound off'],['cycle',g.cycle?'Day cycle on':'Day cycle off'],
+      ['mixer',sound?'Sound settings':'Sound off • Settings'],['cycle',g.cycle?'Day cycle on':'Day cycle off'],
       ['light',g.daylight>.21?'Wait for night':g.creative?'Set day':'Rest at bedroll'],
       ['title',vr?'Save & exit VR':'Save & quit']
     ].entries())button(id,label,42+i%2*460,184+Math.floor(i/2)*108,436,87,!i,29)
@@ -158,8 +194,8 @@ export function drawPanel(g,page,hover,vr,message,sound){
       if(g.creative)button('fly',g.flight?'Flight on':'Flight off',504,490,206,76,g.flight)
       else text('Health '+Math.ceil(g.hp)+'/10',606,528,23,pale,'center')
       button('close-play','Resume',720,490,214,76,true)
-      text(g.batch?'Build a line of up to five blocks in the direction you face.':
-        g.creative?'Switch Single block to Line to build paths and walls faster.':'Mine trees for cedar, then craft boards. Each edit uses a block.',46,622,23,pale)
+      button('atlas','Villages',42,590,210,64)
+      text(g.batch?'Build up to five blocks in a line.':'Trade by day and explore six landscapes.',284,622,23,pale)
     }else if(page==='kit'){
       const item=hover?.startsWith('item-')?+hover.slice(5):g.hand
       text(isTool(item)?hints[item-40]:'Select a tool or station. Craft missing items in the Craft tab.',44,127,24,gold)

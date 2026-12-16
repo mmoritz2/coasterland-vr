@@ -19,10 +19,13 @@ h1 svg{width:100%;height:auto;overflow:visible;stroke:none;filter:drop-shadow(0 
 #play{background:linear-gradient(#ffdf5d,#ffba26);color:#1b2a38}
 #vr{background:linear-gradient(#325577,#213b5a)}
 #actions svg{width:1.45em;height:1.45em}
-#world{margin:5% 1.5% 0;width:97%;padding:0 5%;height:clamp(47px,4.4vw,66px);background:#112b40ed;font-size:clamp(14px,1.24vw,20px);text-align:left;gap:.9em}
+#villages,#world{margin:5% 1.5% 0;width:97%;padding:0 5%;height:clamp(47px,4.4vw,66px);background:#112b40ed;font-size:clamp(14px,1.24vw,20px);text-align:left;gap:.9em}
 #world i:first-child{color:#9edc71}
-#world small{margin-left:auto;font-size:.86em;color:#c3daef;font-weight:600}
+#villages small,#world small{margin-left:auto;font-size:.86em;color:#c3daef;font-weight:600}
 #world i:last-child{font-size:.82em}
+#villages{margin-top:2.6%;color:#ffda7b}
+#villages b{font-size:1.55em}
+@media(max-width:410px){#villages small{font-size:.7em}#villages{gap:.5em}}
 #status{font-size:15px;position:absolute;width:96%;margin:4% 2%;line-height:1.45;text-shadow:0 2px 3px #06172b}
 #tools,#pause{position:fixed;right:3vw;top:4vh;display:flex;gap:12px}
 #tools button,#pause,#touch button{width:46px;height:46px}
@@ -79,7 +82,7 @@ body.aiming #aim:after,body.aiming #aim:before{background:#ff9d4e}
 @media(max-height:520px){
  #title{width:min(52vw,94vh)}
  #actions button{height:44px;font-size:16px}
- #world{height:35px;font-size:13px}
+ #villages,#world{height:35px;font-size:13px}
  #tools button,#pause{width:36px;height:36px}
  #bar{--cell:38px;bottom:4vh}
  #tips{display:none}

@@ -1,5 +1,6 @@
 // Each column is stored bottom first. All world data, including trees that
 // straddle a chunk boundary, is a function of the seed and world coordinates.
+import {localTree,regionAt,shapeLand,townAt,village} from './regions.js'
 import {homestead} from './mill.js'
 export const C = 16, H = 80, SEA = 22
 export const blocks = [
@@ -84,7 +85,7 @@ export function terrain(x,z,seed=51) {
   y=mix(y,26,cut((8-Math.hypot(x,z-6))/4))
   y=mix(y,27,cut((10-Math.hypot(x-13,z+15))/4))
   y+=Math.max(0,8-Math.hypot(x-16,z-7)*.92)
-  return Math.floor(y+.25)
+  return shapeLand(x,z,regionAt(x,z),Math.floor(y+.25),h)
 }
 function cave(x,y,z,level) {
   if(x>9 && x<23 && (z-7-1.4*Math.sin(x*.6))**2+((y-27+(x-11)*.46)*1.25)**2<10) return true
@@ -95,6 +96,7 @@ function cave(x,y,z,level) {
 }
 
 export function tree(place,x,y,z,type=7,h=5) {
+  if(type>=100)return localTree(place,x,y,z,type,h)
   if(type===19) {
     for(let j=1;j<=h+2;j++){
       let w=j>h?0:j>h-2?1:j%2?2:1
@@ -153,9 +155,15 @@ export class World {
     for(let z=oz-3;z<oz+C+3;z++) for(let x=ox-3;x<ox+C+3;x++){
       let h=terrain(x,z,this.seed)
       const biome=noise(x/24,z/24,this.seed+54)
-      const sand=h<=SEA+1, snow=h>=42
-      const dry=biome>.76&&Math.hypot(x,z)>36
-      if(!sand&&!dry&&!snow&&Math.hypot(x+8,z+22)>10&&Math.hypot(x,z-6)>7&&Math.hypot(x-13,z+15)>12&&
+      const zone=regionAt(x,z),sand=h<=SEA+1, snow=zone===1||!zone&&h>=42
+      const dry=zone===2||!zone&&biome>.76&&Math.hypot(x,z)>36
+      if(zone){
+        const chance=[0,.032,.011,.058,.012,.036][zone]
+        if(h>=SEA+1&&!townAt(x,z,24)&&rand(x,z,this.seed+4)<chance){
+          const type=[0,19,100,15,102,101][zone]
+          forest.push([x,h+1,z,type,(type===100?3:5)+Math.floor(rand(x,z,4)*3)])
+        }
+      }else if(!sand&&!dry&&!snow&&Math.hypot(x+8,z+22)>10&&Math.hypot(x,z-6)>7&&Math.hypot(x-13,z+15)>12&&
         !(x>8&&x<23&&Math.abs(z-7)<6)&&
         rand(x,z,this.seed+4)<(h>34?.057:.022)&& !(Math.abs(x)<5&&z> -12))
         forest.push([x,h+1,z,biome<.32||h>32?19:biome>.58?15:7,4+Math.floor(rand(x,z,4)*3)])
@@ -166,8 +174,8 @@ export class World {
         if(y>h){data[start+y]=12;continue}
         if(cave(x,y,z,h))continue
         let b=3
-        if(y===h)b=sand||dry?6:snow?11:1
-        else if(y>h-3)b=sand||dry?6:2
+        if(y===h)b=zone===4?(biome>.55?21:14):sand||dry?6:snow?11:1
+        else if(y>h-3)b=zone===4?21:sand||dry?6:2
         else {
           const n=rand(x,z,y)
           if(n<.022)b=16
@@ -186,6 +194,8 @@ export class World {
       for(const [x,z,t] of [[7,3,7],[18,-6,15],[-6,11,7],[21,-8,19]])tree(put,x,terrain(x,z,this.seed)+1,z,t)
     }
     if(cx>=-1&&cx<=1&&cz>=-2&&cz<=0)homestead(put)
+    const town=townAt(ox+8,oz+8,43)
+    if(town)village(put,town)
     for(const [i,b] of Object.entries(this.edits[k]||{}))data[i]=b
     const lamps=new Set(),stations=new Set()
     for(let i=0;i<data.length;i++){

@@ -1,4 +1,7 @@
 import * as T from '../assets/three.module.min.js'
+import {regions} from './regions.js'
+import {trade,settle} from './locals.js'
+import {villagers} from './folk.js'
 import {creatures} from './beasts.js'
 import {eat,transfer,chestContents,inventoryIds} from './farm.js'
 import {isTool,names,useLabel} from './land.js'
@@ -25,22 +28,25 @@ function resize(){
 }
 addEventListener('resize',resize);resize()
 const sky=atmosphere(scene),animals=wildlife(scene)
-const monsters=creatures(scene)
+const monsters=creatures(scene),folk=villagers(scene)
 const fx=effects(scene,camera),focus=outline(0xfffbd4)
 scene.add(focus)
 const game=$('#game'),hud=$('#hud'),bar=$('#bar'),sheet=$('#sheet')
 const xr=renderer.xr,vr=headset(renderer,rig,scene,{page,choose,hover})
 sheet.append(panel)
 const prefs=storage.get('preferences')||{}
+const mix=fx.stats().levels
+Object.assign(mix,prefs.mix)
+fx.mix(mix)
 let g,land,playing=false,inVR=false,menu='',over='',t=0,noticeTime=0,tipTime=0,walking=false
 let holdDelay=0,startNight=false
-let menuNote=''
+let menuNote='',destination=null
 let sound=prefs.sound??true,held='',hit=null,drag=null,stick=null,lastTime=0
 const keys=new Set(),coarse=matchMedia('(pointer:coarse)').matches
 const dir=new T.Vector3()
 const active=()=>playing&&!menu
 function prefsSave(){
-  storage.set('preferences',{slot:g.slot,creative:g.creative,sound,mineLeft:g.mineLeft})
+  storage.set('preferences',{slot:g.slot,creative:g.creative,sound,mix,mineLeft:g.mineLeft})
 }
 function selectWorld(slot,creative){
   land?.dispose()
@@ -58,9 +64,17 @@ function titleCamera(){
   rig.position.set(0,0,0);rig.rotation.set(0,0,0)
   camera.position.set(-9,34,5)
   camera.lookAt(-18,30.6,-16)
+  if(destination){
+    const t=regions[destination]
+    camera.position.set(t.x+5,t.y+7,t.z+12)
+    camera.lookAt(t.x-6,t.y+3,t.z-4)
+  }
   camera.fov=62;camera.updateProjectionMatrix()
 }
 function title(keepNight=false){
+  destination=null
+  $('#villages span').textContent='Villages'
+  $('#villages small').textContent='Choose a destination'
   playing=false;inVR=false;hit=null;resetInput();page('')
   if(!keepNight){
     startNight=false
@@ -69,6 +83,7 @@ function title(keepNight=false){
   }
   $('#night').hidden=false
   document.exitPointerLock?.()
+  fx.activity(false)
   hud.hidden=true
   for(const s of ['#title','#tools','#foot','#shade'])$(s).hidden=false
   titleCamera()
@@ -80,6 +95,7 @@ function title(keepNight=false){
 function start(vrMode){
   $('#night').hidden=true
   if(startNight){g.day=343;g.night.active=false;g.night.mobs.length=0;g.night.shield=0}
+  if(destination!==null)g.travel(destination)
   inVR=vrMode;playing=true;tipTime=t+12;$('#notice').hidden=true
   page('')
   for(const s of ['#title','#tools','#foot','#shade'])$(s).hidden=true
@@ -88,10 +104,11 @@ function start(vrMode){
   camera.position.set(0,0,0);camera.rotation.set(0,0,0)
   land.stream(g.pos,inVR?3:5,true)
   if(g.blocked(g.pos.x,g.pos.y,g.pos.z))g.respawn()
+  settle(g)
   if(inVR)vr.recenter()
   else {lock();desktopPose()}
   fx.sound(sound);fx.play('start');refresh()
-  if(!g.creative&&!g.saved&&!startNight)note('Use the chest by the wheat for supplies')
+  if(!g.creative&&!g.saved&&!startNight&&!destination)note('Use the chest by the wheat for supplies')
 }
 function lock(){
   if(inVR||coarse||document.pointerLockElement||!active())return
@@ -103,7 +120,7 @@ function resetInput(){
 }
 function note(s){
   noticeTime=t+2.1
-  if(['food','chest','craft','kit','pause'].includes(menu)){menuNote=s;repaint();return}
+  if(['food','chest','craft','kit','pause','trade'].includes(menu)){menuNote=s;repaint();return}
   if(inVR)return vr.note(s)
   $('#notice').textContent=s;$('#notice').hidden=false
 }
@@ -140,12 +157,12 @@ function refresh(){
     const count=g.remaining()
     $('#label').textContent=names[g.hand]+(isTool(g.hand)?!g.hasGear(g.hand)?' • worn out':isFinite(count)?' • '+count+' uses':'':g.batch?'  ×5':'')
     $('#down').hidden=!(g.flight||g.water)
-    $('#tips').textContent='Click  Mine  •  Right click  Place / Use  •  E  Bag  •  R  Food  •  C  Craft  •  '+(g.creative?'G  Fly':'Space  Jump')+'  •  Esc  Menu'
+    $('#tips').textContent='Click  Mine  •  Right click  Place / Use  •  E  Bag  •  R  Food  •  C  Craft  •  '+(g.creative?'G  Fly':'Space  Jump')+'  •  V  Villages  •  Esc  Menu'
   }
   if(menu)repaint()
 }
 function repaint(){
-  drawPanel(g,menu,over,inVR,menuNote,sound)
+  drawPanel(g,menu,over,inVR,menuNote,sound,mix)
   if(inVR)vr.redraw(true)
 }
 function hover(id){
@@ -153,6 +170,7 @@ function hover(id){
 }
 function page(name){
   menu=name;over='';menuNote=''
+  fx.activity(!!playing&&!menu)
   if(menu)$('#notice').hidden=true
   resetInput()
   sheet.hidden=!menu||inVR
@@ -169,7 +187,34 @@ function page(name){
 function choose(id){
   if(!id)return
   fx.play('tick')
-  if(id.startsWith('world-')){
+  if(id==='atlas')page('atlas')
+  else if(id.startsWith('trade-'))trade(g,+id.slice(6))
+  else if(id.startsWith('go-')){
+    const i=+id.slice(3)
+    if(!playing){
+      destination=i;page('')
+      $('#villages span').textContent=regions[i].name
+      $('#villages small').textContent='Change destination'
+      titleCamera();land.stream(camera.position,5,true)
+    }else{
+      const yaw=g.yaw-(g.facing??g.yaw)
+      g.travel(i)
+      if(inVR)g.yaw=yaw
+      land.stream(g.pos,1,true)
+      land.stream(g.pos,inVR?3:5)
+      settle(g)
+      if(inVR)vr.recenter()
+      else desktopPose()
+      page('');lock();fx.play('arrival');note(regions[i].name+'  •  '+regions[i].biome)
+    }
+  }else if(id.startsWith('volume-')){
+    const [,group,value]=id.split('-')
+    mix[group]=+value/100
+    if(!sound&&mix[group]>0)toggleSound()
+    fx.mix(mix);prefsSave();repaint()
+    fx.play(({effects:'craft',nature:'bird',voices:'sheep'})[group])
+  }else if(id==='mixer')page('mixer')
+  else if(id.startsWith('world-')){
     const [,s,m]=id.split('-')
     selectWorld(+s,m==='0');prefsSave();title(true)
   }else if(id==='triggers'){
@@ -212,7 +257,7 @@ function choose(id){
     else {g.day=g.daylight>.21?343:120;g.mark()}
   }
   else if(id==='batch'){g.batch=!g.batch;g.mark()}
-  else if(id==='close'&&menu==='help'&&playing)page('pause')
+  else if(id==='close'&&(menu==='help'||menu==='mixer')&&playing)page('pause')
   else{
     if(id==='undo')g.revert()
     if(id==='home'){g.respawn();land.stream(g.pos,inVR?3:5,true)}
@@ -228,6 +273,7 @@ panel.onpointermove=e=>hover(pointerControl(e))
 panel.onclick=e=>choose(pointerControl(e))
 sheet.onclick=e=>{if(e.target===sheet)choose('close')}
 $('#help').onclick=()=>page('help')
+$('#villages').onclick=()=>page('atlas')
 $('#world').onclick=()=>page('worlds')
 $('#pause').onclick=()=>page('pause')
 $('#audio').onclick=toggleSound
@@ -242,6 +288,7 @@ $('#vr').onclick=async()=>{
   let session
   try{
     if(!navigator.xr)throw Error('No WebXR')
+    fx.sound(sound)
     $('#vr').disabled=true
     session=await navigator.xr.requestSession('immersive-vr')
     xr.setReferenceSpaceType('local')
@@ -268,6 +315,7 @@ document.addEventListener('pointerlockchange',()=>{
 })
 document.addEventListener('visibilitychange',()=>{
   if(playing&&document.hidden){resetInput();g.save()}
+  fx.activity(active()&&!document.hidden)
 })
 addEventListener('pagehide',()=>{if(playing)g.save()})
 addEventListener('blur',()=>{if(!inVR)resetInput()})
@@ -295,6 +343,7 @@ addEventListener('keydown',e=>{
   if(!active())return
   keys.add(k)
   if(k==='Space')e.preventDefault()
+  if(k==='KeyV')page('atlas')
   if(k==='KeyC')page('craft')
   if(k==='KeyT')page('kit')
   if(k==='KeyR')page('food')
@@ -379,7 +428,7 @@ function tick(dt){
   else{
     desktopPose()
     holdDelay=Math.max(0,holdDelay-dt)
-    if(held&&!holdDelay&&!(held==='place'&&useLabel(hit?.id)))g.act(held,hit)
+    if(held&&!holdDelay&&!hit?.friend&&!(held==='place'&&useLabel(hit?.id)))g.act(held,hit)
   }
   land.stream(g.pos,inVR?3:5)
 }
@@ -418,12 +467,12 @@ function draw(dt){
   document.body.classList.toggle('aiming',active()&&!!hit?.mob)
   if(!active()||inVR)focus.visible=false
   if(!playing){
-    camera.position.y=34+Math.sin(t*.33)*.13
+    camera.position.y=(destination?regions[destination].y+7:34)+Math.sin(t*.33)*.13
   }else if(!inVR){
     $('#tips').hidden=t>tipTime
     $('#down').hidden=!(g.flight||g.water)
     const basic=g.creative?g.flight?'Flying':'':('Height '+Math.floor(g.pos.y)+(g.under?'   Air '+Math.ceil(g.air):''))
-    const hint=useLabel(hit?.id)
+    const hint=hit?.action||useLabel(hit?.id)
     const prompt=hint?(coarse?'Place':'Right click')+'  ·  '+hint:''
     $('#use').hidden=!prompt
     if($('#use').textContent!==prompt)$('#use').textContent=prompt
@@ -431,7 +480,7 @@ function draw(dt){
     if($('#place').textContent!==placeLabel)$('#place').textContent=placeLabel
     drawVitals()
     const phase=daylight<.21?'Night  ·  '+g.night.mobs.length+' nearby':daylight<.73?(g.day>120&&g.day<360?'Dusk':'Dawn'):''
-    const status=[basic,phase,hit?.name&&hit.name+'  '+hit.hp].filter(Boolean).join('   /   ')
+    const status=[g.village?.name||(g.region?regions[g.region].biome:''),basic,phase,hit?.mob?hit.name+'  '+hit.hp:hit?.name].filter(Boolean).join('   /   ')
     $('#meters').hidden=!status
     if($('#meters').textContent!==status)$('#meters').textContent=status
   }
@@ -441,7 +490,8 @@ function draw(dt){
   }
   sky(p,t,daylight,inVR,playing&&g.under)
   animals(g.land,p,t,daylight,!playing)
-  monsters(g,playing,startNight?t+2:0)
+  folk(g,p,t,daylight,playing)
+  monsters(g,playing,startNight&&!destination?t+2:0)
   land.light(t,daylight,p,playing&&g.hand===46&&g.hasGear(46),playing?g.day:startNight?343:120)
   fx.mining(active()&&g.work>0&&g.strike&&g.land.at(...g.strike.cell)===g.strike.id?g.strike:null,g.strength)
   if(active())fx.ambience(t,walking,g)
@@ -460,12 +510,14 @@ window.render_game_to_text=()=>JSON.stringify({
   mode:menu||(playing?'play':'title'),world:g.name,rules:g.mode,vr:inVR,controls:menu?controls:undefined,
   coordinates:'Y up in metres, +X east, -Z north, yaw 0 north. Cells are lower corners.',
   player:{...g.pos,vy:g.vy,yaw:g.yaw,pitch:g.pitch,grounded:g.grounded,flight:g.flight,water:g.water,hp:g.hp,air:g.air,hunger:g.hunger,armor:g.armor},
+  biome:regions[g.region].biome,village:g.village?.name,destination,visited:g.visited,trades:g.trades,
+  people:g.people.map(({uid,name,animal,x,y,z,friend})=>({uid,name,animal,x,y,z,friend})),
   mineLeft:g.mineLeft,plants:g.plants,chest:menu==='chest'?chestContents(g,g.openChest):undefined,
   hands:inVR?vr.state():undefined,target:playing&&!inVR?hit:null,hover:over,
   selected:names[g.hand],belt:g.belt.map(b=>names[b]),line:g.batch,bag:g.pack,mined:g.broken,placed:g.built,crafted:g.crafted,
   tab:g.recipeTab||0,uses:g.remaining(),strokes:g.work?g.strength:0,
   night:g.night.active,banished:g.banished,monsters:g.night.mobs.map(m=>({id:m.id,kind:m.kind,x:m.x,y:m.y,z:m.z,hp:m.hp,warning:m.warning})),
-  chunks:land.meshes.size,day:g.day,cycling:g.cycle,sound,saved:g.saved,
+  chunks:land.meshes.size,day:g.day,cycling:g.cycle,sound,audio:fx.stats(),saved:g.saved,
   calls:renderer.info.render.calls,triangles:renderer.info.render.triangles
 })
 renderer.setAnimationLoop(now=>{

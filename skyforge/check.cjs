@@ -6,12 +6,26 @@ const mode = process.argv[3] || 'all'
 const out = 'output/skyforge/'
 fs.mkdirSync(out,{recursive:true})
 
-async function check(browser,vr,touch=false,afterDark=false,farm=false) {
+async function check(browser,vr,touch=false,afterDark=false,farm=false,tour=false) {
   const page=await browser.newPage({viewport:touch?{width:390,height:840}:{width:1080,height:640},hasTouch:touch})
   const errors=[]
   page.on('pageerror',e=>{errors.push(String(e));console.error(e)})
   page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log(m.text().slice(0,200));if(m.type()==='error')errors.push(m.text())})
   page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
+  if(tour)await page.addInitScript(()=>{
+    const create=AudioContext.prototype.createDynamicsCompressor
+    AudioContext.prototype.createDynamicsCompressor=function(){
+      const limiter=create.call(this),meter=this.createAnalyser()
+      limiter.connect(meter)
+      window.peak=0
+      const data=new Float32Array(meter.fftSize)
+      setInterval(()=>{
+        meter.getFloatTimeDomainData(data)
+        for(const v of data)window.peak=Math.max(window.peak,Math.abs(v))
+      },18)
+      return limiter
+    }
+  })
   if(vr)await page.addInitScript({content:fs.readFileSync('node_modules/iwer/build/iwer.js','utf8')+
     '\nwindow.device=new IWER.XRDevice(IWER.metaQuest2);device.installRuntime({forceInstall:true});'})
   await page.goto(url,{waitUntil:'networkidle'})
@@ -58,7 +72,70 @@ async function check(browser,vr,touch=false,afterDark=false,farm=false) {
     }
   })
   try{
-    if(farm){
+    if(tour){
+      const prefix=vr?'xr-':''
+      await page.click('#villages')
+      await snap(prefix+'atlas')
+      await choose('go-1')
+      await snap(prefix+'snow-preview')
+      await page.click(vr?'#vr':'#play')
+      await page.waitForFunction(()=>JSON.parse(render_game_to_text()).people.length>=7)
+      let s=await snap(prefix+'Frostpine')
+      assert.equal(s.village,'Frostpine')
+      assert.ok(s.people.some(m=>m.animal==='yak'))
+      assert.equal(s.audio.state,'running')
+      const peak=await page.evaluate(()=>window.peak)
+      console.log('Master audio peak',peak)
+      assert.ok(peak>.003&&peak<1)
+      if(vr){
+        await page.evaluate(()=>{
+          const c=device.controllers.right
+          c.position.set(device.position.x,device.position.y-.4,device.position.z-.32)
+          c.quaternion.set(0,0,0,1)
+        })
+        await page.waitForFunction(()=>JSON.parse(render_game_to_text()).hands.some(h=>h.target?.friend===1))
+        await press('right','trigger')
+      }else{
+        assert.equal(s.target.friend,1)
+        await click('right')
+      }
+      assert.equal((await snap(prefix+'trading')).mode,'trade')
+      await choose('trade-0')
+      assert.equal((await state()).trades,1)
+      await choose('close')
+      if(vr){await press('left','x-button');await choose('pause')}
+      else await key('p')
+      await choose('mixer');await choose('volume-nature-25')
+      await choose('volume-effects-75');await choose('volume-voices-50')
+      await snap(prefix+'mixer')
+      await choose('audio')
+      await delay(330);await page.evaluate(()=>window.peak=0);await delay(275)
+      assert.ok(await page.evaluate(()=>window.peak<.0001))
+      await choose('audio');await choose('close')
+      await choose('atlas')
+      for(const i of vr?[4]:[2,3,5,4]){
+        if((await state()).mode==='play')await key('v')
+        await choose('go-'+i)
+        s=await snap(prefix+['','Frostpine','Sunspire','Petalwick','Coalheart','Bluehaven'][i])
+        assert.equal(s.destination,1)
+        assert.equal(s.village,['','Frostpine','Sunspire','Petalwick','Coalheart','Bluehaven'][i])
+        assert.ok(s.people.length>=7)
+      }
+      if(vr){await press('left','x-button');await choose('pause')}
+      else await key('p')
+      await choose('light');await choose('close')
+      await page.waitForFunction(()=>JSON.parse(render_game_to_text()).monsters.length>0)
+      await delay(800)
+      s=await snap(prefix+'colossus')
+      assert.equal(s.monsters[0].kind,6)
+      if(!vr){
+        await page.reload({waitUntil:'networkidle'})
+        s=await state()
+        assert.deepEqual(s.audio.levels,{nature:.25,voices:.5,effects:.75})
+        assert.equal(s.trades,1)
+        assert.equal(s.village,'Coalheart')
+      }
+    }else if(farm){
       await page.click('#world')
       await choose('world-0-1')
       const prefix=vr?'vr':''
@@ -298,6 +375,8 @@ async function check(browser,vr,touch=false,afterDark=false,farm=false) {
 ;(async()=>{
   const browser=await chromium.launch({channel:'chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
   try{
+    if(mode==='villages'||mode==='all')await check(browser,false,false,false,false,true)
+    if(mode==='vrvillages'||mode==='all')await check(browser,true,false,false,false,true)
     if(mode==='farm'||mode==='all')await check(browser,false,false,false,true)
     if(mode==='vrfarm'||mode==='all')await check(browser,true,false,false,true)
     if(mode==='night'||mode==='all')await check(browser,false,false,true)

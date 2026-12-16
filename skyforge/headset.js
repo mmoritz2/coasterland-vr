@@ -59,7 +59,7 @@ export function headset(renderer,rig,scene,app){
   let first=true,turnHeld=false,anchorY=0,lastText='',until=0,msg='',yaw=0
   function readWrist(g){
     const use=hands.find(h=>h.source&&h.left!==g.mineLeft)
-    const action=useLabel(use?.hit?.id)
+    const action=use?.hit?.action||useLabel(use?.hit?.id)
     const note=performance.now()<until?msg:action?(g.mineLeft?'RT  ':'LT  ')+action:
       g.night.active?'Tap a creature to repel it':g.mineLeft?'LT Mine   RT Place   X Bag':'RT Mine   LT Place   X Bag'
     const stock=g.creative?'':isTool(g.hand)&&g.hasGear(g.hand)&&isFinite(g.remaining())?' · '+g.remaining()+' uses':(' × '+(g.pack[g.hand]||0))
@@ -159,7 +159,7 @@ export function headset(renderer,rig,scene,app){
         len=cross?.distance||1.7
       }else{
         h.hit=g.trace(origin,dir)
-        const use=!mine&&useLabel(h.hit?.id)
+        const use=h.hit?.action||!mine&&useLabel(h.hit?.id)
         dot.material.color.setHex(h.hit?.mob?0xff4433:use?0xffec62:h.color)
         point(h.box,mine||isTool(g.hand)||use?h.hit?.p:h.hit?.near)
         len=h.hit?.d||2.8

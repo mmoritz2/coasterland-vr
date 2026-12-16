@@ -4,6 +4,23 @@
 
 Blockvale is an original single-player voxel sandbox. At the title, select the world name to choose one of three landscapes and either **Creative** or **Survival**. Each combination keeps a separate save in this browser. Closing the game keeps your blocks, position, inventory and time of day. Clearing site data removes the saves. A different browser or headset starts fresh.
 
+## Explore and listen
+
+Choose **Villages** before pressing **Enter VR** or **Play** to start at a market. During play, press **X → Villages** on Quest or **V** on desktop. You can also walk between destinations. Millbrook returns you to the starting camp.
+
+| Destination | Landscape | Animals | Local night visitor |
+| --- | --- | --- | --- |
+| Millbrook | River meadows | Cows and sheep | Briarback |
+| Frostpine | Snowy highlands | Yaks and goats | Rimefang |
+| Sunspire | Amber dunes | Camels and goats | Dune scarab |
+| Petalwick | Blossom forest | Foxes and sheep | Lantern wisp |
+| Coalheart | Volcanic ridges | Boars and yaks | Cinder colossus |
+| Bluehaven | Tropical lagoon | Otters and cows | Lantern wisp |
+
+Point at a trader by day and tap either trigger. In Survival, trade two meadow blocks for three apples, or harvest grain from the fields. Tap an animal with grain or an apple in your bag and it will follow you nearby for 40 seconds. Animals stay in their area when you travel. At night the traders leave and monsters appear.
+
+For the best directional cues, use stereo headphones. Listen for calls and approaching footsteps as you turn your head. Surfaces change the sound of footsteps, building and mining. Caves add echoes and submerging your head muffles the world. Go to **X → Menu → Sound settings** on Quest or **Esc → Sound settings** on desktop to adjust effects, creatures and ambience independently. These preferences are saved on this device. Press **M** on desktop for quick mute.
+
 ## Your first build
 
 Look down at the meadow. The orange outline shows which block you can mine. The turquoise outline shows where you'll place a block or which object you can use. Start with a wall, then open the bag and switch **Single block** to **Line** to place up to five blocks at once in the direction you face. An obstacle stops the line. Undo in the bag reverses the whole last edit.
@@ -70,7 +87,8 @@ In another terminal, run the logic and browser tests.
 ```sh
 node skyforge/logic.test.js
 node skyforge/survival.test.js
+node skyforge/villages.test.js
 node skyforge/check.cjs http://127.0.0.1:8386/skyforge/ all
 ```
 
-The browser suite uses fresh storage, Playwright and IWER Quest 2 emulation. You can pass `vr`, `vrnight`, `vrfarm`, `farm`, `night`, `touch` or `desktop` instead of `all` to run one part.
+The browser suite uses fresh storage, Playwright and IWER Quest 2 emulation. You can pass `villages`, `vrvillages`, `vr`, `vrnight`, `vrfarm`, `farm`, `night`, `touch` or `desktop` instead of `all` to run one part.

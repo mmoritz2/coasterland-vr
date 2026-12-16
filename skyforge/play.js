@@ -1,3 +1,5 @@
+import {regions,regionAt,townAt} from './regions.js'
+import {locals,localTarget,interact} from './locals.js'
 import {Night} from './night.js'
 import {chestContents,inventoryIds,tend,useBlock} from './farm.js'
 import {World,solid,names,recipes,H,C,key,index,isTool,uses,plot,equippable,rand} from './land.js'
@@ -32,13 +34,31 @@ export class Run {
     this.wearLeft={};this.night=new Night();this.banished=0;this.nights=0
     this.lastHit=null;this.strength=0;this.work=0
     this.hunger=10;this.chests={};this.plants={};this.age=0
+    this.people=[];this.visited={0:true};this.trades=0
     this.open=()=>{}
     this.batch=false;this.undo=[];this.dirty=false
     this.sinceSave=0;this.cooldown=0
     if(saved)for(const k of this.fields)if(saved[k]!==undefined)this[k]=saved[k]
     this.notify=()=>{};this.change=()=>{};this.fx=()=>{};this.remesh=()=>{}
   }
-  get fields(){return ['pos','yaw','pitch','hp','flight','slotIndex','belt','pack','broken','built','crafted','day','cycle','batch','wearLeft','banished','nights','age','hunger','chests','plants']}
+  get fields(){return ['pos','yaw','pitch','hp','flight','slotIndex','belt','pack','broken','built','crafted','day','cycle','batch','wearLeft','banished','nights','age','hunger','chests','plants','visited','trades']}
+  get region(){return regionAt(this.pos.x,this.pos.z)}
+  get village(){return townAt(this.pos.x,this.pos.z)}
+  travel(i){
+    const t=regions[i]
+    if(!t)return
+    if(!i)this.respawn()
+    else{
+      this.land.make(Math.floor(t.x/C),Math.floor((t.z+9)/C))
+      Object.assign(this.pos,{x:t.x+.5,y:t.y+1,z:t.z+9.5})
+      while(this.blocked(this.pos.x,this.pos.y,this.pos.z)&&this.pos.y<H)this.pos.y++
+      this.pitch=-.13;this.yaw=0;this.vy=0;this.flight=false;this.air=10
+      this.night.reset();this.night.delay=this.night.shield=.6;this.night.serial=0
+    }
+    this.area=null;this.visited[i]=true;this.grounded=false
+    this.strike=null;this.lastHit=null;this.cooldown=0;this.work=0
+    this.mark();this.save()
+  }
   get armor(){return this.pack[62]?2:this.pack[60]?1:0}
   get hand(){return this.belt[this.slotIndex]}
   get daylight(){return Math.min(1,Math.max(0,.65+Math.cos((this.day-120)*Math.PI/240)*1.1))}
@@ -65,7 +85,7 @@ export class Run {
     this.select(i<0?this.slotIndex:i)
   }
   trace(origin,direction){
-    return this.night.target(origin,direction,this.land.trace(origin,direction,7,true))
+    return localTarget(this,origin,direction,this.night.target(origin,direction,this.land.trace(origin,direction,7,true)))
   }
   nearby(id,r=5,origin=this.pos){
     const {x,y,z}=origin
@@ -138,6 +158,7 @@ export class Run {
   }
   act(action,hit,heading=this.yaw){
     if(!hit||this.cooldown>0)return false
+    if(hit.friend)return action==='pick'?false:interact(this,hit)
     if(hit.mob)return action==='pick'?false:this.night.pulse(this,hit.mob)
     if(action==='pick'){this.equip(plot(hit.id)?53:hit.id);return true}
     if((action==='place'||action==='use')&&useBlock(this,hit))return true
@@ -187,7 +208,7 @@ export class Run {
       const old=this.land.at(x,y,z)
       if(y<1||y>=H-1){this.notify(y<1?'Solid bedrock':'Build limit reached');break}
       if(mine&&old!==hit.id&&tool===45)continue
-      if(mine?old!==hit.id:solid(old)||this.occupied(x,y,z)||this.night.mobs.some(m=>
+      if(mine?old!==hit.id:solid(old)||this.occupied(x,y,z)||this.night.mobs.concat(this.people).some(m=>
         Math.abs(x+.5-m.x)<.8&&Math.abs(z+.5-m.z)<.8&&y+1>m.y&&y<m.y+2))break
       const natural=mine&&leaves&&!this.creative&&this.land.edits[key(x,z)]?.[index(x,y,z)]===undefined
       if(!this.land.set(x,y,z,mine?0:id))break
@@ -278,6 +299,7 @@ export class Run {
     this.damageTime=Math.max(0,(this.damageTime||0)-dt)
     this.facing=yaw
     this.night.step(this,dt)
+    locals(this,dt)
     this.sinceSave+=dt
     const speed=(this.flight?7:swim?3.2:4.6)*(sprint&&this.hunger>1?1.65:1)*dt/Math.max(1,Math.hypot(forward,side))
     const c=Math.cos(yaw),s=Math.sin(yaw)

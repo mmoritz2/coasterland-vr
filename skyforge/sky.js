@@ -1,3 +1,4 @@
+import {regionAt,regions} from './regions.js'
 import * as T from '../assets/three.module.min.js'
 
 // Panorama directions are world-space, independent of either eye's position.
@@ -41,10 +42,13 @@ export function atmosphere(scene){
   }))
   dome.renderOrder=1;dome.frustumCulled=false
   scene.add(dome)
+  const regionColor=new T.Color(),skyColor=new T.Color()
   return (p,t,light,vr,under)=>{
     dome.position.copy(p)
     const twilight=4*light*(1-light)
     fog.color.copy(night).lerp(day,light*light).lerp(dusk,.53*twilight)
+    regionColor.lerp(skyColor.setHex(regions[regionAt(p.x,p.z)].sky),.05)
+    fog.color.lerp(regionColor,.52*light*light)
     if(under)fog.color.set(0x16697c)
     skies.horizon.value.copy(fog.color)
     skies.light.value=light

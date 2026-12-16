@@ -44,7 +44,7 @@ export function useBlock(g,hit){
   const {id,p}=hit
   if(id===52){
     g.openChest=p;g.chestPage=0
-    g.fx('chest');g.open('chest')
+    g.fx('chest',p);g.open('chest')
   }else if(id===32||id===33){
     g.recipeTab=id===32?2:1;g.open('craft')
     if(id===33)g.notify('Smelt in Workshop or bake bread and pie in Farm')
