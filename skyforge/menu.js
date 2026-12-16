@@ -117,7 +117,7 @@ export function drawPanel(g,page,hover,vr,message,sound,mix){
     button('triggers',g.mineLeft?'Mine left  •  Place right':'Mine right  •  Place left',454,30,406,60,true,24)
     for(const [i,label] of ['Action','Quest controllers','Desktop'].entries())text(label,[54,332,666][i],137,24,gold)
     const rows=[
-      ['Move / turn','Left / right stick','WASD / mouse'],
+      ['Move / turn','Left / right stick','WASD / mouse or drag'],
       ['Mine / place or use',g.mineLeft?'Left / right trigger':'Right / left trigger','Left / right click'],
       ['Next / previous','Right / left grip','Wheel or 1–8'],
       ['Jump / swim up','A','Space'],

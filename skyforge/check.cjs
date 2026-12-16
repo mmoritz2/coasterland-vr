@@ -6,9 +6,10 @@ const mode = process.argv[3] || 'all'
 const out = 'output/skyforge/'
 fs.mkdirSync(out,{recursive:true})
 
-async function check(browser,vr,touch=false,afterDark=false,farm=false,tour=false) {
+async function check(browser,vr,touch=false,afterDark=false,farm=false,tour=false,mouseMode='') {
   const page=await browser.newPage({viewport:touch?{width:390,height:840}:{width:1080,height:640},hasTouch:touch})
   const errors=[]
+  if(mouseMode==='free')await page.addInitScript(()=>{Element.prototype.requestPointerLock=undefined})
   page.on('pageerror',e=>{errors.push(String(e));console.error(e)})
   page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log(m.text().slice(0,200));if(m.type()==='error')errors.push(m.text())})
   page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
@@ -72,7 +73,42 @@ async function check(browser,vr,touch=false,afterDark=false,farm=false,tour=fals
     }
   })
   try{
-    if(tour){
+    if(mouseMode){
+      await page.click('#play')
+      await page.waitForFunction(()=>JSON.parse(render_game_to_text()).target?.id===1)
+      const locked=await page.evaluate(()=>document.pointerLockElement===document.querySelector('#game'))
+      assert.equal(locked,mouseMode==='locked')
+      const before=await state()
+      const pos=[340,300]
+      // Keep the first move outside the gesture to establish the mouse position.
+      await page.mouse.move(...pos)
+      const start=await state()
+      await page.mouse.down()
+      await page.evaluate(()=>advanceTime(800))
+      assert.equal((await state()).mined,0)
+      await page.mouse.move(pos[0]+148,pos[1]+56,{steps:6})
+      const turned=await snap('drag-'+mouseMode)
+      assert.ok(Math.abs(turned.player.yaw-start.player.yaw)>.1)
+      assert.ok(Math.abs(turned.player.pitch-start.player.pitch)>.05)
+      assert.equal(turned.mined,0)
+      await page.mouse.move(...pos)
+      await page.mouse.up()
+      await page.evaluate(()=>advanceTime(500))
+      assert.equal((await state()).mined,0)
+      await page.mouse.down()
+      await page.mouse.move(pos[0]+52,pos[1])
+      await page.mouse.up()
+      assert.equal((await state()).mined,0)
+      await page.mouse.down()
+      await key('p')
+      await page.mouse.up()
+      assert.equal((await state()).mode,'pause')
+      await choose('close')
+      await key('h')
+      assert.equal((await state()).mined,before.mined)
+      await click()
+      assert.equal((await snap('click-'+mouseMode)).mined,1)
+    }else if(tour){
       const prefix=vr?'xr-':''
       await page.click('#villages')
       await snap(prefix+'atlas')
@@ -375,6 +411,8 @@ async function check(browser,vr,touch=false,afterDark=false,farm=false,tour=fals
 ;(async()=>{
   const browser=await chromium.launch({channel:'chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
   try{
+    if(mode==='drag'||mode==='all')for(const mouse of ['locked','free'])
+      await check(browser,false,false,false,false,false,mouse)
     if(mode==='villages'||mode==='all')await check(browser,false,false,false,false,true)
     if(mode==='vrvillages'||mode==='all')await check(browser,true,false,false,false,true)
     if(mode==='farm'||mode==='all')await check(browser,false,false,false,true)

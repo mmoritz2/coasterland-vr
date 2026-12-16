@@ -41,7 +41,7 @@ At a workbench, turn four copper ingots into a vest. Explore below height 15 wit
 
 Select **Survival** from the world picker. Leave the day cycle on to watch the valley change through dusk and dawn. **Start at night** on the title screen skips straight to the first encounter. Creative also has night visitors and gives you unlimited tools, free recipes and immunity to damage.
 
-1. **Make your first pick.** Hold Mine on a cedar trunk. Open **Craft → Basics** and make boards, then **Workshop → Handle**, then **Tools → Wood pick**. Crafting puts your new equipment in the selected slot. Re-equip items in **Gear**.
+1. **Make your first pick.** Hold Mine on a cedar trunk or click it repeatedly on desktop. Open **Craft → Basics** and make boards, then **Workshop → Handle**, then **Tools → Wood pick**. Crafting puts your new equipment in the selected slot. Re-equip items in **Gear**.
 2. **Set up camp.** Spend four more boards on a workbench and place it. Stand within five blocks of the bench for advanced tools. A kiln turns cedar into charcoal, then smelts copper with charcoal to make ingots. Read the ingredient counts beneath each of the 40 recipes.
 3. **Gather supplies.** The wood pick breaks granite quickly. Stone picks also break ore in one tap. The copper pick cuts a row of up to three matching rock blocks. The axe cuts up a trunk, the spade digs a row of soil and shears trim clusters of leaves. Watch the remaining uses in Gear. A held lantern lights nearby surfaces without wearing out.
 4. **Build shelter.** A hearth made from one cedar and two granite keeps creatures away within four blocks. Place a roof over solid walls to keep out flying creatures. Make a bedroll at a workbench from two thatch and two boards, place it and choose **Gear → Sleep at bedroll** nearby to heal and wake at sunrise. Use balm in Gear to heal while exploring.
@@ -51,8 +51,8 @@ Select **Survival** from the world picker. Leave the day cycle on to watch the v
 
 | Action | Quest | Desktop |
 | --- | --- | --- |
-| Walk and turn | Left stick and right stick snap turn | WASD and mouse, or arrows to look |
-| Mine | Right trigger | Left click |
+| Walk and turn | Left stick and right stick snap turn | WASD and mouse, left drag, or arrows to look |
+| Mine | Right trigger | Left click once per hit. Dragging only turns the camera. |
 | Place or use | Left trigger | Right click |
 | Food and storage supplies | X → Food | R |
 | Cycle blocks | Grips | Wheel or 1–8 |
@@ -91,4 +91,4 @@ node skyforge/villages.test.js
 node skyforge/check.cjs http://127.0.0.1:8386/skyforge/ all
 ```
 
-The browser suite uses fresh storage, Playwright and IWER Quest 2 emulation. You can pass `villages`, `vrvillages`, `vr`, `vrnight`, `vrfarm`, `farm`, `night`, `touch` or `desktop` instead of `all` to run one part.
+The browser suite uses fresh storage, Playwright and IWER Quest 2 emulation. You can pass `drag`, `villages`, `vrvillages`, `vr`, `vrnight`, `vrfarm`, `farm`, `night`, `touch` or `desktop` instead of `all` to run one part.

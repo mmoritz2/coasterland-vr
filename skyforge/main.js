@@ -39,7 +39,7 @@ const mix=fx.stats().levels
 Object.assign(mix,prefs.mix)
 fx.mix(mix)
 let g,land,playing=false,inVR=false,menu='',over='',t=0,noticeTime=0,tipTime=0,walking=false
-let holdDelay=0,startNight=false
+let holdDelay=0,startNight=false,mousePress=null
 let menuNote='',destination=null
 let sound=prefs.sound??true,held='',hit=null,drag=null,stick=null,lastTime=0
 const keys=new Set(),coarse=matchMedia('(pointer:coarse)').matches
@@ -115,7 +115,7 @@ function lock(){
   try{game.requestPointerLock?.()?.catch(()=>{})}catch{}
 }
 function resetInput(){
-  keys.clear();held='';drag=null;stick=null;walking=false
+  keys.clear();held='';drag=null;mousePress=null;stick=null;walking=false
   $('#joystick b').style.transform=''
 }
 function note(s){
@@ -157,7 +157,7 @@ function refresh(){
     const count=g.remaining()
     $('#label').textContent=names[g.hand]+(isTool(g.hand)?!g.hasGear(g.hand)?' • worn out':isFinite(count)?' • '+count+' uses':'':g.batch?'  ×5':'')
     $('#down').hidden=!(g.flight||g.water)
-    $('#tips').textContent='Click  Mine  •  Right click  Place / Use  •  E  Bag  •  R  Food  •  C  Craft  •  '+(g.creative?'G  Fly':'Space  Jump')+'  •  V  Villages  •  Esc  Menu'
+    $('#tips').textContent='Drag  Look  •  Click  Mine  •  Right click  Place / Use  •  E  Bag  •  R  Food  •  C  Craft  •  '+(g.creative?'G  Fly':'Space  Jump')+'  •  V  Villages  •  Esc  Menu'
   }
   if(menu)repaint()
 }
@@ -360,6 +360,10 @@ game.onpointerdown=e=>{
   if(!active()||inVR)return
   if(e.pointerType==='touch'){
     drag={id:e.pointerId,x:e.clientX,y:e.clientY};game.setPointerCapture(e.pointerId)
+  }else if(e.pointerType==='mouse'&&e.button===0){
+    // Wait for release so even a long press can become a drag without mining.
+    mousePress={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,turning:false}
+    if(document.pointerLockElement!==game)game.setPointerCapture(e.pointerId)
   }else{
     const action=['mine','pick','place'][e.button]
     if(action){
@@ -377,7 +381,18 @@ addEventListener('pointermove',e=>{
   if(drag?.id===e.pointerId){
     look((e.clientX-drag.x)*.005,(e.clientY-drag.y)*.005)
     drag.x=e.clientX;drag.y=e.clientY
-  }else if(e.pointerType==='mouse'&&(document.pointerLockElement===game||e.buttons===1))look(e.movementX*.0022,e.movementY*.0022)
+  }else if(mousePress?.id===e.pointerId){
+    const m=mousePress,locked=document.pointerLockElement===game
+    m.dx+=locked?e.movementX:e.clientX-m.x
+    m.dy+=locked?e.movementY:e.clientY-m.y
+    m.x=e.clientX;m.y=e.clientY
+    // Ignore slight click jitter. Turning stays latched even after dragging back.
+    if(m.turning||Math.hypot(m.dx,m.dy)>=4){
+      m.turning=true
+      look(m.dx*.0022,m.dy*.0022)
+      m.dx=m.dy=0
+    }
+  }else if(e.pointerType==='mouse'&&document.pointerLockElement===game)look(e.movementX*.0022,e.movementY*.0022)
   if(e.pointerId===stick?.id){
     const dx=e.clientX-stick.x,dy=e.clientY-stick.y,l=Math.max(36,Math.hypot(dx,dy))
     stick.side=dx/l;stick.forward=-dy/l
@@ -386,6 +401,15 @@ addEventListener('pointermove',e=>{
 })
 function release(e){
   if(e.pointerType==='mouse')held=''
+  if(mousePress?.id===e.pointerId){
+    const click=!mousePress.turning&&e.type==='pointerup'&&e.button===0
+    mousePress=null
+    if(click&&active()&&!inVR){
+      desktopPose()
+      g.act('mine',hit)
+      lock()
+    }
+  }
   if(drag?.id===e.pointerId)drag=null
   if(stick?.id===e.pointerId){stick=null;$('#joystick b').style.transform=''}
 }
