@@ -8,6 +8,14 @@
 
 Coasterland is a browser-based 3D park with sixteen roller coasters, ten park rides, four carnival games and free exploration. The selector uses illustrated promotional art. The ride itself runs in real time in Three.js, with a photographic alpine panorama, animated water, location recordings, synthesized mechanical sounds and track banking calculated from each route.
 
+## Stormbreaker
+
+On [Dreadfall](https://mmoritz2.github.io/coasterland-vr/?ride=dreadfall), [Rift](https://mmoritz2.github.io/coasterland-vr/?ride=rift) and [Howl](https://mmoritz2.github.io/coasterland-vr/?ride=howl), a glowing ring and a countdown warn you that the sea serpent is closing in. Hold the controllers near each other in front of your chest for a moment. Leave a gap between them. Either trigger also raises the shield. On screen, tap either side or press **D** or **K**. The shield stays up for that attack.
+
+An early block earns 250 points. Wait for the chime and the gold ring in the final 0.85 seconds to earn 600. Each consecutive block adds another 100 points. Block all six attacks on Dreadfall or all three on Rift or Howl and finish the ride to unlock its **Stormbreaker** star and gold dashboard trim. Each ride saves its record separately in this browser.
+
+You can also just ride. Missed blocks break your streak and the train keeps moving. With Fright Night off, the serpent becomes a glowing orb. Your score and unlocks work the same way.
+
 ## Dreadfall
 
 [Ride Dreadfall](https://mmoritz2.github.io/coasterland-vr/?ride=dreadfall) with **Fright Night** on for the full encounter. The brakes slip once before the real release. Pull either trigger when the seat says **Trigger to dive**. The train plunges 4,000 m through three cloud layers, runs through a tunnel and comes out 16 m above the sea. Look for the brake fins between the rails. You'll be back.

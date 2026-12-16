@@ -1,4 +1,5 @@
 import { stormTrim } from './cabins.js'
+import { seaSpray } from './sea-spray.js'
 import { brakeHouse, squall, structure, vapour } from './squall.js'
 import * as T from './assets/three.module.min.js'
 import {
@@ -352,6 +353,7 @@ export function stormWorld(root, card, tracks) {
   const { key } = card
   const sea = ocean(root, key)
   const weather = squall(root, card)
+  const spray = seaSpray(root, key, tracks)
   const brake = key === 'dreadfall' || key === 'rift' ? brakeHouse(root, tracks[0], card) : null
   const lines = tracks.map((track, i) => linework(root, track, key === 'howl' || i ? 1 : -1, key === 'howl'))
   const plants = tracks.map((track, i) => structure(root, track, card, i === 0))
@@ -366,6 +368,7 @@ export function stormWorld(root, card, tracks) {
       pose.d > track.valley - 975 &&
       pose.d < track.valley - 405
     weather(pose.p, t, comfort, covered || (key === 'blackout' && t < 7))
+    spray(pose.p, t, comfort)
     brake?.(pose.d, t)
     lines.forEach((draw) => draw(pose.d))
     plants.forEach((draw) => draw(pose.p, t))

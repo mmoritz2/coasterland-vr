@@ -1,6 +1,6 @@
 import * as T from './assets/three.module.min.js'
 import { V, group, mesh, oval, rod, photo, weld, tau } from './models.js'
-import { lit } from './storm-world.js?v=dread'
+import { lit } from './storm-world.js?v=surge'
 
 const black = lit(0x090314),
   mouth = lit(0x4a0d1d),

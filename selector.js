@@ -1,4 +1,5 @@
 import { stormCards } from './storm-motion.js?v=dread'
+import { shieldRecord, strikes } from './storm-shield.js'
 import { record } from './midway.js?v=skyfire'
 const $ = (id) => document.getElementById(id)
 const paths = {
@@ -156,13 +157,18 @@ export function setupSelector(list, start, vr, light, passport) {
     $('passportButton').title = 'Park passport · ' + passport.count() + ' stamps'
     $('fright').hidden = a.kind === 'rhythm'
     const show = $('skyfire').checked && !a.rhythm && !a.flight && a.kind !== 'game'
-    $('vrQuick').textContent =
-      a.key === 'dreadfall'
-        ? 'Trigger to dive or escape · Grip for menu'
-        : show
-          ? 'Raise both hands for fireworks · Grip for menu'
-          : 'Grip for menu · Hold A or X for slow motion'
+    $('vrQuick').textContent = show
+      ? 'Raise both hands for fireworks · Grip for menu'
+      : 'Grip for menu · Hold A or X for slow motion'
     $('brief').textContent = i === 0 && show ? 'Race through the sparks and dive into the pines.' : story[i]
+    const bestShield = shieldRecord(a.key)
+    const unlocked = !!strikes[a.key] && bestShield === strikes[a.key].length
+    if (strikes[a.key]) {
+      const total = strikes[a.key].length
+      $('vrQuick').textContent = unlocked
+        ? '★ Stormbreaker · Gold trim unlocked'
+        : 'Trigger to shield · Gold ring for bonus · Best ' + bestShield + '/' + total
+    }
     $('embers').hidden = a.kind === 'flight' || a.kind === 'rhythm'
     $('name').textContent = a.name
     $('name').classList.toggle('wide', a.name.length > 7)
@@ -192,7 +198,13 @@ export function setupSelector(list, start, vr, light, passport) {
       '<em>' +
       level +
       '</em><i></i>' +
-      (index === 3 ? (record(a.id) >= a.goal ? '★ ' + a.prize + ' won' : 'Win a ' + a.prize) : type)
+      (unlocked
+        ? '<span class="winner">★ Stormbreaker</span>'
+        : index === 3
+          ? record(a.id) >= a.goal
+            ? '★ ' + a.prize + ' won'
+            : 'Win a ' + a.prize
+          : type)
     const race = r?.race?.state()
     $('stats').innerHTML =
       a.kind === 'storm'
@@ -284,6 +296,8 @@ export function setupSelector(list, start, vr, light, passport) {
       const active = ids[j] === i
       card.classList.toggle('selected', active)
       card.classList.toggle('earned', passport.earned.has(ids[j]))
+      const key = list[ids[j]].key
+      card.classList.toggle('breaker', !!strikes[key] && shieldRecord(key) === strikes[key].length)
       card.title = list[ids[j]].name + (passport.earned.has(ids[j]) ? '  ·  Stamped' : '')
       card.setAttribute('aria-pressed', active)
       if (active && index !== 2) {

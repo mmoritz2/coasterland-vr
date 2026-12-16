@@ -1405,6 +1405,22 @@ p {
 #stormInfo {
   font-size: 15px;
 }
+#stormHud.gold button,
+#stormHud.gold #stormInfo {
+  background: #ffc343;
+  border-color: #fff0ab;
+  color: #211406;
+  box-shadow: 0 0 24px #ffac2866;
+}
+#category .winner {
+  color: #ffd360;
+}
+.card.terror.breaker:after {
+  content: '★';
+  color: #362302;
+  background: #ffd360;
+  box-shadow: 0 0 12px #ffba48a6;
+}
 .card.terror:after {
   content: '!';
   position: absolute;

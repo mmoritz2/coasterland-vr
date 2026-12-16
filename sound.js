@@ -197,6 +197,44 @@ export function createSound() {
   function fx(event, pan = 0, strength = 1) {
     const k = 0.94 + Math.random() * 0.12
     switch (event) {
+      case 'stalk':
+        for (const [i, f] of [63, 101, 137, 211, 286].entries()) {
+          tone(f, 0.043, 1.18, pan, 0.07 * i, f * 1.79)
+          tone(f * 1.5, 0.032, 1.28, -pan * 0.3, 0.39 + 0.047 * i, f * 0.52)
+        }
+        hiss(446, 1.38, 0.21, 1.6, pan)
+        hiss(1730, 2.7, 0.093, 0.82, pan * 0.28, 0.42)
+        break
+      case 'shieldUp':
+        for (const s of [-1, 1]) {
+          tone(188 + 3 * s, 0.055, 0.64, s, 0, 954)
+          hiss(1575, 1.1, 0.18, 0.44, s)
+          tone(142 + s * 0.6, 0.029, 2.55, s, 0.04, 149)
+        }
+        break
+      case 'parryCue':
+        tone(1175, 0.052, 0.35)
+        tone(1568, 0.038, 0.37, 0, 0.082)
+        break
+      case 'reflect':
+      case 'shieldHit':
+        for (const s of [-1, 1]) {
+          tone(139 + s * 5, 0.098, 0.89, s, 0, 32)
+          hiss(194, 1, 0.46, 0.76, s)
+          hiss(3020, 0.43, 0.19, 0.42, s, 0.039)
+        }
+        if (event === 'reflect')
+          for (const [i, f] of [587, 880, 1175, 1568].entries())
+            tone(f, 0.059, 1.41, pan * (i % 2 ? 1 : -1), 0.06 + i * 0.071)
+        break
+      case 'bite':
+        fx('snap')
+        for (const f of [57, 66, 121, 183, 288]) {
+          tone(f * 2.29, 0.052, 0.78, pan, 0, f * 0.55)
+          tone(f * 0.95, 0.025, 0.84, -pan, 0.093, f * 0.61)
+        }
+        hiss(331, 1.45, 0.44, 0.91, -pan)
+        break
       case 'snap':
         for (const s of [-1, 1]) {
           const delay = s < 0 ? 0 : 0.042

@@ -1,8 +1,10 @@
 import * as T from './assets/three.module.min.js'
-import { V, group, mesh, box, label, iron } from './models.js'
+import { V, group, mesh, box, label, iron, chrome, rod, weld } from './models.js'
 import { stormTrack, stormPose } from './storm-motion.js?v=dread'
-import { stormWorld, car, lit } from './storm-world.js?v=dread'
-import { haunting } from './storm-haunt.js?v=dread'
+import { stormWorld, car, lit } from './storm-world.js?v=surge'
+import { haunting } from './storm-haunt.js?v=surge'
+import { stormShield, impact } from './storm-shield.js'
+import { shieldEffects } from './shield-effects.js'
 
 const island = 17200
 const waves = {
@@ -82,20 +84,36 @@ const handName = (s) => (s < 0 ? 'left' : 'right')
 function display(seat, card) {
   const panel = group(seat, 0, -0.306, -1.064)
   panel.rotation.x = -0.286
-  box(panel, iron, 0, 0, 0, 0.696, 0.224, 0.043)
+  const hardware = group(panel)
+  box(hardware, iron, 0, 0, 0, 0.714, 0.242, 0.043)
   const ink = lit(card.tint)
-  for (const s of [-1, 1]) box(panel, ink, s * 0.334, 0, 0.017, 0.014, 0.212, 0.022)
+  for (const s of [-1, 1]) {
+    box(hardware, ink, s * 0.341, 0, 0.017, 0.012, 0.154, 0.022)
+    box(hardware, ink, 0, 0.115 * s, 0.022, 0.632, 0.006, 0.005)
+    rod(hardware, chrome, [s * 0.316, -0.108, 0], [s * 0.425, -0.23, 0.29], 0.019)
+    for (const k of [-1, 1])
+      rod(hardware, chrome, [s * 0.34, k * 0.096, 0.021], [s * 0.34, k * 0.096, 0.029], 0.01, 0.012, 6)
+  }
+  weld(hardware)
   const screen = label(896, 282, () => {})
   mesh(panel, new T.PlaneGeometry(0.644, 0.203), screen, 0, 0, 0.025)
   let last = ''
   return (r, xr) => {
+    const guard = r.shield
+    const clash = guard?.active && guard.remaining > 0
+    const badge = guard?.unlocked
+    const warm = guard?.gold || (!clash && badge)
+    const accent = warm ? '#ffd259' : clash && !guard.armed ? '#ff7548' : r.locked ? '#61ffd3' : '#6ceaff'
+    ink.color.setHex(warm ? 0xffbb21 : clash ? (guard.armed ? 0x23eaff : 0xff5324) : card.tint)
     const head = r.done
       ? r.medal + '   /   ' + r.score + ' pts'
-      : r.stage.toUpperCase() + '    /    ' + r.hits + ' of ' + r.total
+      : clash
+        ? 'SHIELD   ' + guard.number + ' / ' + guard.total + '      ' + guard.remaining.toFixed(1) + ' s'
+        : r.stage.toUpperCase() + '    /    ' + r.hits + ' of ' + r.total
     const bottom = r.done
       ? 'BEST  ' + r.best + '   •   ' + (xr ? 'TRIGGER' : 'TAP') + ' TO REPLAY'
       : r.kmh + ' km/h     •     ' + r.altitude + ' m     •     ' + r.score + ' pts'
-    const key = head + r.prompt + bottom + r.locked
+    const key = head + r.prompt + bottom + r.locked + accent
     if (key === last) return
     last = key
     screen.write((g, w, h) => {
@@ -106,13 +124,22 @@ function display(seat, card) {
         g.textBaseline = 'middle'
         g.fillText(str, w / 2, y, w - 38)
       }
-      g.fillStyle = '#0a0e1b'
+      g.fillStyle = '#04101a'
       g.fillRect(0, 0, w, h)
-      g.fillStyle = r.locked ? '#165145' : '#43222d'
-      g.fillRect(0, 0, w, 73)
-      print(head, 38, 46, '#ffdfac')
-      print(r.prompt, 139, 62, r.locked ? '#73ffd9' : '#fff')
-      print(bottom, 239, 45, '#85dcff')
+      const fill = g.createLinearGradient(0, 0, w, 0)
+      fill.addColorStop(0, '#061323')
+      fill.addColorStop(0.5, warm ? '#574018' : clash && !guard.armed ? '#85271b' : '#173e53')
+      fill.addColorStop(1, '#061323')
+      g.fillStyle = fill
+      g.fillRect(0, 0, w, 69)
+      print(head, 36, 46, accent)
+      print(r.prompt, 130, 60, r.locked || (clash && guard.armed) ? accent : '#fff')
+      const f = clash ? guard.remaining / impact : r.done ? 1 : r.time / r.duration
+      for (let j = 0; j < 40; j++) {
+        g.fillStyle = j < 40 * f ? accent : '#1f3242'
+        g.fillRect(9 + j * 22, 183, 18, 11)
+      }
+      print(bottom, 237, 43, '#bdddeb')
     })
   }
 }
@@ -143,6 +170,13 @@ export function createStorm(scene, card, fx, pulse) {
     panel = display(seat, card)
   const storage = 'coasterland.storm.' + key
   const events = waves[key]
+  const shield =
+    card.rail &&
+    stormShield(key, fx, pulse, (bonus, message) => {
+      score += bonus
+      say(message, 0.91)
+    })
+  const drawShield = card.rail && shieldEffects(seat, howl)
   let best = 0
   try {
     best = Number(localStorage.getItem(storage)) || 0
@@ -173,6 +207,7 @@ export function createStorm(scene, card, fx, pulse) {
   const path = () => tracks[control.route === 1 ? 1 : 0]
   const at = (t, comfort) => stormPose(key, path(), T.MathUtils.clamp(t, 0, length), control, comfort)
   function reset() {
+    if (shield) shield.reset()
     time = score = hits = misses = speed = top = peak = until = raised = renderAt = 0
     lowest = Infinity
     stepNo = -1
@@ -212,6 +247,7 @@ export function createStorm(scene, card, fx, pulse) {
   }
   function choice() {
     if (done) return 'retry'
+    if (shield && shield.ready()) return 'shield'
     if (dread && time >= 8.3 && time < 12) return 'dive'
     if (dread && time >= 109 && time < 115) return 'escape'
     if (rift && time >= 7 && time < 12) return 'fork'
@@ -225,6 +261,11 @@ export function createStorm(scene, card, fx, pulse) {
     const action = choice()
     if (action === 'retry') {
       reset()
+      return
+    }
+    if (action === 'shield') {
+      shield.brace()
+      renderAt = 0
       return
     }
     if (action === 'ward') {
@@ -339,6 +380,7 @@ export function createStorm(scene, card, fx, pulse) {
       }
     }
     updateTarget(dt, hands, camera, pivot)
+    if (shield) shield.step(time, dt, xr ? hands : null, camera, haunted, comfort)
     pose = at(time, comfort)
     speed = at(time + 0.016, comfort).p.distanceTo(at(time - 0.016, comfort).p) / 0.032
     top = Math.max(top, pose.p.y)
@@ -346,6 +388,7 @@ export function createStorm(scene, card, fx, pulse) {
     peak = Math.max(peak, speed)
     if (time >= length) {
       done = true
+      if (shield) shield.finish()
       speed = 0
       medal =
         hits === events.length
@@ -366,8 +409,18 @@ export function createStorm(scene, card, fx, pulse) {
   function state() {
     const action = choice()
     const locked = !!target?.locked
+    const guard = shield ? shield.state() : undefined
     let prompt = card.name.toUpperCase() + '   /   ' + stage
-    if (done) prompt = hits + ' of ' + events.length + '    •    ' + Math.round(peak * 3.6) + ' km/h'
+    if (done)
+      prompt = guard
+        ? (guard.blocks === guard.total ? '★ STORMBREAKER' : 'Shields ' + guard.blocks + '/' + guard.total) +
+          '   •   ' +
+          Math.round(peak * 3.6) +
+          ' km/h'
+        : hits + ' of ' + events.length + '    •    ' + Math.round(peak * 3.6) + ' km/h'
+    else if (action === 'shield')
+      prompt = guard.gold ? 'SHIELD NOW!' : xr ? 'Hands close or trigger' : 'Tap to shield'
+    else if (guard?.armed && guard.remaining > 0) prompt = guard.gold ? 'GOLD SHIELD' : 'Shield up'
     else if (action === 'dive') prompt = (xr ? 'Trigger' : 'Tap') + ' to dive   ' + Math.ceil(12 - time)
     else if (action === 'escape')
       prompt = (xr ? 'Trigger' : 'Tap') + ' to escape   +' + Math.round(100 + (time - 109) * 100)
@@ -388,6 +441,11 @@ export function createStorm(scene, card, fx, pulse) {
     else if (rift && control.route) prompt = control.route < 0 ? 'Furnace tunnel' : 'Death roll'
     else if (tower && time < 17) prompt = 'Cable tension rising'
     else if (key === 'kraken') prompt = 'Boosts   ' + control.swing.filter(Boolean).length + ' / 6'
+    else if (guard)
+      prompt =
+        guard.streak > 1
+          ? 'Streak ×' + guard.streak + '    •    ' + guard.blocks + '/' + guard.total
+          : 'Shields  ' + guard.blocks + ' / ' + guard.total
     else prompt = 'Best   ' + best + ' pts'
     return {
       time: +time.toFixed(3),
@@ -395,6 +453,7 @@ export function createStorm(scene, card, fx, pulse) {
       done,
       stage,
       action,
+      shield: guard,
       prompt,
       route: control.route,
       charge: control.charge,
@@ -418,7 +477,7 @@ export function createStorm(scene, card, fx, pulse) {
       medal,
     }
   }
-  function place(rig, comfort, haunted, inXR) {
+  function place(rig, comfort, haunted, inXR, hands, pivot) {
     xr = inXR
     seat.position.copy(pose.p)
     seat.quaternion.copy(pose.q)
@@ -427,6 +486,7 @@ export function createStorm(scene, card, fx, pulse) {
     rig.quaternion.copy(pose.q)
     world(pose, time, comfort, speed)
     haunt(time, target, haunted, comfort, xr, control.escape)
+    if (shield) shield.render(drawShield, haunted, comfort, inXR ? hands : null, pivot)
     if (time >= renderAt || done) {
       panel(state(), xr)
       renderAt = time + 0.067

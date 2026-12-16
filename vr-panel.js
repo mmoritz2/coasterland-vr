@@ -1,6 +1,7 @@
 import * as T from './assets/three.module.min.js'
 import { label } from './models.js'
-import { coasterOrder, parkOrder } from './selector.js?v=dread'
+import { coasterOrder, parkOrder } from './selector.js?v=surge'
+import { shieldRecord, strikes } from './storm-shield.js'
 
 const W = 1560,
   H = 1050,
@@ -213,21 +214,34 @@ export function createPanel(parent, camera, list, status) {
             w - 55,
             true,
           )
-          const caption = a.ref?.race
-            ? 'TRIGGER ON GOLD'
-            : a.ref?.backwards
-              ? a.sub + '  /  Reverse'
-              : a.ref?.zeroG
-                ? a.sub + '  /  Zero G'
-                : a.ref
-                  ? a.sub + '   /   ' + a.ref.maxH + ' m'
-                  : a.sub
+          const caption =
+            strikes[a.key] && shieldRecord(a.key) === strikes[a.key].length
+              ? '★ STORMBREAKER'
+              : a.ref?.race
+                ? 'TRIGGER ON GOLD'
+                : a.ref?.backwards
+                  ? a.sub + '  /  Reverse'
+                  : a.ref?.zeroG
+                    ? a.sub + '  /  Zero G'
+                    : a.ref
+                      ? a.sub + '   /   ' + a.ref.maxH + ' m'
+                      : a.sub
           text(caption, x + 25, y + h - (compact ? 32 : 38), 32, '#d5e6fb', 'left', w - 51)
         })
         if (cur.storm && (tab === 0 || tab === 1)) {
           button('pace', 40, 922, 436, 92, '#143e45', mint)
           text('Speed   •   ' + s.pace + '%', 258, 967, 36, mint, 'center')
-          text('Aim or look + trigger    •    Or raise the matching hand', 997, 967, 33, chalk, 'center', 993)
+          text(
+            cur.rail
+              ? 'Shield • Hands close at chest or pull trigger on gold'
+              : 'Aim or look + trigger    •    Or raise the matching hand',
+            997,
+            967,
+            33,
+            chalk,
+            'center',
+            993,
+          )
         } else if (tab === 0 && cur.rhythm) {
           button('level', 40, 922, 695, 92, '#22315b', mint)
           text('Restart in ' + (cur.rhythm.expert ? 'Arcade' : 'Expert'), 387, 967, 38, chalk, 'center')

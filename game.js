@@ -3,7 +3,7 @@ import { cabin, runway, glove } from './cabins.js'
 import { railEquipment } from './machinery.js'
 import { skyfire } from './skyfire.js'
 import { stormCards } from './storm-motion.js?v=dread'
-import { createStorm } from './storm.js?v=dread'
+import { createStorm } from './storm.js?v=surge'
 import { createPulse } from './pulse.js'
 import { createFlight } from './slipstream.js'
 import { buildDistrict, shops } from './district.js?v=skyfire'
@@ -15,19 +15,19 @@ import { buildEclipse, swingLaunch } from './eclipse.js'
 import { parkPassport } from './passport.js?v=skyfire'
 import { infernoTrack, raceController, buildCaldera, racingShell } from './inferno.js'
 import { buildStratos } from './stratos.js'
-import { createPanel, seats } from './vr-panel.js?v=dread'
+import { createPanel, seats } from './vr-panel.js?v=surge'
 import { createOnboard, handset } from './vr-ride.js?v=skyfire'
 import { wingSeat, wingOffset } from './vr-wing.js'
 import { createRush } from './vr-rush.js?v=storm'
 import { paving, promenade } from './promenade.js'
 import { games } from './booths.js'
 import { buildMidway } from './midway.js?v=skyfire'
-import { createSound } from './sound.js?v=dread'
+import { createSound } from './sound.js?v=surge'
 import { buildRides } from './attractions.js'
 import * as THREE from './assets/three.module.min.js'
 import { alpineValley, batch } from './landscape.js?v=skyfire'
 import { newTracks } from './rides.js'
-import { setupSelector, icon } from './selector.js?v=dread'
+import { setupSelector, icon } from './selector.js?v=surge'
 const $ = (id) => document.getElementById(id)
 const G = 9.81
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
@@ -1754,7 +1754,7 @@ function placeRig(dt) {
     rig.position.copy(tmpP)
     rig.quaternion.copy(tmpQ)
   } else if (a.storm) {
-    a.storm.place(rig, comfort, haunted, inXR)
+    a.storm.place(rig, comfort, haunted, inXR, hands, lookPivot)
     hudSpeed = a.storm.speed
   } else if (a.rhythm) {
     rhythm.pose(rig, inXR, comfort, riderCam.aspect)
@@ -2295,13 +2295,14 @@ function updateHUD() {
   if (a.storm) {
     trackBar.hidden = true
     const r = a.storm.state()
+    $('stormHud').classList.toggle('gold', Boolean(!paused && r.shield?.gold))
     $('stormInfo').textContent = paused
       ? 'Paused'
       : r.done
         ? r.medal + '   •   ' + r.score + ' pts   •   Tap to replay'
         : r.prompt
-    $('port').textContent = r.action === 'fork' ? '←  Tunnel' : '←   L'
-    $('starboard').textContent = r.action === 'fork' ? 'Roll  →' : 'R   →'
+    $('port').textContent = r.action === 'shield' ? 'Shield' : r.action === 'fork' ? '←  Tunnel' : '←   L'
+    $('starboard').textContent = r.action === 'shield' ? 'Shield' : r.action === 'fork' ? 'Roll  →' : 'R   →'
     return
   }
   if (a.rhythm) {
@@ -2461,7 +2462,12 @@ function tick(step) {
     for (const h of hands) {
       const side = h.side === 'left' ? -1 : 1
       const hint = cue.action === 'charge' ? cue.next : cue.target
-      h.led.color.setHex(cue.locked ? 0x49ffad : hint === side ? 0xffc323 : side === 1 ? 0x5aeaff : 0xff5634)
+      if (cue.shield?.active)
+        h.led.color.setHex(cue.shield.gold ? 0xffc22f : cue.shield.armed ? 0x52fbff : 0xff5430)
+      else
+        h.led.color.setHex(
+          cue.locked ? 0x49ffad : hint === side ? 0xffc323 : side === 1 ? 0x5aeaff : 0xff5634,
+        )
     }
   }
   if (a.rhythm && inXR && !menu.open)
