@@ -16,7 +16,9 @@ export function homestead(put){
       put(x,28,z,4);put(x,29,z,10)
     }
   }
-  grade(-2,2,26,1);put(...pantry,52)
+  // A continuous step keeps the raised field accessible on low riverbanks.
+  for(let x=-5;x<=-2;x++)grade(x,2,26,5)
+  put(...pantry,52)
   for(let z=-5;z>=-16;z--){
     const center=-4+Math.ceil((z+5)*.4)
     for(let a=-1;a<=1;a++){

@@ -174,6 +174,19 @@ for(let i=0;i<3;i++){
   assert.equal(valley.land.at(...gearHub),22)
   assert.equal(valley.land.at(...pantry),52)
   assert.equal(valley.land.at(...loft),52)
+  valley.land.make(0,0);valley.land.make(-1,-1)
+  // Walk from spawn across each world's riverbank and through the mill door.
+  const route=[[-2.5,5.5],[-2.5,1.5],[-2.5,-3.5]]
+  for(let z=-5;z>=-16;z--)route.push([-3.5+Math.ceil((z+5)*.4),z+.5])
+  route.push([-7.5,-21.5])
+  for(const [x,z] of route){
+    const p=valley.pos
+    for(let k=0;k<260&&Math.hypot(p.x-x,p.z-z)>.07;k++){
+      valley.tick(1/90,{forward:1,side:0,jump:false,down:false,yaw:Math.atan2(p.x-x,p.z-z)})
+    }
+    assert.ok(Math.hypot(p.x-x,p.z-z)<=.07,valley.name+' has a blocked path at '+[x,z])
+  }
+  assert.ok(valley.nearby(32)&&valley.nearby(33))
 }
 assert.equal(mine(g,...pantry),false)
 g.openChest=pantry
