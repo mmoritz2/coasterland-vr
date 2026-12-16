@@ -35,9 +35,9 @@ export function shadeLand(shader){
     float wall(vec2 p){return texture2D(terrainHeights,p/256.).a*255.;}
   `+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
-    vec2 coord=vec2(uv.x*8.,(1.-uv.y)*6.);
+    vec2 coord=vec2(uv.x*8.,(1.-uv.y)*8.);
     float texel=floor(coord.x)+8.*floor(coord.y);
-    if(texel>=34.&&texel<40.){
+    if((texel>=34.&&texel<40.)||(texel>=51.&&texel<=53.)){
       float breeze=sin(position.x*1.2+elapsed*2.)*.034+sin(position.z*1.8+elapsed*3.4)*.023;
       transformed.x+=(1.-fract(coord.y))*breeze;
     }
@@ -56,7 +56,7 @@ export function shadeLand(shader){
     direct*=mix(vec3(1.),vec3(.32,.41,.58),shade*light);
     vec3 delta=v-lamp.xyz;
     float carried=lamp.w*max(0.,1.-dot(delta,delta)*.019);
-    float emission=float(texel==10.||texel==41.||texel==42.||texel==43.||texel==47.);
+    float emission=float(texel==10.||texel==41.||texel==42.||texel==43.||texel==47.||texel==55.);
     vec3 fire=vec3(1.58,.82,.29)*glow*(.96+.04*sin(elapsed*7.));
     vec3 guide=vec3(1.64,.99,.45)*carried*carried;
     vColor.rgb=vColor.rgb*(direct+guide)+fire+vec3(1.05,.78,.5)*emission;

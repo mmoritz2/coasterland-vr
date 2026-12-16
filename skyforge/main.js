@@ -1,6 +1,7 @@
 import * as T from '../assets/three.module.min.js'
 import {creatures} from './beasts.js'
-import {isTool,names} from './land.js'
+import {eat,transfer,chestContents,inventoryIds} from './farm.js'
+import {isTool,names,useLabel} from './land.js'
 import {Run,eye,storage} from './play.js'
 import {panel,controls,drawPanel,hitControl} from './menu.js'
 import {headset,outline,point} from './headset.js'
@@ -39,13 +40,14 @@ const keys=new Set(),coarse=matchMedia('(pointer:coarse)').matches
 const dir=new T.Vector3()
 const active=()=>playing&&!menu
 function prefsSave(){
-  storage.set('preferences',{slot:g.slot,creative:g.creative,sound})
+  storage.set('preferences',{slot:g.slot,creative:g.creative,sound,mineLeft:g.mineLeft})
 }
 function selectWorld(slot,creative){
   land?.dispose()
   g=new Run(slot,creative)
+  g.mineLeft=prefs.mineLeft===true
   land=new Landscape(g.land,scene)
-  g.fx=fx.play;g.change=refresh;g.remesh=cells=>land.rebuild(cells);g.notify=note
+  g.open=page;g.fx=fx.play;g.change=refresh;g.remesh=cells=>land.rebuild(cells);g.notify=note
   $('#world span').textContent=g.name
   $('#world small').textContent=g.mode
   $('#audio').innerHTML=symbol(sound?'sound':'mute')
@@ -54,8 +56,8 @@ function selectWorld(slot,creative){
 }
 function titleCamera(){
   rig.position.set(0,0,0);rig.rotation.set(0,0,0)
-  camera.position.set(-8,34,4)
-  camera.lookAt(0,30,-13)
+  camera.position.set(-9,34,5)
+  camera.lookAt(-18,30.6,-16)
   camera.fov=62;camera.updateProjectionMatrix()
 }
 function title(keepNight=false){
@@ -89,6 +91,7 @@ function start(vrMode){
   if(inVR)vr.recenter()
   else {lock();desktopPose()}
   fx.sound(sound);fx.play('start');refresh()
+  if(!g.creative&&!g.saved&&!startNight)note('Use the chest by the wheat for supplies')
 }
 function lock(){
   if(inVR||coarse||document.pointerLockElement||!active())return
@@ -100,7 +103,7 @@ function resetInput(){
 }
 function note(s){
   noticeTime=t+2.1
-  if(menu==='craft'||menu==='kit'||menu==='pause'){menuNote=s;repaint();return}
+  if(['food','chest','craft','kit','pause'].includes(menu)){menuNote=s;repaint();return}
   if(inVR)return vr.note(s)
   $('#notice').textContent=s;$('#notice').hidden=false
 }
@@ -137,7 +140,7 @@ function refresh(){
     const count=g.remaining()
     $('#label').textContent=names[g.hand]+(isTool(g.hand)?!g.hasGear(g.hand)?' • worn out':isFinite(count)?' • '+count+' uses':'':g.batch?'  ×5':'')
     $('#down').hidden=!(g.flight||g.water)
-    $('#tips').textContent='Left click  Mine  •  Right click  Place  •  E  Bag  •  T  Gear  •  C  Craft  •  '+(g.creative?'G  Fly':'Space  Jump')+'  •  Esc  Menu'
+    $('#tips').textContent='Click  Mine  •  Right click  Place / Use  •  E  Bag  •  R  Food  •  C  Craft  •  '+(g.creative?'G  Fly':'Space  Jump')+'  •  Esc  Menu'
   }
   if(menu)repaint()
 }
@@ -169,18 +172,33 @@ function choose(id){
   if(id.startsWith('world-')){
     const [,s,m]=id.split('-')
     selectWorld(+s,m==='0');prefsSave();title(true)
+  }else if(id==='triggers'){
+    prefs.mineLeft=g.mineLeft=!g.mineLeft;prefsSave();repaint()
+  }else if(id.startsWith('eat-')){
+    eat(g,+id.slice(4))
+  }else if(id==='homestead'){
+    g.recipeTab=4;page('craft')
+  }else if(id==='amount'){
+    g.one=!g.one;repaint()
+  }else if(id==='prev'||id==='next'){
+    const total=Math.max(1,Math.ceil(inventoryIds(g.pack).length/16))
+    g.chestPage=(Math.min(g.chestPage,total-1)+(id==='prev'?-1:1)+total)%total
+    repaint()
+  }else if(id.startsWith('put-')||id.startsWith('take-')){
+    transfer(g,+id.split('-')[1],id.startsWith('take-'),!g.one)
   }else if(id.startsWith('tab-')){
     g.recipeTab=+id.slice(4);menuNote='';repaint()
   }else if(id.startsWith('item-')){
     const item=+id.slice(5)
+    if(item===61&&!g.hasGear(61)){note('Find sapphire below height 15 with a stone pick');return}
     if(item>=32&&!g.hasGear(item)){
-      g.recipeTab=item>=40?2:item===32||item===33||item===35||item===36?1:3
+      g.recipeTab=item>=52?4:item>=40?2:item===32||item===33||item===35||item===36?1:3
       page('craft');note('Craft '+names[item]+' to equip it.');return
     }
     g.equip(item);page('');lock()
   }else if(id.startsWith('make-')){
     g.craft(+id.slice(5));repaint()
-  }else if(['bag','pause','craft','help','kit'].includes(id))page(id)
+  }else if(['bag','pause','craft','help','kit','food'].includes(id))page(id)
   else if(id==='title'){
     g.save()
     if(inVR)xr.getSession().end()
@@ -279,6 +297,7 @@ addEventListener('keydown',e=>{
   if(k==='Space')e.preventDefault()
   if(k==='KeyC')page('craft')
   if(k==='KeyT')page('kit')
+  if(k==='KeyR')page('food')
   if(k==='KeyG')g.fly()
   if(k==='KeyH'){g.respawn();land.stream(g.pos,5,true)}
   if(k==='KeyZ')g.revert()
@@ -293,9 +312,12 @@ game.onpointerdown=e=>{
   if(e.pointerType==='touch'){
     drag={id:e.pointerId,x:e.clientX,y:e.clientY};game.setPointerCapture(e.pointerId)
   }else{
-    lock()
     const action=['mine','pick','place'][e.button]
-    if(action){holdDelay=g.act(action,hit)?.4:0;held=action==='pick'?'':action}
+    if(action){
+      holdDelay=g.act(action,hit)?.4:0
+      held=action==='pick'||!active()?'':action
+      if(active())lock()
+    }
   }
 }
 function look(dx,dy){
@@ -357,9 +379,37 @@ function tick(dt){
   else{
     desktopPose()
     holdDelay=Math.max(0,holdDelay-dt)
-    if(held&&!holdDelay)g.act(held,hit)
+    if(held&&!holdDelay&&!(held==='place'&&useLabel(hit?.id)))g.act(held,hit)
   }
   land.stream(g.pos,inVR?3:5)
+}
+let lastVitals=''
+function drawVitals(){
+  const stats=$('#vitals')
+  stats.hidden=g.creative
+  if(g.creative)return
+  const hp=Math.ceil(g.hp),food=Math.ceil(g.hunger)
+  const signature=[hp,food,g.armor].join('/')
+  if(signature===lastVitals)return
+  lastVitals=signature
+  const c=stats.getContext('2d')
+  stats.setAttribute('aria-label','Health '+hp+' of 10, food '+food+' of 10, armor '+g.armor)
+  c.clearRect(0,0,580,32)
+  function meter(glyph,x,y,size,color){
+    for(let row=0;row<glyph.length;row++)for(let col=0;col<glyph[row].length;col++){
+      const pixel=glyph[row][col]
+      if(pixel===' ')continue
+      c.fillStyle=pixel==='.'?'#172032':pixel==='+'?'#fff1c8':color
+      c.fillRect(x+col*size,y+row*size,size,size)
+    }
+  }
+  for(let i=0;i<10;i++){
+    const heart=[' ..  .. ','.##..##.','.+#####.','.######.',' .####. ','  .##.  ','   ..   ']
+    const apple=['    .##.','   ..   ',' ..##.. ','.+#####.','.######.','.######.',' .####. ','  ....  ']
+    meter(i<hp?heart:heart.map(r=>r.replace('+','#')),i*26,6,3,i<hp?'#fc454c':'#684351')
+    meter(i<food?apple:apple.map(r=>r.replace('+','#')),556-i*26,4,3,i<food?'#ffb62e':'#5f514c')
+  }
+  if(g.armor)meter(['.     .','..   ..','.#####.','.+####.','.#####.',' .###. ','  .#.  ','   .   '],276,0,4,g.armor===2?'#26d7ff':'#ef8d51')
 }
 function draw(dt){
   const p=playing?g.pos:camera.position
@@ -372,7 +422,14 @@ function draw(dt){
   }else if(!inVR){
     $('#tips').hidden=t>tipTime
     $('#down').hidden=!(g.flight||g.water)
-    const basic=g.creative?g.flight?'Flying':'':('♥ '+Math.ceil(g.hp)+'/10'+(g.under?'   Air '+Math.ceil(g.air):''))
+    const basic=g.creative?g.flight?'Flying':'':('Height '+Math.floor(g.pos.y)+(g.under?'   Air '+Math.ceil(g.air):''))
+    const hint=useLabel(hit?.id)
+    const prompt=hint?(coarse?'Place':'Right click')+'  ·  '+hint:''
+    $('#use').hidden=!prompt
+    if($('#use').textContent!==prompt)$('#use').textContent=prompt
+    const placeLabel=hint?'Use':'Place'
+    if($('#place').textContent!==placeLabel)$('#place').textContent=placeLabel
+    drawVitals()
     const phase=daylight<.21?'Night  ·  '+g.night.mobs.length+' nearby':daylight<.73?(g.day>120&&g.day<360?'Dusk':'Dawn'):''
     const status=[basic,phase,hit?.name&&hit.name+'  '+hit.hp].filter(Boolean).join('   /   ')
     $('#meters').hidden=!status
@@ -383,9 +440,10 @@ function draw(dt){
     if(menuNote){menuNote='';repaint()}
   }
   sky(p,t,daylight,inVR,playing&&g.under)
-  animals(g.land,p,t,daylight)
+  animals(g.land,p,t,daylight,!playing)
   monsters(g,playing,startNight?t+2:0)
   land.light(t,daylight,p,playing&&g.hand===46&&g.hasGear(46),playing?g.day:startNight?343:120)
+  fx.mining(active()&&g.work>0&&g.strike&&g.land.at(...g.strike.cell)===g.strike.id?g.strike:null,g.strength)
   if(active())fx.ambience(t,walking,g)
   fx.frame(dt,active()&&!inVR&&(!isTool(g.hand)||g.hasGear(g.hand))?g.hand:0,walking,t)
   renderer.render(scene,camera)
@@ -401,7 +459,8 @@ window.advanceTime=ms=>{
 window.render_game_to_text=()=>JSON.stringify({
   mode:menu||(playing?'play':'title'),world:g.name,rules:g.mode,vr:inVR,controls:menu?controls:undefined,
   coordinates:'Y up in metres, +X east, -Z north, yaw 0 north. Cells are lower corners.',
-  player:{...g.pos,vy:g.vy,yaw:g.yaw,pitch:g.pitch,grounded:g.grounded,flight:g.flight,water:g.water,hp:g.hp,air:g.air},
+  player:{...g.pos,vy:g.vy,yaw:g.yaw,pitch:g.pitch,grounded:g.grounded,flight:g.flight,water:g.water,hp:g.hp,air:g.air,hunger:g.hunger,armor:g.armor},
+  mineLeft:g.mineLeft,plants:g.plants,chest:menu==='chest'?chestContents(g,g.openChest):undefined,
   hands:inVR?vr.state():undefined,target:playing&&!inVR?hit:null,hover:over,
   selected:names[g.hand],belt:g.belt.map(b=>names[b]),line:g.batch,bag:g.pack,mined:g.broken,placed:g.built,crafted:g.crafted,
   tab:g.recipeTab||0,uses:g.remaining(),strokes:g.work?g.strength:0,

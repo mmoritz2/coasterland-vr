@@ -121,8 +121,8 @@ export function creatures(scene){
   }
   return (g,playing,preview)=>{
     bodies.count=haze.count=flashes.count=shadows.count=0
-    const mobs=playing?g.night.mobs:preview?[{kind:2,x:2,y:g.land.height(2,-2)+1,z:-1.65,
-      age:preview,stride:0,yaw:-1.04}]:[]
+    const mobs=playing?g.night.mobs:preview?[{kind:2,x:-9.5,y:g.land.height(-10,-13)+1,z:-12.55,
+      age:preview,stride:0,yaw:.06}]:[]
     for(const m of mobs){
       const t=m.age
       const emerge=Math.min(1,.12+t*1.5)

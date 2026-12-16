@@ -1,5 +1,6 @@
 // Each column is stored bottom first. All world data, including trees that
 // straddle a chunk boundary, is a function of the seed and world coordinates.
+import {homestead} from './mill.js'
 export const C = 16, H = 80, SEA = 22
 export const blocks = [
   ['Air'], ['Meadow','#80bd42'], ['Earth','#a06640'], ['Granite','#8793a0'],
@@ -14,10 +15,18 @@ export const blocks = [
   ['Bedroll','#aa4654'], ['Lattice','#845331'], ['Sun tile','#e6ac44'], ['Moonstone','#438fbb'],
   ['Wood pick','#d8924e'], ['Stone pick','#9da9bb'], ['Copper pick','#eb8e59'], ['Wood axe','#abc5ce'],
   ['Spade','#bccdd8'], ['Shears','#b7cdd5'], ['Lantern','#ffcc51'], ['Sun charm','#68ffe0'],
-  ['Handle','#cf8746'], ['Ingot','#fa994e'], ['Balm','#96db82'], ['Night shard','#b485ff']
+  ['Handle','#cf8746'], ['Ingot','#fa994e'], ['Balm','#96db82'], ['Night shard','#b485ff'],
+  ['Chest','#b7662c'], ['Wheat bed','#98b745'], ['Shoots','#77bc42'], ['Ripe wheat','#ffbd37'],
+  ['Grain','#efba44'], ['Bread','#f6a938'], ['Apple','#fa3d36'], ['Apple pie','#ea802d'],
+  ['Copper vest','#da774b'], ['Sapphire','#346aff'], ['Azure vest','#3fb5ec'], ['Star glass','#4b9fff'],
+  ['Hay bale','#e2ae2d']
 ]
 export const names = blocks.map(b=>b[0])
 export const isTool=id=>id>=40&&id<=47
+export const equippable=id=>id<48||[52,53,61,63,64].includes(id)
+export const plot=id=>id>=53&&id<=55
+const actions={32:'Workbench',33:'Kiln',36:'Sleep',52:'Open chest',53:'Growing',54:'Growing',55:'Harvest wheat'}
+export const useLabel=id=>actions[id]
 export const uses=[36,84,180,90,96,120,Infinity,60]
 export const hints=[
   'Break stone with one tap. Best for getting started.',
@@ -29,7 +38,7 @@ export const hints=[
   'Lights your path while held. Never runs out.',
   'Aim at a monster and tap to banish it in one flash.',
 ]
-export const emits=id=>id===10||id===33||id===34||id===35||id===39
+export const emits=id=>id===10||id===33||id===34||id===35||id===39||id===63
 export const solid = id => !!id && id !== 12
 export const covers = id => solid(id) && id !== 9 && id !== 37
 export const recipes = [
@@ -44,6 +53,9 @@ export const recipes = [
   // Architecture and wards
   [34,1,{51:1,3:3}], [39,4,{51:1,9:1}], [37,4,{48:4}], [38,4,{18:1,6:2},33],
   [22,4,{4:2,5:1}], [24,4,{7:2,3:1}], [13,4,{2:2,6:1}], [14,4,{3:2,31:1},33],
+  // Homestead
+  [52,1,{5:6}],[53,2,{1:1,2:1}],[57,2,{56:3},33],[59,1,{56:2,58:1},33],
+  [60,1,{49:4},32],[62,1,{60:1,61:3},32],[63,4,{61:1,9:2}],[64,2,{56:3}],
 ]
 export const key = (x,z)=>Math.floor(x/C)+','+Math.floor(z/C)
 const mod = a=> a & (C-1)
@@ -143,7 +155,7 @@ export class World {
       const biome=noise(x/24,z/24,this.seed+54)
       const sand=h<=SEA+1, snow=h>=42
       const dry=biome>.76&&Math.hypot(x,z)>36
-      if(!sand&&!dry&&!snow&&Math.hypot(x,z-6)>7&&Math.hypot(x-13,z+15)>12&&
+      if(!sand&&!dry&&!snow&&Math.hypot(x+8,z+22)>10&&Math.hypot(x,z-6)>7&&Math.hypot(x-13,z+15)>12&&
         !(x>8&&x<23&&Math.abs(z-7)<6)&&
         rand(x,z,this.seed+4)<(h>34?.057:.022)&& !(Math.abs(x)<5&&z> -12))
         forest.push([x,h+1,z,biome<.32||h>32?19:biome>.58?15:7,4+Math.floor(rand(x,z,4)*3)])
@@ -161,6 +173,8 @@ export class World {
           if(n<.022)b=16
           else if(n<.055)b=20
           else if(n<.067&&y<17)b=18
+          // Shared two-block cells form small veins, even across negative coordinates.
+          else if(y<15&&n<.85&&rand(x>>1,z>>1,(y>>1)+231)<.016)b=61
           else if(y<5)b=14
         }
         data[start+y]=b
@@ -171,6 +185,7 @@ export class World {
       cottage(put)
       for(const [x,z,t] of [[7,3,7],[18,-6,15],[-6,11,7],[21,-8,19]])tree(put,x,terrain(x,z,this.seed)+1,z,t)
     }
+    if(cx>=-1&&cx<=1&&cz>=-2&&cz<=0)homestead(put)
     for(const [i,b] of Object.entries(this.edits[k]||{}))data[i]=b
     const lamps=new Set(),stations=new Set()
     for(let i=0;i<data.length;i++){
@@ -208,7 +223,7 @@ export class World {
     return true
   }
   // Exact grid traversal returns the hit and the empty cell on its near face.
-  trace(origin,direction,reach=7) {
+  trace(origin,direction,reach=7,harvest=false) {
     const a=['x','y','z'], p=a.map(k=>Math.floor(origin[k]))
     const step=a.map(k=>direction[k]<0?-1:1)
     const delta=a.map(k=>1/Math.abs(direction[k]))
@@ -217,6 +232,9 @@ export class World {
     while(d<=reach) {
       const id=this.at(...p)
       if(solid(id))return {p,near,id,d}
+      if(harvest&&id===0&&d>0&&this.at(p[0],p[1]-1,p[2])===55){
+        return {p:[p[0],p[1]-1,p[2]],near:p,id:55,d}
+      }
       const i=t[0]<t[1]?t[0]<t[2]?0:2:t[1]<t[2]?1:2
       near=p.slice()
       d=t[i];t[i]+=delta[i];p[i]+=step[i]

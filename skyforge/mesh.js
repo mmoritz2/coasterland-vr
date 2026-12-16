@@ -1,6 +1,6 @@
 import * as T from '../assets/three.module.min.js'
 import {recordSurface,shadeLand,shadeWater,updateLight} from './light.js'
-import {C,H,rand,key,covers,index,emits} from './land.js'
+import {C,H,rand,key,covers,index,emits,plot} from './land.js'
 import {tile,map} from './tiles.js'
 
 const axes=[
@@ -26,8 +26,8 @@ function batch(){
 }
 function quad(b,t,flip=false,reverse=false){
   const i=b.xyz.length/3-4
-  const x=t%8*16,y=96-(t>>3)*16-16
-  for(const [a,h] of verts)b.uv.push((x+8+a*7.83)/128,(y+8+h*7.83)/96)
+  const x=t%8*16,y=128-(t>>3)*16-16
+  for(const [a,h] of verts)b.uv.push((x+8+a*7.83)/128,(y+8+h*7.83)/128)
   if(flip)b.ix.push(i,i+1,i+3,i+1,i+2,i+3)
   else b.ix.push(i,i+1,i+2,i,i+2,i+3)
   if(reverse)b.ix.push(i+2,i+1,i,i+3,i+2,i)
@@ -89,10 +89,10 @@ function meshChunk(w,chunk){
         quad(buffer,tile(id,f),ao[0]+ao[2]>ao[1]+ao[3])
         if(y<17&&!liquid)deep.push(...buffer.ix.splice(-6))
       }
-      if(id===1&&y===h&&!halo[j+1]&&rand(x,z,5)<.39){
+      if((plot(id)||id===1&&y===h&&rand(x,z,5)<.39)&&!halo[j+1]){
         const flower=rand(x,z,6)<.23
-        const t=flower?35+Math.floor(rand(x,z,7)*5):34
-        const height=(flower?.77:.45)+rand(x,z,8)*.22
+        const t=plot(id)?51+id-53:flower?35+Math.floor(rand(x,z,7)*5):34
+        const height=plot(id)?[.26,.63,1.06][id-53]:(flower?.77:.45)+rand(x,z,8)*.22
         for(const d of [-1,1]){
           for(const [p,q] of verts){
             terrain.xyz.push(x+.5+p*.43,y+1+(q+1)*.5*height,z+.5+d*p*.43)

@@ -79,7 +79,7 @@ export function heldGear(parent){
   const mesh=new T.InstancedMesh(geo,new T.MeshBasicMaterial({vertexColors:true}),32)
   mesh.visible=false;mesh.frustumCulled=false;parent.add(mesh)
   let last=0
-  return (id,vr=false,arc=0)=>{
+  return (id,vr=false,arc=0,left=false)=>{
     mesh.visible=id>=40&&id<48
     if(!mesh.visible)return
     if(last!==id){
@@ -93,8 +93,8 @@ export function heldGear(parent){
       mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true
       last=id
     }
-    mesh.position.set(vr?.085:-.035,vr?.074:.025,vr?-.062:0)
-    mesh.rotation.set(-.32-arc*.85,vr?.75:.51,vr?-.08:.36+arc*.32)
+    mesh.position.set(vr?(left?-.07:.07):-.035,vr?.074:.025,vr?-.062:0)
+    mesh.rotation.set(-.32-arc*.85,vr?(left?-.75:.75):.51,vr?-.08:.36+arc*.32)
     mesh.scale.setScalar(vr?.015:.0108)
   }
 }

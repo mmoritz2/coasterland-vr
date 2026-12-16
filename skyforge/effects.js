@@ -1,10 +1,42 @@
 import * as T from '../assets/three.module.min.js'
 import {heldGear} from './gear.js'
-import {blocks} from './land.js'
+import {blocks,rand} from './land.js'
 import {map,tile} from './tiles.js'
 
 export function effects(scene,camera){
   const cube=new T.BoxGeometry()
+  // A single cutout shell progressively fractures the block under the pick.
+  const cracks=[]
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=128
+  const ink=canvas.getContext('2d')
+  ink.lineJoin='bevel'
+  for(let stage=1;stage<=3;stage++){
+    for(let branch=0;branch<7;branch++){
+      const a=branch*.898+rand(stage,branch)*.29
+      let x=64,y=64
+      ink.beginPath();ink.moveTo(x,y)
+      for(let j=1;j<=stage*3;j++){
+        const d=rand(branch,j)*1.48-.74
+        x+=9*Math.cos(a+d);y+=9*Math.sin(a+d)
+        ink.lineTo(x,y)
+        if(j===4||j===7){
+          ink.lineTo(x+12*Math.cos(a+1),y+12*Math.sin(a+1))
+          ink.moveTo(x,y)
+        }
+      }
+      ink.lineWidth=stage+1
+      ink.strokeStyle='#161323';ink.stroke()
+    }
+    const copy=document.createElement('canvas')
+    copy.width=copy.height=128
+    copy.getContext('2d').drawImage(canvas,0,0)
+    const tex=new T.CanvasTexture(copy)
+    tex.colorSpace=T.SRGBColorSpace
+    cracks.push(tex)
+  }
+  const fracture=new T.Mesh(cube,new T.MeshBasicMaterial({map:cracks[0],alphaTest:.27}))
+  fracture.scale.setScalar(1.004);fracture.visible=false;scene.add(fracture)
   const pieces=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),80)
   pieces.frustumCulled=false;pieces.count=0;scene.add(pieces)
   const particles=[],pose=new T.Object3D()
@@ -24,6 +56,8 @@ export function effects(scene,camera){
   }
   function play(name,cell,id){
     if(name==='tick')tone(580,.075,'sine',.045,0,400)
+    if(name==='eat')for(let i=0;i<4;i++)tone(280-i*26,.09,'triangle',.068,i*.061,62)
+    if(name==='chest'){tone(100,.26,'triangle',.072,0,305);tone(415,.18,'sine',.04,.15,180)}
     if(name==='hurt')tone(160,.33,'triangle',.14,0,48)
     if(name==='craft'||name==='start')for(const [i,f] of [392,587,784,988].entries())tone(f,.42,'sine',.046,i*.055)
     if(name==='dusk'||name==='growl'){
@@ -59,6 +93,12 @@ export function effects(scene,camera){
   let lastStep=0,nextBird=4,nextChirp=2
   return {
     play,
+    mining(strike,strength){
+      fracture.visible=!!strike
+      if(!strike)return
+      fracture.position.set(...strike.cell).addScalar(.5)
+      fracture.material.map=cracks[Math.ceil(3*strength/strike.needed)-1]
+    },
     ambience(t,walking,g){
       if(!enabled||!audio)return
       if(walking&&t-lastStep>(g.water?.74:.41)&&(g.grounded||g.water)&&!g.flight){
@@ -85,15 +125,15 @@ export function effects(scene,camera){
     sound(on){enabled=on;if(on&&window.AudioContext){audio??=new AudioContext();audio.resume().catch(()=>{})}},
     frame(dt,hand,walking,t){
       held.visible=!!hand
-      heldCube.visible=hand<40
+      heldCube.visible=hand<40||hand>=52
       gear(hand,false,Math.sin(swing*Math.PI*4))
-      if(hand&&hand<40&&block!==hand){
+      if(hand&&heldCube.visible&&block!==hand){
         block=hand
         for(let f=0;f<6;f++){
           const i=tile(hand,f)
           for(let j=0;j<4;j++){
             const x=(i%8*16+((j%2)?15.8:.2))/128
-            const y=1-((i>>3)*16+(j>=2?15.8:.2))/96
+            const y=1-((i>>3)*16+(j>=2?15.8:.2))/128
             geo.attributes.uv.setXY(4*f+j,x,y)
           }
         }

@@ -6,7 +6,7 @@ const mode = process.argv[3] || 'all'
 const out = 'output/skyforge/'
 fs.mkdirSync(out,{recursive:true})
 
-async function check(browser,vr,touch=false,afterDark=false) {
+async function check(browser,vr,touch=false,afterDark=false,farm=false) {
   const page=await browser.newPage({viewport:touch?{width:390,height:840}:{width:1080,height:640},hasTouch:touch})
   const errors=[]
   page.on('pageerror',e=>{errors.push(String(e));console.error(e)})
@@ -35,7 +35,7 @@ async function check(browser,vr,touch=false,afterDark=false) {
     const b=s.controls.find(b=>b.id===id)
     assert.ok(b,'Missing '+id)
     const x=(b.x+b.w/2)/980,y=(b.y+b.h/2)/700
-    if(vr){
+    if(s.vr){
       await page.evaluate(([x,y])=>{
         const r=device.controllers.right
         r.quaternion.set(0,0,0,1)
@@ -58,7 +58,70 @@ async function check(browser,vr,touch=false,afterDark=false) {
     }
   })
   try{
-    if(afterDark){
+    if(farm){
+      await page.click('#world')
+      await choose('world-0-1')
+      const prefix=vr?'vr':''
+      await page.click(vr?'#vr':'#play')
+      await page.waitForFunction(()=>JSON.parse(render_game_to_text()).mode==='play')
+      const use=()=>vr?press('left','trigger'):click('right')
+      const aim=async(yaw,pitch)=>{
+        if(vr){
+          await pose()
+          await page.evaluate(([yaw,pitch])=>{
+            const a=Math.cos(yaw/2),b=Math.sin(yaw/2),c=Math.cos(pitch/2),d=Math.sin(pitch/2)
+            device.controllers.left.quaternion.set(a*d,b*c,-b*d,a*c)
+          },[yaw,pitch])
+        }else{
+          const p=(await state()).player
+          const movementX=Math.round((p.yaw-yaw)/.0022),movementY=Math.round((p.pitch-pitch)/.0022)
+          await page.evaluate(({movementX,movementY})=>document.querySelector('#game').dispatchEvent(
+            new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse',buttons:1,movementX,movementY})),{movementX,movementY})
+        }
+        await delay(560)
+        const s=await state()
+        return vr?s.hands.find(h=>h.side==='left').target:s.target
+      }
+      let target=await aim(.464,vr?-.19:-.25)
+      assert.equal(target?.id,52)
+      await snap(prefix+'Garden')
+      await use()
+      assert.equal((await snap(prefix+'Chest')).mode,'chest')
+      await choose('take-58')
+      assert.equal((await state()).bag[58],4)
+      await choose('amount')
+      await choose('put-58')
+      assert.equal((await state()).chest[58],1)
+      await choose('close')
+      target=await aim(.34,-.04)
+      assert.equal(target?.id,55)
+      await use()
+      await delay(500)
+      assert.equal((await state()).bag[56],3)
+      if(vr){
+        await press('left','x-button')
+        await choose('food')
+      }else{
+        await page.evaluate(()=>advanceTime(76000))
+        await key('r')
+      }
+      await snap(prefix+'Food')
+      await choose('eat-58')
+      assert.equal((await state()).bag[58],vr?3:2)
+      await choose('homestead')
+      const farmTab=await snap(prefix+'Homestead')
+      assert.equal(farmTab.tab,4)
+      await choose('make-39')
+      assert.equal((await state()).selected,'Hay bale')
+      await choose('pause')
+      await choose('title')
+      if(vr)await page.waitForFunction(()=>!JSON.parse(render_game_to_text()).vr)
+      await page.reload({waitUntil:'networkidle'})
+      const saved=await state()
+      assert.equal(saved.bag[64],2)
+      assert.equal(saved.bag[58],vr?3:2)
+      assert.equal(Object.keys(saved.plants).length,vr?1:0)
+    }else if(afterDark){
       const prefix=vr?'xr':''
       const pointForward=async()=>{
         if(!vr)return
@@ -111,16 +174,30 @@ async function check(browser,vr,touch=false,afterDark=false) {
       let s=await snap('headset')
       console.log(s.hands)
       assert.ok(s.hands.every(h=>h.target))
-      await press('left','trigger')
+      assert.equal(s.hands.find(h=>h.side==='right').action,'mine')
+      await press('right','trigger')
       assert.ok((await state()).mined>=1)
       await press('right','squeeze')
       assert.equal((await state()).selected,'Boards')
-      await press('right','trigger')
+      await press('left','trigger')
       assert.ok((await snap('vrBuild')).placed>=1)
       await press('left','x-button')
       assert.equal((await snap('vrBag')).mode,'bag')
+      await choose('pause')
+      await choose('help')
+      await choose('triggers')
+      assert.ok((await state()).mineLeft)
+      await choose('close')
+      await choose('bag')
       await choose('item-8')
       assert.equal((await state()).selected,'Brick')
+      await pose()
+      await delay(400)
+      assert.equal((await state()).hands.find(h=>h.side==='left').action,'mine')
+      await press('left','trigger')
+      assert.ok((await state()).mined>=2)
+      await press('right','trigger')
+      assert.ok((await state()).placed>=2)
       await pose()
       await press('right','b-button')
       await press('right','a-button')
@@ -136,6 +213,7 @@ async function check(browser,vr,touch=false,afterDark=false) {
       await page.waitForFunction(()=>!JSON.parse(render_game_to_text()).vr)
       await page.reload({waitUntil:'networkidle'})
       assert.equal((await state()).selected,'Brick')
+      assert.ok((await state()).mineLeft)
       await snap('vrExit')
     }else if(touch){
       await snap('phone')
@@ -220,6 +298,8 @@ async function check(browser,vr,touch=false,afterDark=false) {
 ;(async()=>{
   const browser=await chromium.launch({channel:'chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']})
   try{
+    if(mode==='farm'||mode==='all')await check(browser,false,false,false,true)
+    if(mode==='vrfarm'||mode==='all')await check(browser,true,false,false,true)
     if(mode==='night'||mode==='all')await check(browser,false,false,true)
     if(mode==='vrnight'||mode==='all')await check(browser,true,false,true)
     if(mode==='vr'||mode==='all')await check(browser,true)

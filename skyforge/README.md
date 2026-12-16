@@ -6,16 +6,26 @@ Blockvale is an original single-player voxel sandbox. At the title, select the w
 
 ## Your first build
 
-Look down at the meadow. The orange outline on your left shows which block you can mine. The blue outline on the right shows where you'll place a block. Start with a wall, then open the bag and switch **Single block** to **Line** to place up to five blocks at once in the direction you face. An obstacle stops the line. Undo in the bag reverses the whole last edit.
+Look down at the meadow. The orange outline shows which block you can mine. The turquoise outline shows where you'll place a block or which object you can use. Start with a wall, then open the bag and switch **Single block** to **Line** to place up to five blocks at once in the direction you face. An obstacle stops the line. Undo in the bag reverses the whole last edit.
 
 In Creative you have unlimited blocks and can fly. In Survival, mine two meadow blocks, open **Bag → Craft** and pick **Thatch** to turn them into four roofing blocks. One cedar log makes four boards. You can mine the cabin too. Watch your air underwater and take care on high drops. Health recovers over time and your inventory stays with you after a respawn.
+
+## From garden to windmill
+
+Start in Survival and look to the left of camp. Use the turquoise hand to open the chest beside the golden wheat. Take the cedar, food and workbench. Select **Move stack** to switch to moving one item at a time. You can store 16 stacks per chest. Empty a chest before mining it. Tools and armor stay with you.
+
+Use the same trigger on golden wheat. Each harvest gives three grain and replants the bed. Wheat takes a minute of play to regrow with space above it. To grow more, make wheat beds from meadow and earth under **Craft → Farm**. Place beds like blocks. Mine leaves for a chance to find apples.
+
+Cross the wooden bridge to the windmill. Inside you'll find another chest, a workbench and a kiln. Use the kiln, then choose **Farm** for bread and apple pie. Open **Food** in your bag to eat. Health regenerates when you have at least four food points. Sprinting requires more than one. The game pauses while you browse the menu.
+
+At a workbench, turn four copper ingots into a vest. Explore below height 15 with a stone or copper pick for sapphire veins. Combine three sapphires with a copper vest to make an Azure vest. Armor equips automatically. Copper reduces monster damage by 25% and Azure reduces it by 50%. Fall and drowning damage still apply.
 
 ## Your first night
 
 Select **Survival** from the world picker. Leave the day cycle on to watch the valley change through dusk and dawn. **Start at night** on the title screen skips straight to the first encounter. Creative also has night visitors and gives you unlimited tools, free recipes and immunity to damage.
 
 1. **Make your first pick.** Hold Mine on a cedar trunk. Open **Craft → Basics** and make boards, then **Workshop → Handle**, then **Tools → Wood pick**. Crafting puts your new equipment in the selected slot. Re-equip items in **Gear**.
-2. **Set up camp.** Spend four more boards on a workbench and place it. Stand within five blocks of the bench for advanced tools. A kiln turns cedar into charcoal, then smelts copper with charcoal to make ingots. Read the ingredient counts beneath each of the 32 recipes.
+2. **Set up camp.** Spend four more boards on a workbench and place it. Stand within five blocks of the bench for advanced tools. A kiln turns cedar into charcoal, then smelts copper with charcoal to make ingots. Read the ingredient counts beneath each of the 40 recipes.
 3. **Gather supplies.** The wood pick breaks granite quickly. Stone picks also break ore in one tap. The copper pick cuts a row of up to three matching rock blocks. The axe cuts up a trunk, the spade digs a row of soil and shears trim clusters of leaves. Watch the remaining uses in Gear. A held lantern lights nearby surfaces without wearing out.
 4. **Build shelter.** A hearth made from one cedar and two granite keeps creatures away within four blocks. Place a roof over solid walls to keep out flying creatures. Make a bedroll at a workbench from two thatch and two boards, place it and choose **Gear → Sleep at bedroll** nearby to heal and wake at sunrise. Use balm in Gear to heal while exploring.
 5. **Face the night.** Watch for the charging Briarback, flying Veilwing and antlered Hollow stag. They give a warning before contact. Aim at a monster and tap either trigger to send a pulse. Repel a creature to collect night shards. One shard and three granite make a moonwell with an eight-block protective radius. Two shards and one quartz at the bench make a Sun charm that banishes a monster in one flash. Dawn clears the valley.
@@ -25,7 +35,9 @@ Select **Survival** from the world picker. Leave the day cycle on to watch the v
 | Action | Quest | Desktop |
 | --- | --- | --- |
 | Walk and turn | Left stick and right stick snap turn | WASD and mouse, or arrows to look |
-| Mine and place | Left and right triggers | Left and right mouse buttons |
+| Mine | Right trigger | Left click |
+| Place or use | Left trigger | Right click |
+| Food and storage supplies | X → Food | R |
 | Cycle blocks | Grips | Wheel or 1–8 |
 | Bag and recipes | X, aim and tap either trigger | E or Tab |
 | Gear and crafting | X → Gear or Craft | T or C |
@@ -38,6 +50,8 @@ Select **Survival** from the world picker. Leave the day cycle on to watch the v
 | Return to spawn | Bag → Menu → Home | H |
 | Pause or exit | Bag → Menu | Esc or P |
 | Fullscreen and sound | Browser and in-game menu | F and M |
+
+To swap Quest triggers, select the gold button in **X → Menu → Controls**, or choose **?** on the title screen. This choice is saved in this browser across worlds. The orange glove mines and the turquoise glove places blocks or uses objects. On a chest, ripe wheat, bedroll, workbench or kiln, the place action uses the object. Either trigger can repel a creature.
 
 On touch screens drag the view, walk with the left stick, and use the action buttons on the right. Use the bag at the end of the block bar to change materials and toggle flight.
 
@@ -59,4 +73,4 @@ node skyforge/survival.test.js
 node skyforge/check.cjs http://127.0.0.1:8386/skyforge/ all
 ```
 
-The browser suite uses fresh storage, Playwright and IWER Quest 2 emulation. You can pass `vr`, `vrnight`, `night`, `touch` or `desktop` instead of `all` to run one part.
+The browser suite uses fresh storage, Playwright and IWER Quest 2 emulation. You can pass `vr`, `vrnight`, `vrfarm`, `farm`, `night`, `touch` or `desktop` instead of `all` to run one part.

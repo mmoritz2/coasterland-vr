@@ -139,7 +139,7 @@ export class Night {
           if(m.warning<=0){m.warning=.68;game.fx('growl')}
           else if((m.warning-=dt)<=0){
             if(!sheltered(game,p)&&clear(w,{x:m.x,y:mid,z:m.z},{x:p.x,y:p.y+1.18,z:p.z})){
-              game.hurt(type.damage)
+              game.hurt(type.damage,true)
               this.shield=Math.max(this.shield,1.45)
             }
             m.cool=2.2

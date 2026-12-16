@@ -1,4 +1,5 @@
 import * as T from '../assets/three.module.min.js'
+import {gearHub} from './mill.js'
 import {rand,river,SEA} from './land.js'
 
 // All animals share one draw call. Feet, ears and heads have separate pivots.
@@ -7,7 +8,7 @@ export function wildlife(scene){
   const shade=[]
   for(const v of [.83,.68,1,.5,.94,.7])for(let n=0;n<4;n++)shade.push(v,v,v)
   geo.setAttribute('color',new T.Float32BufferAttribute(shade,3))
-  const flock=new T.InstancedMesh(geo,new T.MeshBasicMaterial({vertexColors:true}),620)
+  const flock=new T.InstancedMesh(geo,new T.MeshBasicMaterial({vertexColors:true}),880)
   flock.frustumCulled=false;scene.add(flock)
   const root=new T.Object3D(),piece=new T.Object3D(),m=new T.Matrix4(),col=new T.Color()
   let n=0
@@ -52,14 +53,32 @@ export function wildlife(scene){
       part(s*.155,.47,.502,.06,.071,.025,dark)
     }
   }
-  return (w,p,t,light)=>{
+  return (w,p,t,light,preview)=>{
     n=0
+    if(w.at(...gearHub)===22&&Math.hypot(p.x+7.5,p.z+17.5)<64){
+      const wood=0x623a27
+      body(-7.5,35.5,-17.65,0,1)
+      part(0,0,-.35,.87,.87,1.25,wood)
+      for(let i=0;i<4;i++){
+        root.rotation.z=t*.28+.38+i*Math.PI/2
+        root.updateMatrix()
+        part(0,2.86,0,.24,5.73,.25,wood)
+        part(.65,3.52,0,1.12,3.64,.12,0xffe4ae)
+        part(.65,4.96,.06,1.13,.49,.13,0xd64928)
+        part(.65,2.06,.06,1.13,.28,.13,0xee8740)
+        for(let j=0;j<5;j++)part(.66,1.78+j*.89,.18,1.42,.1,.1,wood)
+        part(1.23,3.57,.16,.09,3.76,.1,wood)
+      }
+      part(0,0,.24,1,1,.43,0xb57434)
+      part(0,0,.5,.61,.61,.23,0xffc851)
+      root.rotation.z=0
+    }
     const rx=Math.floor(p.x/16),rz=Math.floor(p.z/16)
     if(light>.23)for(let i=rx-2;i<=rx+2;i++)for(let j=rz-2;j<=rz+2;j++){
       const f=rand(i,j,w.seed)
       const a=i*16+Math.floor(3+f*10),b=j*16+Math.floor(3+rand(j,i,44)*10)
       const special=i===0&&j===-1
-      const x=special?2:a,z=special?-2:b
+      const x=special?(preview?-10:2):a,z=special?(preview?-13:-2):b
       if(Math.hypot(x-p.x,z-p.z)>34)continue
       const phase=t+f*12
       const y=w.height(x,z)

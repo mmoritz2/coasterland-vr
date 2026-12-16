@@ -1,5 +1,6 @@
 import {Night} from './night.js'
-import {World,solid,names,recipes,H,C,key,isTool,uses} from './land.js'
+import {chestContents,inventoryIds,tend,useBlock} from './farm.js'
+import {World,solid,names,recipes,H,C,key,index,isTool,uses,plot,equippable,rand} from './land.js'
 
 export const places=['Green Hollow','Birch Bend','Cedar Run']
 const seeds=[51,13,802]
@@ -30,12 +31,15 @@ export class Run {
     this.pack={};this.broken=0;this.built=0;this.crafted=0;this.day=80;this.cycle=true
     this.wearLeft={};this.night=new Night();this.banished=0;this.nights=0
     this.lastHit=null;this.strength=0;this.work=0
+    this.hunger=10;this.chests={};this.plants={};this.age=0
+    this.open=()=>{}
     this.batch=false;this.undo=[];this.dirty=false
     this.sinceSave=0;this.cooldown=0
     if(saved)for(const k of this.fields)if(saved[k]!==undefined)this[k]=saved[k]
     this.notify=()=>{};this.change=()=>{};this.fx=()=>{};this.remesh=()=>{}
   }
-  get fields(){return ['pos','yaw','pitch','hp','flight','slotIndex','belt','pack','broken','built','crafted','day','cycle','batch','wearLeft','banished','nights']}
+  get fields(){return ['pos','yaw','pitch','hp','flight','slotIndex','belt','pack','broken','built','crafted','day','cycle','batch','wearLeft','banished','nights','age','hunger','chests','plants']}
+  get armor(){return this.pack[62]?2:this.pack[60]?1:0}
   get hand(){return this.belt[this.slotIndex]}
   get daylight(){return Math.min(1,Math.max(0,.65+Math.cos((this.day-120)*Math.PI/240)*1.1))}
   get water(){return this.sample(1.2)===12}
@@ -61,7 +65,7 @@ export class Run {
     this.select(i<0?this.slotIndex:i)
   }
   trace(origin,direction){
-    return this.night.target(origin,direction,this.land.trace(origin,direction))
+    return this.night.target(origin,direction,this.land.trace(origin,direction,7,true))
   }
   nearby(id,r=5,origin=this.pos){
     const {x,y,z}=origin
@@ -115,8 +119,8 @@ export class Run {
       this.crafted+=count
       this.undo.length=0
     }
-    if(!this.creative||id>=48)this.pack[id]=(this.pack[id]||0)+count
-    if(id<48)this.equip(id)
+    if(!this.creative||!equippable(id))this.pack[id]=(this.pack[id]||0)+count
+    if(equippable(id))this.equip(id)
     else this.mark()
     this.notify('Made '+count+' × '+names[id]);this.fx('craft')
     this.save()
@@ -135,13 +139,21 @@ export class Run {
   act(action,hit,heading=this.yaw){
     if(!hit||this.cooldown>0)return false
     if(hit.mob)return action==='pick'?false:this.night.pulse(this,hit.mob)
-    if(action==='pick'){this.equip(hit.id);return true}
+    if(action==='pick'){this.equip(plot(hit.id)?53:hit.id);return true}
+    if((action==='place'||action==='use')&&useBlock(this,hit))return true
+    if(action==='use')return false
     if(action==='place'&&(this.hand===46||this.hand===47))return false
     const mine=action==='mine'||isTool(this.hand),cell=mine?hit.p:hit.near
     if(!cell)return false
     const id=mine?hit.id:this.hand
+    if(mine&&id===52&&inventoryIds(chestContents(this,cell)).length){
+      this.notify('Empty this chest before mining it');return false
+    }
     const tool=isTool(this.hand)&&this.hasGear(this.hand)?this.hand:0
-    const stone=[3,14,16,18,20,21].includes(id)
+    const stone=[3,14,16,18,20,21,61].includes(id)
+    if(mine&&id===61&&!this.creative&&tool!==41&&tool!==42){
+      this.notify('Sapphire needs a stone or copper pick');return false
+    }
     const leaves=[7,15,19].includes(id),soil=[1,2,6,11,13].includes(id)
     const bonus=(stone&&tool>=40&&tool<=42)||(tool===43&&id===4)||(soil&&tool===44)||(leaves&&tool===45)
     if(mine&&!this.creative){
@@ -151,13 +163,15 @@ export class Run {
       if(target!==this.lastHit||this.work<=0){this.lastHit=target;this.strength=0}
       this.work=1.35
       if(++this.strength<needed){
+        this.strike={cell,needed,id}
         this.cooldown=.23;this.fx('chip',cell,id)
-        this.notify(names[id]+' • '+this.strength+' / '+needed+'  ·  Hold to mine')
+        this.notify(names[id]+' • '+this.strength+' / '+needed+'  ·  Keep mining')
         return true
       }
     }
-    this.lastHit=null;this.work=0
+    this.lastHit=null;this.work=0;this.strike=null
     const changes=[]
+    let apples=0
     const stock=mine||this.creative?Infinity:this.pack[id]||0
     if(!mine&&!stock){this.notify('No '+names[id]+' left. Mine or craft some.');return false}
     const dx=-Math.sin(heading),dz=-Math.cos(heading)
@@ -175,19 +189,36 @@ export class Run {
       if(mine&&old!==hit.id&&tool===45)continue
       if(mine?old!==hit.id:solid(old)||this.occupied(x,y,z)||this.night.mobs.some(m=>
         Math.abs(x+.5-m.x)<.8&&Math.abs(z+.5-m.z)<.8&&y+1>m.y&&y<m.y+2))break
+      const natural=mine&&leaves&&!this.creative&&this.land.edits[key(x,z)]?.[index(x,y,z)]===undefined
       if(!this.land.set(x,y,z,mine?0:id))break
+      if(natural&&rand(x,z,y+43)<.19)apples++
       changes.push([x,y,z,old])
     }
     if(!changes.length)return false
     const delta=changes.length*(mine?1:-1)
-    if(!this.creative)this.pack[id]=(this.pack[id]||0)+delta
+    const drop=plot(id)?53:id,extra={}
+    const planted={}
+    if(plot(id))for(const [x,y,z] of changes){
+      const coord=[x,y,z]
+      if(mine){
+        if(id===55)extra[56]=(extra[56]||0)+3
+        else planted[coord]=this.plants[coord]??this.age
+        delete this.plants[coord]
+      }else this.plants[coord]=this.age
+    }
+    if(apples)extra[58]=apples
+    if(!this.creative)this.pack[drop]=(this.pack[drop]||0)+delta
+    for(const [other,n] of Object.entries(extra))this.pack[other]=(this.pack[other]||0)+n
     if(mine)this.broken+=changes.length
     else this.built+=changes.length
-    this.undo.push({changes,id,delta,tool:mine&&bonus?tool:0,remaining:this.remaining(tool),quantity:this.pack[tool]})
+    this.undo.push({changes,id,drop,extra,planted,delta,tool:mine&&bonus?tool:0,remaining:this.remaining(tool),quantity:this.pack[tool]})
     if(this.undo.length>40)this.undo.shift()
     this.cooldown=mine&&!bonus&&!this.creative?.31:.155
     this.remesh(changes);this.fx(mine?'mine':'place',cell,id)
-    if(mine&&!this.creative)this.notify('+'+changes.length+' '+names[id]+'  ·  '+this.pack[id]+' in bag')
+    if(mine&&!this.creative){
+      const found=Object.entries(extra).map(([item,n])=>'   +'+n+' '+names[item]).join('')
+      this.notify('+'+changes.length+' '+names[drop]+(found||'  ·  '+this.pack[drop]+' in bag'))
+    }
     if(mine&&bonus)this.wear(tool)
     this.mark()
     return true
@@ -195,14 +226,17 @@ export class Run {
   revert(){
     const last=this.undo.at(-1)
     if(!last)return this.notify('Nothing to undo')
-    const {changes,id,delta}=last
+    const {changes,id,delta,drop,extra,planted}=last
     for(const [x,y,z,old] of changes){
       if(solid(old)&&this.occupied(x,y,z))return this.notify('Step away from that block first')
       if(!this.land.chunks.has(key(x,z)))return this.notify('Move closer to your last edit')
     }
     this.undo.pop()
     for(const c of changes)this.land.set(...c)
-    if(!this.creative)this.pack[id]-=delta
+    if(!this.creative)this.pack[drop]-=delta
+    for(const [other,n] of Object.entries(extra))this.pack[other]-=n
+    for(const [x,y,z] of changes)delete this.plants[[x,y,z]]
+    Object.assign(this.plants,planted)
     if(last.tool&&!this.creative){
       this.pack[last.tool]=last.quantity
       this.wearLeft[last.tool]=last.remaining
@@ -224,18 +258,20 @@ export class Run {
     this.yaw=0;this.pitch=-.34;this.vy=0;this.flight=false;this.air=10
     this.mark()
   }
-  hurt(n){
+  hurt(n,monster=false){
     if(this.creative)return
     this.damageTime=.32
+    if(monster)n*=1-this.armor*.25
     this.hp-=n;this.fx('hurt');this.mark()
     if(this.hp<=0){
-      this.respawn();this.hp=10
+      this.respawn();this.hp=10; this.hunger=Math.max(6,this.hunger)
       this.notify('Back at camp • inventory kept')
     }else this.notify('−'+n+' health')
   }
   tick(dt,input){
     const p=this.pos,swim=this.water
     const {forward,side,jump,down,yaw,sprint}=input
+    tend(this,dt,forward||side?sprint?2.5:1.4:1)
     if(this.cycle)this.day=(this.day+dt)%480
     this.cooldown=Math.max(0,this.cooldown-dt)
     this.work=Math.max(0,this.work-dt)
@@ -243,7 +279,7 @@ export class Run {
     this.facing=yaw
     this.night.step(this,dt)
     this.sinceSave+=dt
-    const speed=(this.flight?7:swim?3.2:4.6)*(sprint?1.65:1)*dt/Math.max(1,Math.hypot(forward,side))
+    const speed=(this.flight?7:swim?3.2:4.6)*(sprint&&this.hunger>1?1.65:1)*dt/Math.max(1,Math.hypot(forward,side))
     const c=Math.cos(yaw),s=Math.sin(yaw)
     for(const [k,d] of [['x',(side*c-forward*s)*speed],['z',(-forward*c-side*s)*speed]]){
       if(!d)continue
@@ -274,7 +310,7 @@ export class Run {
         if(this.air<0){this.hurt(2);this.air=1.5}
       }else{
         this.air=10
-        this.hp=Math.min(10,this.hp+dt*.12)
+        if(this.hunger>=4)this.hp=Math.min(10,this.hp+dt*.12)
       }
     }
     if(this.sinceSave>(this.dirty?1:12))this.save()

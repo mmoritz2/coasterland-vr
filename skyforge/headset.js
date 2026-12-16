@@ -2,7 +2,8 @@ import * as T from '../assets/three.module.min.js'
 import {eye} from './play.js'
 import {panel,hitControl} from './menu.js'
 import {heldGear} from './gear.js'
-import {names,isTool} from './land.js'
+import {glove} from './gloves.js'
+import {names,isTool,useLabel} from './land.js'
 import {icon} from './tiles.js'
 
 function face(canvas,width,order){
@@ -26,8 +27,9 @@ export function headset(renderer,rig,scene,app){
   const xr=renderer.xr,board=face(panel,1.62,20)
   const mini=document.createElement('canvas')
   mini.width=640;mini.height=210
-  const wrist=face(mini,.34,18)
-  wrist.position.set(0,.095,-.09);wrist.rotation.x=-.32
+  const wrist=face(mini,.301,18)
+  wrist.position.set(-.185,.125,-.12)
+  wrist.rotation.set(-.18,.26,0)
   board.visible=false;scene.add(board)
   const ray=new T.Raycaster(),origin=new T.Vector3(),dir=new T.Vector3()
   const right=new T.Vector3(),prev=new T.Vector3(),head=new T.Vector3()
@@ -38,18 +40,15 @@ export function headset(renderer,rig,scene,app){
     laser.rotation.x=Math.PI/2
     const dot=new T.Mesh(new T.SphereGeometry(.011,8,6),new T.MeshBasicMaterial({color:0xffe483,depthTest:false,transparent:true}))
     dot.renderOrder=24
-    const glove=new T.Mesh(new T.BoxGeometry(.065,.064,.114),new T.MeshBasicMaterial({color:0x32506f}))
-    glove.position.set(0,-.025,.048);glove.rotation.x=.29
-    c.add(laser,dot,glove)
+    c.add(laser,dot)
     const box=outline(0xffffff)
     scene.add(box)
-    const hand={gear:heldGear(c),c,laser,dot,box,glove,pressed:[],held:false,source:null,hit:null}
+    const hand={gear:heldGear(c),c,laser,dot,box,glove:glove(c),pressed:[],held:false,source:null,hit:null}
     c.addEventListener('connected',e=>{
       hand.source=e.data
       hand.left=e.data.handedness==='left'
-      const color=hand.left?0xffac67:0x78ffff
-      for(const m of [laser,dot,box])m.material.color.setHex(color)
-      if(hand.left)c.add(wrist)
+      if(hand.left){c.add(wrist);lastText=''}
+      else if(wrist.parent===c)c.remove(wrist)
     })
     c.addEventListener('disconnected',()=>{hand.source=null;hand.held=false;hand.box.visible=false})
     c.addEventListener('selectstart',()=>{hand.held=true;hand.tap=true})
@@ -59,11 +58,14 @@ export function headset(renderer,rig,scene,app){
   let lastFloor=0,lift=0
   let first=true,turnHeld=false,anchorY=0,lastText='',until=0,msg='',yaw=0
   function readWrist(g){
-    const note=performance.now()<until?msg:g.night.active?'Tap a creature to repel it':'LT Mine   RT Place   X Bag'
+    const use=hands.find(h=>h.source&&h.left!==g.mineLeft)
+    const action=useLabel(use?.hit?.id)
+    const note=performance.now()<until?msg:action?(g.mineLeft?'RT  ':'LT  ')+action:
+      g.night.active?'Tap a creature to repel it':g.mineLeft?'LT Mine   RT Place   X Bag':'RT Mine   LT Place   X Bag'
     const stock=g.creative?'':isTool(g.hand)&&g.hasGear(g.hand)&&isFinite(g.remaining())?' · '+g.remaining()+' uses':(' × '+(g.pack[g.hand]||0))
     const label=names[g.hand]+stock+(g.batch?'   Line':'')
     const status=g.creative?(g.flight?'Flying • A up / Y down':'A Jump   B Fly   Grips cycle'):
-      'Health '+Math.ceil(g.hp)+'/10   Air '+Math.ceil(g.air)
+      'HP '+Math.ceil(g.hp)+'   Food '+Math.ceil(g.hunger)+(g.under?'   Air '+Math.ceil(g.air):g.armor?'   Armor '+g.armor:'   Y '+Math.floor(g.pos.y))
     if(lastText===label+note+status)return
     lastText=label+note+status
     const c=mini.getContext('2d')
@@ -77,7 +79,7 @@ export function headset(renderer,rig,scene,app){
   }
   function recenter(){
     first=true;turnHeld=false;lift=0;lastFloor=0;lastText=''
-    for(const h of hands){h.pressed=[];h.held=h.block=h.tap=false;h.hit=null;h.box.visible=false}
+    for(const h of hands){h.pressed=[];h.held=h.block=h.tap=h.repeating=false;h.holdTime=0;h.hit=null;h.box.visible=false}
     board.visible=false
   }
   function locate(g,dt=0) {
@@ -101,7 +103,9 @@ export function headset(renderer,rig,scene,app){
       board.updateMatrixWorld(true)
     }
     board.visible=open;board.material.map.needsUpdate=true
-    for(const h of hands)h.block=h.held||!!h.pressed[0]
+    for(const h of hands){
+      h.block=h.held||!!h.pressed[0];h.holdTime=0;h.repeating=false
+    }
   }
   function input(g,dt){
     wrist.visible=!board.visible
@@ -127,8 +131,15 @@ export function headset(renderer,rig,scene,app){
       const {source,c,laser,dot,left}=h
       h.box.visible=false
       if(!source||!c.visible)continue
-      h.gear(!left&&!browsing&&g.hasGear(g.hand)?g.hand:0,true,g.cooldown>0?Math.sin(g.cooldown*9)*.55:0)
+      const mine=left===g.mineLeft
+      if(h.mine!==mine){
+        h.mine=mine;h.color=mine?0xffaa54:0x5dffff
+        for(const m of [laser,dot,h.box])m.material.color.setHex(h.color)
+      }
+      const id=!browsing&&g.hasGear(g.hand)?g.hand:0
+      h.gear(mine?id:0,true,g.cooldown>0?Math.sin(g.cooldown*9)*.55:0,left)
       const pad=source.gamepad,axes=pad?.axes||[],buttons=pad?.buttons||[]
+      h.glove(left,mine,!mine&&!isTool(id)?id:0,buttons[0]?.value||0,buttons[1]?.value||0)
       const pressed=Array.from(buttons,b=>b.pressed)
       const edge=i=>pressed[i]&&!h.pressed[i]
       const x=axes[2]||axes[0]||0,y=axes[3]||axes[1]||0
@@ -139,6 +150,7 @@ export function headset(renderer,rig,scene,app){
       c.getWorldPosition(origin);c.getWorldDirection(dir).negate()
       let len
       if(browsing){
+        dot.material.color.setHex(h.color)
         ray.set(origin,dir)
         const cross=ray.intersectObject(board,false)[0]
         h.hover=cross?hitControl(cross.uv.x*980,(1-cross.uv.y)*700):''
@@ -147,17 +159,19 @@ export function headset(renderer,rig,scene,app){
         len=cross?.distance||1.7
       }else{
         h.hit=g.trace(origin,dir)
-        dot.material.color.setHex(h.hit?.mob?0xff4433:left?0xffac67:0x78ffff)
-        point(h.box,left||isTool(g.hand)?h.hit?.p:h.hit?.near)
+        const use=!mine&&useLabel(h.hit?.id)
+        dot.material.color.setHex(h.hit?.mob?0xff4433:use?0xffec62:h.color)
+        point(h.box,mine||isTool(g.hand)||use?h.hit?.p:h.hit?.near)
         len=h.hit?.d||2.8
         if(!trigger)h.holdTime=0
         if(trigger&&!h.block){
-          if(!h.holdTime&&g.act(left?'mine':'place',h.hit,yaw)){
+          if(!h.holdTime&&(!use||click)&&g.act(mine?'mine':isTool(g.hand)?'use':'place',h.hit,yaw)){
+            if(board.visible){active=true;h.block=true}
             h.holdTime=h.repeating?.16:.4
             h.repeating=true
             pad?.hapticActuators?.[0]?.pulse?.(.32,42)?.catch?.(()=>{})
           }
-          h.holdTime=Math.max(0,(h.holdTime||0)-dt)
+          h.holdTime=Math.max(0,(h.holdTime??0)-dt)
         }else h.repeating=false
         if(edge(1))g.select(g.slotIndex+(left?-1:1))
         if(left){
@@ -184,5 +198,5 @@ export function headset(renderer,rig,scene,app){
   }
   return {input,locate,redraw,recenter,
     note(text){msg=text;until=performance.now()+2000},
-    state(){return hands.map(h=>({side:h.source?.handedness,visible:h.c.visible,target:h.hit,hover:h.hover}))}}
+    state(){return hands.map(h=>({side:h.source?.handedness,action:h.mine?'mine':'place',visible:h.c.visible,target:h.hit,hover:h.hover}))}}
 }

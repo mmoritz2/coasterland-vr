@@ -6,23 +6,26 @@
   <meta name="theme-color" content="#172a40">
   <title>Blockvale • A world of your own</title>
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="style.css?v=night1">
+  <link rel="stylesheet" href="style.css?v=harvest1">
   <script type="importmap">
   {"imports":{
-    "./beasts.js":"./beasts.js?v=night1",
-    "./effects.js":"./effects.js?v=night1",
-    "./gear.js":"./gear.js?v=night1",
-    "./headset.js":"./headset.js?v=night1",
-    "./land.js":"./land.js?v=night1",
-    "./light.js":"./light.js?v=night1",
-    "./menu.js":"./menu.js?v=night1",
-    "./mesh.js":"./mesh.js?v=night1",
-    "./night.js":"./night.js?v=night1",
-    "./play.js":"./play.js?v=night1",
-    "./sky.js":"./sky.js?v=night1",
-    "./tiles.js":"./tiles.js?v=night1",
-    "./ui.js":"./ui.js?v=night1",
-    "./wildlife.js":"./wildlife.js?v=night1"
+    "./beasts.js":"./beasts.js?v=harvest1",
+    "./effects.js":"./effects.js?v=harvest1",
+    "./farm.js":"./farm.js?v=harvest1",
+    "./mill.js":"./mill.js?v=harvest1",
+    "./gloves.js":"./gloves.js?v=harvest1",
+    "./gear.js":"./gear.js?v=harvest1",
+    "./headset.js":"./headset.js?v=harvest1",
+    "./land.js":"./land.js?v=harvest1",
+    "./light.js":"./light.js?v=harvest1",
+    "./menu.js":"./menu.js?v=harvest1",
+    "./mesh.js":"./mesh.js?v=harvest1",
+    "./night.js":"./night.js?v=harvest1",
+    "./play.js":"./play.js?v=harvest1",
+    "./sky.js":"./sky.js?v=harvest1",
+    "./tiles.js":"./tiles.js?v=harvest1",
+    "./ui.js":"./ui.js?v=harvest1",
+    "./wildlife.js":"./wildlife.js?v=harvest1"
   }}
   </script>
 </head>
@@ -47,6 +50,8 @@
   <footer id="foot"><i data-i="save"></i><span>Saves on this device</span></footer>
   <section id="hud" hidden>
     <div id="aim"></div>
+    <div id="use" hidden></div>
+    <canvas id="vitals" width="580" height="32" hidden></canvas>
     <button id="pause" data-i="pause" aria-label="Game menu"></button>
     <div id="meters"></div>
     <div id="label"></div>
@@ -61,6 +66,6 @@
   </section>
   <div id="sheet" hidden></div>
   <div id="notice" role="status" hidden></div>
-  <script type="module" src="main.js?v=night1"></script>
+  <script type="module" src="main.js?v=harvest1"></script>
 </body>
 </html>

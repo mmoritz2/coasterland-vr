@@ -53,6 +53,9 @@ body.aiming #aim:after,body.aiming #aim:before{background:#ff9d4e}
 #label{bottom:calc(5.5vh + clamp(34px,8.7vw,60px) + 18px);font-size:16px;background:#102237aa;padding:.38em .85em;border-radius:9px}
 #tips{bottom:1.6vh;font-size:clamp(11px,1.3vw,14px);text-shadow:0 1px 3px #000,0 0 6px #000}
 #meters{white-space:normal;max-width:74vw;font-size:14px;top:4vh;left:3vw;transform:none;background:#112944be;border-radius:10px;padding:10px 15px;gap:9px}
+#use{position:absolute;top:55%;left:50%;transform:translateX(-50%);border-radius:8px;background:#0d213beb;padding:7px 14px;font-size:14px;color:#ffda77;white-space:nowrap}
+#vitals{position:absolute;bottom:calc(5.5vh + clamp(34px,8.7vw,60px) + 18px);left:50%;transform:translateX(-50%);width:min(92vw,580px);filter:drop-shadow(0 2px 2px #061c29aa)}
+#vitals:not([hidden]) ~ #label{bottom:calc(5.5vh + clamp(34px,8.7vw,60px) + min(5.1vw,32px) + 21px)}
 #touch{display:none}
 @media(pointer:coarse){
  #touch{display:block}

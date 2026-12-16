@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import {pantry,loft,gearHub} from './mill.js'
+import {chestContents,transfer,eat} from './farm.js'
 import {Run} from './play.js'
-import {recipes,uses} from './land.js'
+import {recipes,uses,equippable} from './land.js'
 
 const db=new Map()
 globalThis.localStorage={getItem:key=>db.get(key)??'null',setItem:(k,v)=>db.set(k,v)}
@@ -70,7 +72,7 @@ assert.ok(!g.nearby(32))
 
 // Every recipe can be made at its intended station. Ingredient checks also
 // prevent a second craft when the materials have been spent.
-assert.equal(recipes.length,32)
+assert.equal(recipes.length,40)
 for(const [i,[id,n,needs,station]] of recipes.entries()){
   g=start()
   g.pack={...needs}
@@ -79,7 +81,7 @@ for(const [i,[id,n,needs,station]] of recipes.entries()){
   g.craft(i)
   assert.equal(g.pack[id],n)
   assert.equal(g.afford(recipes[i]),false)
-  if(id<48)assert.equal(g.hand,id)
+  if(equippable(id))assert.equal(g.hand,id)
 }
 for(const [tool,id,offsets] of [
   [43,4,[[0,0,0],[0,1,0],[0,2,0],[0,3,0]]],
@@ -164,4 +166,76 @@ g=start(true,true);g.day=343
 advance(g,25)
 assert.equal(g.night.mobs.length,5)
 assert.equal(g.hp,10)
-console.log('Passed 32 recipes, stations, tiered tools, wear, saves, healing, shelter, monster cues, night shards and dawn')
+// Verify persistent per-chest stacks, guarded mining and no regenerated loot.
+g=start()
+for(let i=0;i<3;i++){
+  const valley=new Run(i,false)
+  valley.land.make(-1,0);valley.land.make(-1,-2)
+  assert.equal(valley.land.at(...gearHub),22)
+  assert.equal(valley.land.at(...pantry),52)
+  assert.equal(valley.land.at(...loft),52)
+}
+assert.equal(mine(g,...pantry),false)
+g.openChest=pantry
+transfer(g,58,true,false)
+assert.equal(g.pack[58],1)
+assert.equal(chestContents(g,pantry)[58],3)
+assert.equal(chestContents(g,loft)[49],4)
+g=start(false)
+g.openChest=pantry
+assert.equal(chestContents(g,pantry)[58],3)
+for(const id of Object.keys(chestContents(g,pantry)))transfer(g,+id,true,true)
+assert.equal(g.pack[58],4)
+assert.ok(mine(g,...pantry))
+g.equip(52)
+advance(g,.5)
+assert.ok(g.act('place',{p:[-2,26,2],id:1,near:pantry}))
+assert.deepEqual(chestContents(g,pantry),{})
+transfer(g,57,false,true)
+assert.equal(chestContents(g,pantry)[57],2)
+assert.equal(g.pack[57],undefined)
+assert.equal(g.undo.length,0)
+g=start(false)
+assert.equal(chestContents(g,pantry)[57],2)
+assert.equal(mine(g,...pantry),false)
+
+const crop=[-2,27,1]
+assert.equal(g.land.at(...crop),55)
+assert.ok(g.act('place',{id:55,p:crop}))
+assert.equal(g.pack[56],3)
+assert.equal(g.land.at(...crop),53)
+advance(g,27)
+assert.equal(g.land.at(...crop),54)
+g.save();g=start(false)
+advance(g,35)
+assert.equal(g.land.at(...crop),55)
+assert.equal(Object.keys(g.plants).length,0)
+g.land.set(2,27,5,33)
+craft(g,57)
+assert.equal(g.pack[57],2)
+g.hunger=2;g.hp=6
+advance(g,2);assert.equal(g.hp,6)
+eat(g,57)
+assert.ok(g.hunger>5&&g.hp>7)
+assert.equal(g.pack[57],1)
+assert.ok(mine(g,...crop))
+assert.equal(g.pack[56],3)
+g.revert()
+assert.equal(g.land.at(...crop),55)
+assert.equal(g.pack[56],0)
+
+g=start();g.land.set(1,27,4,61)
+assert.equal(mine(g,1,27,4),false)
+g.pack[41]=1;g.equip(41)
+assert.ok(mine(g,1,27,4))
+assert.equal(g.pack[61],1)
+g.land.set(1,27,5,32)
+g.pack[49]=4;g.pack[61]+=2
+craft(g,60);g.hurt(2,true)
+assert.equal(g.hp,8.5)
+craft(g,62);g.hurt(2,true)
+assert.equal(g.hp,7.5)
+g.hurt(2)
+assert.equal(g.hp,5.5)
+console.log('Passed crops, baking, food, storage, sapphire mining and armor')
+console.log('Passed 40 recipes, stations, tiered tools, wear, saves, healing, shelter, monster cues, night shards and dawn')

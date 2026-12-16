@@ -1,6 +1,7 @@
 import {names,recipes,hints,isTool} from './land.js'
 import {places,storage} from './play.js'
 import {icon} from './tiles.js'
+import {food,chestContents,inventoryIds} from './farm.js'
 
 const cols=['#182d46','#25435f','#315574','#ffcf4a','#c3dbee','#fff']
 const [navy,base,over,gold,pale,white]=cols
@@ -34,9 +35,35 @@ export function drawPanel(g,page,hover,vr,message,sound){
   box(0,0,980,700,'#0c2137',34)
   box(4,4,972,688,navy,32)
   button('close','×',882,30,62,60,false,42)
-  const heading=page==='worlds'?'Choose your world':page==='help'?'How to play':page==='pause'?g.name:page==='craft'?'Crafting':page==='kit'?'Gear':'Block bag'
+  const heading=page==='chest'?'Chest':page==='food'?'Supplies':page==='worlds'?'Choose your world':page==='help'?'How to play':page==='pause'?g.name:page==='craft'?'Crafting':page==='kit'?'Gear':'Block bag'
   text(heading,44,62,40,white,'left',900)
-  if(page==='worlds'){
+  if(page==='chest'){
+    const contents=chestContents(g,g.openChest)
+    const bag=inventoryIds(g.pack),stored=inventoryIds(contents)
+    const pages=Math.max(1,Math.ceil(bag.length/16))
+    const current=Math.min(g.chestPage,pages-1)
+    const target=hover?.match(/^(put|take)-(\d+)$/)
+    text(target?names[+target[2]]:'Select a stack to move it',263,63,24,gold,'left',780,320)
+    button('amount',g.one?'Move one':'Move stack',615,30,248,60,true,24)
+    for(const [j,items] of [stored,bag.slice(current*16,current*16+16)].entries()){
+      const y=139+j*261
+      text(j?'Bag   /   '+(current+1)+' of '+pages:'Stored   /   '+items.length+' of 16',46,y-17,23,pale)
+      if(j&&pages>1){
+        button('prev','‹  Previous',550,y-47,182,48,false,21)
+        button('next','Next  ›',744,y-47,182,48,false,21)
+      }
+      for(let i=0;i<16;i++){
+        const id=items[i],x=46+i%8*112,h=y+12+Math.floor(i/8)*98
+        if(!id){box(x,h,105,90,'#0e2135',12);continue}
+        button((j?'put-':'take-')+id,'',x,h,105,90)
+        icon(c,id,x+48,h+43,72)
+        const count=(j?g.pack:contents)[id]
+        box(x+53,h+58,48,29,'#11213ade',8)
+        text(count,x+78,h+73,19,white,'center',800,44)
+      }
+    }
+    text(message||'Store blocks, food and supplies here. Tools and armor stay with you.',46,644,23,message?gold:pale)
+  }else if(page==='worlds'){
     text('Each world and mode has its own save on this device.',46,127,24,pale)
     for(const [i,name] of places.entries()){
       const y=175+i*125
@@ -52,10 +79,11 @@ export function drawPanel(g,page,hover,vr,message,sound){
     text('Creative gives you flight and unlimited materials.',50,584,24,gold)
     text('In Survival, build shelter and repel night creatures for shards.',50,629,24,pale)
   }else if(page==='help'){
+    button('triggers',g.mineLeft?'Mine left  •  Place right':'Mine right  •  Place left',454,30,406,60,true,24)
     for(const [i,label] of ['Action','Quest controllers','Desktop'].entries())text(label,[54,332,666][i],137,24,gold)
     const rows=[
       ['Move / turn','Left / right stick','WASD / mouse'],
-      ['Mine / place','Left / right trigger','Left / right click'],
+      ['Mine / place or use',g.mineLeft?'Left / right trigger':'Right / left trigger','Left / right click'],
       ['Next / previous','Right / left grip','Wheel or 1–8'],
       ['Jump / swim up','A','Space'],
       ['Flight • Creative','B, then A / Y up / down','G, Space / Shift'],
@@ -68,8 +96,8 @@ export function drawPanel(g,page,hover,vr,message,sound){
       if(i%2===0)box(38,y-24,904,48,base,9)
       row.forEach((s,j)=>text(s,[54,332,666][j],y,23,j===0?white:pale,'left',650,j===1?316:260))
     }
-    text('Night • Aim and tap either trigger or click to repel monsters.',50,614,23,gold)
-    text('Build a hearth for shelter. Gear holds tools, balm and night shards.',50,651,22,pale)
+    text('Tap the gold button to swap triggers. Either one repels monsters.',50,614,23,gold)
+    text('Use Place on a chest, wheat bed, workbench, kiln or bedroll.',50,651,22,pale)
   }else if(page==='pause'){
     text(g.mode+'    /    '+g.broken+' mined    /    '+g.built+' placed    /    '+g.crafted+' crafted',46,130,24,pale)
     for(const [i,[id,label]] of [
@@ -80,9 +108,40 @@ export function drawPanel(g,page,hover,vr,message,sound){
     ].entries())button(id,label,42+i%2*460,184+Math.floor(i/2)*108,436,87,!i,29)
     text(message||(storage.ok?'Saved automatically on this device':'Storage unavailable • edits are temporary'),46,642,24,message?gold:pale)
   }else{
-    for(const [i,[key,label]] of [['bag','Blocks'],['kit','Gear'],['craft','Craft'],['pause','Menu']].entries())
-      button(key,label,302+i*143,30,133,60,page===key,24)
-    if(page==='bag'){
+    for(const [i,[key,label]] of [['bag','Blocks'],['kit','Gear'],['food','Food'],['craft','Craft'],['pause','Menu']].entries())
+      button(key,label,268+i*121,30,114,60,page===key,23)
+    if(page==='food'){
+      const vest=g.armor===2?62:60
+      box(40,116,900,105,'#10263b')
+      text('Health   '+Math.ceil(g.hp)+' / 10',66,147,24,white)
+      text('Food   '+Math.ceil(g.hunger)+' / 10',324,147,24,white)
+      for(let i=0;i<10;i++){
+        box(66+22*i,175,18,16,i<Math.ceil(g.hp)?'#ff7467':base,4)
+        box(324+22*i,175,18,16,i<Math.ceil(g.hunger)?gold:base,4)
+      }
+      icon(c,vest,638,167,73)
+      text(g.armor?names[vest]:'No armor',695,148,24,white)
+      text(g.armor?g.armor*25+'% less monster damage':'Craft a vest at a bench',695,185,18,pale)
+      for(const [i,id] of [58,57,59].entries()){
+        const x=40+i*303
+        button('eat-'+id,'',x,238,293,96)
+        icon(c,id,x+51,286,76)
+        text(names[id]+'   × '+(g.creative?'∞':g.pack[id]||0),x+101,268,23)
+        text('Eat   +'+food[id]+' food',x+101,306,21,gold)
+      }
+      for(const [i,id] of [52,53,61,63,64].entries()){
+        const x=40+i*182
+        button('item-'+id,'',x,352,171,143,g.hand===id)
+        icon(c,id,x+84,398,75)
+        text(names[id],x+85,452,21,id===g.hand?navy:white,'center')
+        text(g.creative?'Unlimited':(g.pack[id]||0)+' in bag',x+85,478,17,id===g.hand?navy:pale,'center')
+      }
+      icon(c,56,71,552,56)
+      text('Grain   '+(g.pack[56]||0),110,552,24,pale)
+      button('homestead','Farm recipes',317,519,295,65)
+      button('close-play','Resume',633,519,303,65,true)
+      text(message||'Use Place on golden wheat to harvest. Find apples by mining leaves.',44,635,22,message?gold:pale)
+    }else if(page==='bag'){
       const id=hover?.startsWith('item-')?+hover.slice(5):g.hand
       text(names[id]+(g.creative?'    /    Unlimited':'    /    '+(g.pack[id]||0)+' in bag'),46,130,25,gold)
       text('Select a block for slot '+(g.slotIndex+1),930,130,23,pale,'right')
@@ -126,8 +185,8 @@ export function drawPanel(g,page,hover,vr,message,sound){
       if(message){box(35,102,909,49,navy);text(message,44,127,24,gold)}
     }else{
       const tab=g.recipeTab||0
-      for(const [i,name] of ['Basics','Workshop','Tools','Finishes'].entries())
-        button('tab-'+i,name,42+i*227,113,214,58,tab===i,23)
+      for(const [i,name] of ['Basics','Workshop','Tools','Finishes','Farm'].entries())
+        button('tab-'+i,name,42+i*181,113,171,58,tab===i,23)
       for(let j=0;j<8;j++){
         const i=tab*8+j,r=recipes[i]
         const [out,n,needs,station]=r,x=42+j%2*458,y=187+Math.floor(j/2)*106
@@ -139,7 +198,7 @@ export function drawPanel(g,page,hover,vr,message,sound){
         const list=Object.entries(needs).map(([b,v])=>names[b]+' '+(g.creative?v:(g.pack[b]||0)+'/'+v)).join(' + ')
         text(list,x+94,y+69,21,can?'#a7ef74':'#fed6b4','left',650,325)
       }
-      const tip=g.creative?'Creative • Select a recipe to preview its result. Materials are free.':
+      const tip=tab===4?'Harvest golden wheat for grain. Mine sapphire below 15 with a stone pick.':g.creative?'Creative • Select a recipe to preview its result. Materials are free.':
         'Green means ready. Stand within five blocks of the station shown.'
       text(message||tip,44,646,23,message?gold:pale)
     }
