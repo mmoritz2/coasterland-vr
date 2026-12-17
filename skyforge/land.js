@@ -2,6 +2,8 @@
 // straddle a chunk boundary, is a function of the seed and world coordinates.
 import {localTree,regionAt,shapeLand,townAt,village} from './regions.js'
 import {homestead} from './mill.js'
+import {additions,cutout,deviceActions,extendedRecipes,newLight,stationBlock} from './workshop.js'
+import {digColumn,oreAt} from './caverns.js'
 export const C = 16, H = 80, SEA = 22
 export const blocks = [
   ['Air'], ['Meadow','#80bd42'], ['Earth','#a06640'], ['Granite','#8793a0'],
@@ -20,14 +22,14 @@ export const blocks = [
   ['Chest','#b7662c'], ['Wheat bed','#98b745'], ['Shoots','#77bc42'], ['Ripe wheat','#ffbd37'],
   ['Grain','#efba44'], ['Bread','#f6a938'], ['Apple','#fa3d36'], ['Apple pie','#ea802d'],
   ['Copper vest','#da774b'], ['Sapphire','#346aff'], ['Azure vest','#3fb5ec'], ['Star glass','#4b9fff'],
-  ['Hay bale','#e2ae2d']
+  ['Hay bale','#e2ae2d'],...additions
 ]
 export const names = blocks.map(b=>b[0])
-export const isTool=id=>id>=40&&id<=47
-export const equippable=id=>id<48||[52,53,61,63,64].includes(id)
+export const isTool=id=>id>=40&&id<=47||id===129||id===130
+export const equippable=id=>id<48||[52,53,61,63,64].includes(id)||id>=65&&id<=130
 export const plot=id=>id>=53&&id<=55
 const actions={32:'Workbench',33:'Kiln',36:'Sleep',52:'Open chest',53:'Growing',54:'Growing',55:'Harvest wheat'}
-export const useLabel=id=>actions[id]
+export const useLabel=id=>actions[id]||deviceActions[id]
 export const uses=[36,84,180,90,96,120,Infinity,60]
 export const hints=[
   'Break stone with one tap. Best for getting started.',
@@ -39,9 +41,9 @@ export const hints=[
   'Lights your path while held. Never runs out.',
   'Aim at a monster and tap to banish it in one flash.',
 ]
-export const emits=id=>id===10||id===33||id===34||id===35||id===39||id===63
+export const emits=id=>id===10||id===33||id===34||id===35||id===39||id===63||newLight(id)
 export const solid = id => !!id && id !== 12
-export const covers = id => solid(id) && id !== 9 && id !== 37
+export const covers = id => solid(id) && id !== 9 && id !== 37 && !cutout(id)
 export const recipes = [
   [5,4,{4:1}], [8,4,{2:2,3:1}], [9,4,{6:2}], [10,4,{16:1,4:1}],
   [17,4,{3:3}], [26,4,{3:2,16:1}], [25,4,{3:2,6:1}], [23,4,{1:2}],
@@ -57,6 +59,7 @@ export const recipes = [
   // Homestead
   [52,1,{5:6}],[53,2,{1:1,2:1}],[57,2,{56:3},33],[59,1,{56:2,58:1},33],
   [60,1,{49:4},32],[62,1,{60:1,61:3},32],[63,4,{61:1,9:2}],[64,2,{56:3}],
+  ...extendedRecipes
 ]
 export const key = (x,z)=>Math.floor(x/C)+','+Math.floor(z/C)
 const mod = a=> a & (C-1)
@@ -183,10 +186,11 @@ export class World {
           else if(n<.067&&y<17)b=18
           // Shared two-block cells form small veins, even across negative coordinates.
           else if(y<15&&n<.85&&rand(x>>1,z>>1,(y>>1)+231)<.016)b=61
-          else if(y<5)b=14
+          else b=oreAt(x,y,z,this.seed,n,rand)
         }
         data[start+y]=b
       }
+      digColumn(data,start,x,z,h,this.seed,rand)
     }
     for(const params of forest)tree(put,...params)
     if(cx>=-1&&cx<=1&&cz>=-2&&cz<=0){
@@ -200,7 +204,7 @@ export class World {
     const lamps=new Set(),stations=new Set()
     for(let i=0;i<data.length;i++){
       if(emits(data[i]))lamps.add(i)
-      if(data[i]>=32&&data[i]<=36)stations.add(i)
+      if(stationBlock(data[i]))stations.add(i)
     }
     const chunk={cx,cz,data,top,lamps,stations}
     this.chunks.set(k,chunk)
@@ -225,7 +229,7 @@ export class World {
     if(!chunk||y<1||y>=H)return false
     if(emits(chunk.data[i]))chunk.lamps.delete(i)
     if(emits(id))chunk.lamps.add(i)
-    if(id>=32&&id<=36)chunk.stations.add(i)
+    if(stationBlock(id))chunk.stations.add(i)
     else chunk.stations.delete(i)
     chunk.data[i]=id
     this.updateHeight(chunk,Math.floor(i/H))

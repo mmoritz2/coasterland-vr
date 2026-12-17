@@ -72,7 +72,7 @@ assert.ok(!g.nearby(32))
 
 // Every recipe can be made at its intended station. Ingredient checks also
 // prevent a second craft when the materials have been spent.
-assert.equal(recipes.length,40)
+assert.equal(recipes.length,112)
 for(const [i,[id,n,needs,station]] of recipes.entries()){
   g=start()
   g.pack={...needs}
@@ -251,4 +251,4 @@ assert.equal(g.hp,7.5)
 g.hurt(2)
 assert.equal(g.hp,5.5)
 console.log('Passed crops, baking, food, storage, sapphire mining and armor')
-console.log('Passed 40 recipes, stations, tiered tools, wear, saves, healing, shelter, monster cues, night shards and dawn')
+console.log('Passed 112 recipes, stations, tiered tools, wear, saves, healing, shelter, monster cues, night shards and dawn')

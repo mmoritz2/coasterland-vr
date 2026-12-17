@@ -1,8 +1,10 @@
 import {names,key,index,plot,isTool} from './land.js'
 import {pantry,loft} from './mill.js'
+import {mineChest} from './caverns.js'
 
 export const food={57:4,58:2,59:7}
 const initial={
+  [mineChest]:{4:4,5:8,48:4,65:3,73:2,57:2,10:6,3:7},
   [pantry]:{4:3,53:2,58:4,57:2,32:1},
   [loft]:{49:4,61:1,56:5,16:2,36:1}
 }
@@ -45,9 +47,19 @@ export function useBlock(g,hit){
   if(id===52){
     g.openChest=p;g.chestPage=0
     g.fx('chest',p);g.open('chest')
+  }else if(id===121||id===122){
+    g.recipeTab=id===121?5:6;g.open('craft')
+    g.notify(id===121?'Forge steel here. See Devices and Delving for upgrades.':'Cut stone or select Jewels to compress gemstones.')
+  }else if(id===124){
+    if(g.hp>=10){g.notify('Already healthy');return true}
+    if(!g.creative&&!g.pack[56]){g.notify('The spring needs one grain');return true}
+    if(!g.creative){g.pack[56]--;g.undo.length=0}
+    g.hp=10;g.fx('craft');g.mark();g.save();g.notify('Health restored')
+  }else if(id===125){
+    g.respawn();g.fx('arrival');g.notify('Returned to camp')
   }else if(id===32||id===33){
     g.recipeTab=id===32?2:1;g.open('craft')
-    if(id===33)g.notify('Smelt in Workshop or bake bread and pie in Farm')
+    if(id===33)g.notify('Choose Metals for ore, Lights or Glass for decoration, Farm for food.')
   }else if(id===36)g.rest()
   else if(plot(id)){
     if(id===55){

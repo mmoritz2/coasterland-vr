@@ -1,6 +1,6 @@
 import * as T from '../assets/three.module.min.js'
 import {recordSurface,shadeLand,shadeWater,updateLight} from './light.js'
-import {C,H,rand,key,covers,index,emits,plot} from './land.js'
+import {C,H,rand,key,covers,index,emits,plot,blocks} from './land.js'
 import {tile,map} from './tiles.js'
 
 const axes=[
@@ -26,8 +26,8 @@ function batch(){
 }
 function quad(b,t,flip=false,reverse=false){
   const i=b.xyz.length/3-4
-  const x=t%8*16,y=128-(t>>3)*16-16
-  for(const [a,h] of verts)b.uv.push((x+8+a*7.83)/128,(y+8+h*7.83)/128)
+  const x=t%8*16,y=256-(t>>3)*16-16
+  for(const [a,h] of verts)b.uv.push((x+8+a*7.83)/128,(y+8+h*7.83)/256)
   if(flip)b.ix.push(i,i+1,i+3,i+1,i+2,i+3)
   else b.ix.push(i,i+1,i+2,i,i+2,i+3)
   if(reverse)b.ix.push(i+2,i+1,i,i+3,i+2,i)
@@ -37,7 +37,7 @@ function geometry(batch,material) {
   g.setAttribute('position',new T.Float32BufferAttribute(batch.xyz,3))
   g.setAttribute('color',new T.Float32BufferAttribute(batch.rgb,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(batch.uv,2))
-  if(batch.glow)g.setAttribute('glow',new T.BufferAttribute(batch.glow,1))
+  if(batch.glow)g.setAttribute('glow',new T.BufferAttribute(batch.glow,3,true))
   g.setIndex(batch.ix)
   g.computeBoundingSphere()
   const m=new T.Mesh(g,material)
@@ -73,7 +73,7 @@ function meshChunk(w,chunk){
         let sunlight=liquid?1:shade*random
         if(!liquid&&!bright){
           const ceiling=sky[base+n[0]+n[2]*L]
-          if(ceiling>y+n[1])sunlight*=ceiling-y>7?.32:.6
+          if(ceiling>y+n[1])sunlight*=ceiling-y>7?.49:.65
           else if(sky[base+1+L]>y+1)sunlight*=.82
         }
         for(let vi=0;vi<4;vi++){
@@ -112,23 +112,28 @@ function meshChunk(w,chunk){
       const x=ox+C*i+Math.floor(lamp/H)%C+.5
       const y=lamp%H+.5,z=oz+C*k+Math.floor(lamp/(C*H))+.5
       if(x<ox-5||z<oz-5||x>ox+C+5||z>oz+C+5)continue
-      warmth??=new Float32Array((C+1)*(C+1)*H)
+      warmth??=new Uint8Array(3*(C+1)*(C+1)*H)
+      const id=other.data[lamp]
+      const tint=id>=97&&id!==121?new T.Color(blocks[id][1]):new T.Color(1,.58,.26)
+      const color=[tint.r,tint.g,tint.b].map(n=>255*(.09+.91*n))
       for(let a=Math.max(ox,x-4.5);a<=Math.min(ox+C,x+4.5);a++)
         for(let b=Math.max(oz,z-4.5);b<=Math.min(oz+C,z+4.5);b++)
           for(let j=Math.max(0,y-4.5);j<=Math.min(H-1,y+4.5);j++){
             const d=(a-x)**2+(b-z)**2+(j-y)**2
             const idx=(a-ox+(C+1)*(b-oz))*H+j
-            if(d<25)warmth[idx]=Math.max(warmth[idx],(1-d/25)**3)
+            if(d<25){
+              const power=(1-d/25)**2
+              for(let k=0;k<3;k++)warmth[idx*3+k]=Math.max(warmth[idx*3+k],power*color[k])
+            }
           }
     }
   }
-  terrain.glow=new Float32Array(terrain.xyz.length/3)
+  terrain.glow=new Uint8Array(terrain.xyz.length)
   if(warmth){
     const {xyz,rgb}=terrain
     for(let a=0;a<xyz.length;a+=3){
       const idx=(Math.round(xyz[a])-ox+(C+1)*(Math.round(xyz[a+2])-oz))*H+Math.round(xyz[a+1])
-      const glow=warmth[idx]
-      terrain.glow[a/3]=glow
+      for(let k=0;k<3;k++)terrain.glow[a+k]=warmth[idx*3+k]
     }
   }
   const visible=terrain.ix.length

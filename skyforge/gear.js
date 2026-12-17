@@ -6,14 +6,14 @@ const wood=0xaf6937,wrap=0x5b3940,rim=0xfce3a6,iron=0x91adbe,light=0xe4f1ec
 function model(id){
   const out=[]
   const part=(x,y,w,h,c,z=3,r=0)=>out.push({x,y,w,h,c,z,r})
-  if(id<45||id===48){
+  if(id<45||id===48||id>=129){
     part(0,-1,2.3,20,wood,2.5)
     part(0,-6,2.65,7,wrap)
     for(let i=-9;i<=-3;i+=3)part(0,i,2.8,.65,rim,3.2)
     part(0,4,3,2,wrap,3.2)
   }
-  if(id<=42){
-    const metal=[0xbc8244,iron,0xf17f45][id-40]
+  if(id<=42||id>=129){
+    const metal=id===129?0xd5e8f4:id===130?0x4afcf1:[0xbc8244,iron,0xf17f45][id-40]
     part(0,8,10,3.4,metal,4)
     part(0,9.6,9,.6,rim,4.2)
     for(const s of [-1,1]){
@@ -23,6 +23,10 @@ function model(id){
     }
     part(0,8,3.3,4.8,wrap,4.3)
     part(0,8,1.5,1.5,rim,4.9)
+    if(id>=129)for(const s of [-1,1]){
+      part(s*4,8.1,1.4,3.9,id===129?0x56647d:0xb057ef,4.5)
+      part(s*7,9.2,1.62,2.7,metal,3.8,-.5*s)
+    }
   }
   if(id===43){
     part(-1,7,7,4,iron,4);part(4,7,5,7,iron)
@@ -61,11 +65,11 @@ function model(id){
   if(id===50){part(0,-1,11,13,0x71bb70,8);part(0,7,6,3,wrap);part(0,-1,7,2,light,9);part(0,-1,2,7,light,9)}
   return out
 }
-const shapes=Array.from({length:12},(_,i)=>model(40+i))
+const shapes=Object.fromEntries([...Array.from({length:12},(_,i)=>40+i),129,130].map(i=>[i,model(i)]))
 export function gearIcon(c,id,size){
   c.scale(size/26,-size/26)
-  if(id<=45||id===48)c.rotate(-.56)
-  for(const {x,y,w,h,c:col,r} of shapes[id-40]){
+  if(id<=45||id===48||id>=129)c.rotate(-.56)
+  for(const {x,y,w,h,c:col,r} of shapes[id]){
     c.save();c.translate(x,y);c.rotate(r)
     c.fillStyle='#12233b';c.fillRect(-w/2-.34,-h/2-.34,w+.68,h+.68)
     c.fillStyle='#'+col.toString(16).padStart(6,'0');c.fillRect(-w/2,-h/2,w,h)
@@ -80,12 +84,12 @@ export function heldGear(parent){
   mesh.visible=false;mesh.frustumCulled=false;parent.add(mesh)
   let last=0
   return (id,vr=false,arc=0,left=false)=>{
-    mesh.visible=id>=40&&id<48
+    mesh.visible=id>=40&&id<48||id>=129
     if(!mesh.visible)return
     if(last!==id){
       const temp=new T.Object3D()
       mesh.count=0
-      for(const {x,y,w,h,c,z,r} of shapes[id-40]){
+      for(const {x,y,w,h,c,z,r} of shapes[id]){
         temp.position.set(x,y,z*.018);temp.scale.set(w,h,z);temp.rotation.z=r;temp.updateMatrix()
         mesh.setMatrixAt(mesh.count,temp.matrix)
         mesh.setColorAt(mesh.count++,new T.Color(c))

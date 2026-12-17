@@ -116,12 +116,13 @@ export function atmosphere(scene){
   scene.add(dome)
   const clouds=cloudBanks(scene)
   const regionColor=new T.Color(),skyColor=new T.Color()
-  return (p,t,light,vr,under,phase,preview)=>{
+  return (p,t,light,vr,under,phase,preview,underground)=>{
     dome.position.copy(p)
     const twilight=4*light*(1-light)
     fog.color.copy(night).lerp(day,light*light).lerp(dusk,.72*twilight)
     regionColor.lerp(skyColor.setHex(regions[regionAt(p.x,p.z)].sky),.05)
     fog.color.lerp(regionColor,.38*light*light)
+    if(underground)fog.color.set(0x211937)
     if(under)fog.color.set(0x105590)
     const a=(phase-120)*Math.PI/240
     const altitude=preview?(light>.5?.335:-.335):.76*Math.cos(a)+.10
@@ -131,8 +132,8 @@ export function atmosphere(scene){
     skies.horizon.value.copy(fog.color)
     skies.light.value=light
     skies.twilight.value=twilight
-    fog.near=under?.45:vr?18:28
-    fog.far=under?10:vr?46:74
+    fog.near=under?.45:underground?9:vr?18:28
+    fog.far=under?10:underground?39:vr?46:74
     clouds(p,t)
   }
 }

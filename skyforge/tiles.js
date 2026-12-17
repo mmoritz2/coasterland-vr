@@ -1,14 +1,16 @@
 import {rand} from './land.js'
 import {material,wheat} from './pixels.js'
+import {mineralTile} from './mineral-art.js'
 import * as T from '../assets/three.module.min.js'
 
 import {gearIcon} from './gear.js'
 // World, held blocks and inventory all use the same pixel swatches.
 export const atlas=document.createElement('canvas')
-atlas.width=atlas.height=128
+atlas.width=128;atlas.height=256
 const ctx=atlas.getContext('2d')
 const paint=(c,x,y,w=1,h=1)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
 export function tile(b,face){
+  if(b>=65)return b-1
   if(b===52)return face===2||face===3?49:48
   if(b>=53&&b<=55)return face===2?50:2
   if(b===61)return 54
@@ -148,6 +150,12 @@ function supply(i){
   ctx.restore()
 }
 for(let i=48;i<=63;i++)supply(i)
+for(let i=64;i<128;i++){
+  ctx.save();ctx.translate(i%8*16,(i>>3)*16)
+  ctx.beginPath();ctx.rect(0,0,16,16);ctx.clip()
+  mineralTile(i+1,paint,ctx)
+  ctx.restore()
+}
 // Stop at one texel per block to keep neighbouring tiles out of distant faces.
 export const map=new T.CanvasTexture(atlas)
 map.colorSpace=T.SRGBColorSpace
@@ -157,15 +165,15 @@ map.generateMipmaps=false
 map.mipmaps.push(atlas)
 for(let size=64;size>=8;size/=2){
   const level=document.createElement('canvas')
-  level.width=level.height=size
-  level.getContext('2d').drawImage(map.mipmaps.at(-1),0,0,size,size)
+  level.width=size;level.height=size*2
+  level.getContext('2d').drawImage(map.mipmaps.at(-1),0,0,size,size*2)
   map.mipmaps.push(level)
 }
 
 export function icon(c,id,x,y,size){
   c.save()
   c.translate(x,y)
-  if(id>=40&&id<=51){gearIcon(c,id,size);c.restore();return}
+  if(id>=40&&id<=51||id>=129){gearIcon(c,id,size);c.restore();return}
   if([56,57,58,59,60,62].includes(id)){
     const i=id===62?63:id+2
     c.imageSmoothingEnabled=false

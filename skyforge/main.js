@@ -4,7 +4,9 @@ import {trade,settle} from './locals.js'
 import {villagers} from './folk.js'
 import {creatures} from './beasts.js'
 import {eat,transfer,chestContents,inventoryIds} from './farm.js'
-import {isTool,names,useLabel} from './land.js'
+import {isTool,names,useLabel,recipes} from './land.js'
+import {miningHint,chapters} from './workshop.js'
+import {mineStart} from './caverns.js'
 import {Run,eye,storage} from './play.js'
 import {panel,controls,drawPanel,hitControl} from './menu.js'
 import {headset,outline,point} from './headset.js'
@@ -44,6 +46,7 @@ let menuNote='',destination=null
 let sound=prefs.sound??true,held='',hit=null,drag=null,stick=null,lastTime=0
 const keys=new Set(),coarse=matchMedia('(pointer:coarse)').matches
 const dir=new T.Vector3()
+const sites=[...regions,{name:'Prism Hollow',biome:'Crystal caverns',...mineStart}]
 const active=()=>playing&&!menu
 function prefsSave(){
   storage.set('preferences',{slot:g.slot,creative:g.creative,sound,mix,mineLeft:g.mineLeft})
@@ -64,7 +67,10 @@ function titleCamera(){
   rig.position.set(0,0,0);rig.rotation.set(0,0,0)
   camera.position.set(-9,34,5)
   camera.lookAt(-18,32.2,-16)
-  if(destination){
+  if(destination===6){
+    camera.position.set(mineStart.x,mineStart.y+eye,mineStart.z)
+    camera.lookAt(43,11,2)
+  }else if(destination){
     const t=regions[destination]
     camera.position.set(t.x+5,t.y+7,t.z+12)
     camera.lookAt(t.x-6,t.y+3,t.z-4)
@@ -73,7 +79,7 @@ function titleCamera(){
 }
 function title(keepNight=false){
   destination=null
-  $('#villages span').textContent='Villages'
+  $('#villages span').textContent='Villages & caves'
   $('#villages small').textContent='Choose a destination'
   playing=false;inVR=false;hit=null;resetInput();page('')
   if(!keepNight){
@@ -108,6 +114,7 @@ function start(vrMode){
   if(inVR)vr.recenter()
   else {lock();desktopPose()}
   fx.sound(sound);fx.play('start');refresh()
+  if(destination===6)note('Prism Hollow  •  Supplies in the chest on your right')
   if(!g.creative&&!g.saved&&!startNight&&!destination)note('Use the chest by the wheat for supplies')
 }
 function lock(){
@@ -120,7 +127,7 @@ function resetInput(){
 }
 function note(s){
   noticeTime=t+2.1
-  if(['food','chest','craft','kit','pause','trade'].includes(menu)){menuNote=s;repaint();return}
+  if(['bag','food','chest','craft','kit','pause','trade'].includes(menu)){menuNote=s;repaint();return}
   if(inVR)return vr.note(s)
   $('#notice').textContent=s;$('#notice').hidden=false
 }
@@ -193,19 +200,19 @@ function choose(id){
     const i=+id.slice(3)
     if(!playing){
       destination=i;page('')
-      $('#villages span').textContent=regions[i].name
+      $('#villages span').textContent=sites[i].name
       $('#villages small').textContent='Change destination'
       titleCamera();land.stream(camera.position,5,true)
     }else{
       const yaw=g.yaw-(g.facing??g.yaw)
       g.travel(i)
-      if(inVR)g.yaw=yaw
+      if(inVR)g.yaw+=yaw
       land.stream(g.pos,1,true)
       land.stream(g.pos,inVR?3:5)
       settle(g)
       if(inVR)vr.recenter()
       else desktopPose()
-      page('');lock();fx.play('arrival');note(regions[i].name+'  •  '+regions[i].biome)
+      page('');lock();fx.play('arrival');note(sites[i].name+'  •  '+sites[i].biome)
     }
   }else if(id.startsWith('volume-')){
     const [,group,value]=id.split('-')
@@ -231,13 +238,17 @@ function choose(id){
     repaint()
   }else if(id.startsWith('put-')||id.startsWith('take-')){
     transfer(g,+id.split('-')[1],id.startsWith('take-'),!g.one)
+  }else if(id.startsWith('shelf-')){
+    g.shelf=+id.slice(6);menuNote='';over='';repaint()
   }else if(id.startsWith('tab-')){
     g.recipeTab=+id.slice(4);menuNote='';repaint()
   }else if(id.startsWith('item-')){
     const item=+id.slice(5)
-    if(item===61&&!g.hasGear(61)){note('Find sapphire below height 15 with a stone pick');return}
+    if((item===61||item>=65&&item<=72)&&!g.hasGear(item)){note(miningHint(item));return}
     if(item>=32&&!g.hasGear(item)){
-      g.recipeTab=item>=52?4:item>=40?2:item===32||item===33||item===35||item===36?1:3
+      const recipe=recipes.findIndex(r=>r[0]===item)
+      if(recipe<0)return note('Gather '+names[item]+' first')
+      g.recipeTab=Math.floor(recipe/8)
       page('craft');note('Craft '+names[item]+' to equip it.');return
     }
     g.equip(item);page('');lock()
@@ -491,7 +502,7 @@ function draw(dt){
   document.body.classList.toggle('aiming',active()&&!!hit?.mob)
   if(!active()||inVR)focus.visible=false
   if(!playing){
-    camera.position.y=(destination?regions[destination].y+7:34)+Math.sin(t*.33)*.13
+    camera.position.y=(destination===6?mineStart.y+eye:destination?regions[destination].y+7:34)+Math.sin(t*.33)*.13
   }else if(!inVR){
     $('#tips').hidden=t>tipTime
     $('#down').hidden=!(g.flight||g.water)
@@ -504,7 +515,9 @@ function draw(dt){
     if($('#place').textContent!==placeLabel)$('#place').textContent=placeLabel
     drawVitals()
     const phase=daylight<.21?'Night  ·  '+g.night.mobs.length+' nearby':daylight<.73?(g.day>120&&g.day<360?'Dusk':'Dawn'):''
-    const status=[g.village?.name||(g.region?regions[g.region].biome:''),basic,phase,hit?.mob?hit.name+'  '+hit.hp:hit?.name].filter(Boolean).join('   /   ')
+    const location=g.underground?'Caverns':g.village?.name||(g.region?regions[g.region].biome:'')
+    const target=hit?.mob?hit.name+'  '+hit.hp:hit?.name||(hit?.id>=65?names[hit.id]:'')
+    const status=[location,basic,phase,target].filter(Boolean).join('   /   ')
     $('#meters').hidden=!status
     if($('#meters').textContent!==status)$('#meters').textContent=status
   }
@@ -513,7 +526,7 @@ function draw(dt){
     if(menuNote){menuNote='';repaint()}
   }
   const phase=playing?g.day:startNight?343:120
-  sky(p,t,daylight,inVR,playing&&g.under,phase,!playing)
+  sky(p,t,daylight,inVR,playing&&g.under,phase,!playing,playing?g.underground:destination===6)
   animals(g.land,p,t,daylight,!playing)
   folk(g,p,t,daylight,playing)
   monsters(g,playing,startNight&&!destination?t+2:0)
@@ -540,7 +553,8 @@ window.render_game_to_text=()=>JSON.stringify({
   mineLeft:g.mineLeft,plants:g.plants,chest:menu==='chest'?chestContents(g,g.openChest):undefined,
   hands:inVR?vr.state():undefined,target:playing&&!inVR?hit:null,hover:over,
   selected:names[g.hand],belt:g.belt.map(b=>names[b]),line:g.batch,bag:g.pack,mined:g.broken,placed:g.built,crafted:g.crafted,
-  tab:g.recipeTab||0,uses:g.remaining(),strokes:g.work?g.strength:0,
+  tab:g.recipeTab||0,shelf:g.shelf||0,underground:g.underground,recipes:recipes.length,
+  chapter:chapters[g.recipeTab||0],uses:g.remaining(),strokes:g.work?g.strength:0,
   night:g.night.active,banished:g.banished,monsters:g.night.mobs.map(m=>({id:m.id,kind:m.kind,x:m.x,y:m.y,z:m.z,hp:m.hp,warning:m.warning})),
   chunks:land.meshes.size,day:g.day,cycling:g.cycle,sound,audio:fx.stats(),saved:g.saved,
   calls:renderer.info.render.calls,triangles:renderer.info.render.triangles

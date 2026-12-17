@@ -1,6 +1,8 @@
 # Blockvale artwork
 
-The current artwork is drawn in code. [pixels.js](pixels.js) builds original swatches for the terrain, crops and creature surfaces. [tiles.js](tiles.js) combines these with the workstations and supplies in one 128 × 128 atlas. Every face has a 16 × 16 tile. The renderer uses nearest-neighbor sampling up close and lower-resolution levels at a distance, stopping at one texel per tile. The hotbar, VR wrist screen and held blocks use the same designs.
+The current artwork is drawn in code. [pixels.js](pixels.js) builds original swatches for the terrain, crops and creature surfaces. [mineral-art.js](mineral-art.js) draws ore seams, lamps, masonry, equipment stations and cut gemstones. [tiles.js](tiles.js) combines these with the workstations and supplies in one 128 × 256 atlas. Every face has a 16 × 16 tile. The renderer uses nearest-neighbor sampling up close and lower-resolution levels at a distance, stopping at one texel per tile. The hotbar, VR wrist screen and held blocks use the same designs.
+
+The mine chambers and galleries in [caverns.js](caverns.js) use the same editable blocks as the player. Colored lamp falloff is baked into nearby vertices during chunk meshing.
 
 [sky.js](sky.js) draws the daylight gradient, sun, moon, stars and drifting cloud banks. [light.js](light.js) uses nearby block heights for shadows and water depth. The sky and water work in stereo without a separate camera render.
 

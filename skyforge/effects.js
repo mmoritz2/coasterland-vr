@@ -1,7 +1,7 @@
 import * as T from '../assets/three.module.min.js'
 import {soundscape} from './sound.js'
 import {heldGear} from './gear.js'
-import {blocks,rand} from './land.js'
+import {blocks,rand,isTool} from './land.js'
 import {map,tile} from './tiles.js'
 
 export function effects(scene,camera){
@@ -67,7 +67,7 @@ export function effects(scene,camera){
     },
     frame(dt,hand,walking,t){
       held.visible=!!hand
-      heldCube.visible=hand<40||hand>=52
+      heldCube.visible=!isTool(hand)
       gear(hand,false,Math.sin(swing*Math.PI*4))
       if(hand&&heldCube.visible&&block!==hand){
         block=hand
@@ -75,7 +75,7 @@ export function effects(scene,camera){
           const i=tile(hand,f)
           for(let j=0;j<4;j++){
             const x=(i%8*16+((j%2)?15.8:.2))/128
-            const y=1-((i>>3)*16+(j>=2?15.8:.2))/128
+            const y=1-((i>>3)*16+(j>=2?15.8:.2))/256
             geo.attributes.uv.setXY(4*f+j,x,y)
           }
         }

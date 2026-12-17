@@ -1,6 +1,7 @@
 import {names,recipes,hints,isTool} from './land.js'
 import {offers} from './locals.js'
 import {regions} from './regions.js'
+import {chapters,miningHint} from './workshop.js'
 import {places,storage} from './play.js'
 import {icon} from './tiles.js'
 import {food,chestContents,inventoryIds} from './farm.js'
@@ -8,6 +9,8 @@ import {food,chestContents,inventoryIds} from './farm.js'
 const cols=['#182d46','#25435f','#315574','#ffcf4a','#c3dbee','#fff']
 const [navy,base,over,gold,pale,white]=cols
 const items=[1,2,3,6,4,5,7,19,15,11,8,17,9,10,13,14,16,18,20,21,22,23,24,25,26,27,28,29,30,31]
+const series=(first,last)=>Array.from({length:last-first+1},(_,i)=>i+first)
+const shelves=[items,[...series(65,88),129,130,61,63,52,64],series(89,112),series(113,128)]
 export const panel=document.createElement('canvas')
 panel.width=980;panel.height=700
 panel.setAttribute('aria-label','World and crafting menu')
@@ -53,7 +56,10 @@ export function drawPanel(g,page,hover,vr,message,sound,mix){
       text(town.biome,x+138,y+79,23,pale)
       text(town.animals.join('  /  '),x+138,y+112,21,gold)
     }
-    text('Visit traders by day. Feed animals grain or apples to make friends.',46,638,23,pale)
+    button('go-6','',42,601,897,70)
+    icon(c,69,85,636,54)
+    text('Prism Hollow',132,636,26,gold)
+    text('Crystal caverns   /   Mine camp',900,636,22,pale,'right')
   }else if(page==='trade'){
     text(regions[g.vendor.region].name,841,62,26,gold,'right')
     for(const [i,[cost,n,id,amount]] of offers(g.vendor.region).entries()){
@@ -136,7 +142,7 @@ export function drawPanel(g,page,hover,vr,message,sound,mix){
     text('Tap the gold button to swap triggers. Either one repels monsters.',50,614,23,gold)
     text('Use Place on a chest, wheat bed, workbench, kiln or bedroll.',50,651,22,pale)
   }else if(page==='pause'){
-    button('atlas','Villages',584,30,270,60)
+    button('atlas','Villages & caves',584,30,270,60)
     text(g.mode+'    /    '+g.broken+' mined    /    '+g.built+' placed    /    '+g.crafted+' crafted',46,130,24,pale)
     for(const [i,[id,label]] of [
       ['close','Resume'],['bag','Block bag'],['help','Controls'],['home','Home'],
@@ -181,26 +187,29 @@ export function drawPanel(g,page,hover,vr,message,sound,mix){
       text(message||'Use Place on golden wheat to harvest. Find apples by mining leaves.',44,635,22,message?gold:pale)
     }else if(page==='bag'){
       const id=hover?.startsWith('item-')?+hover.slice(5):g.hand
-      text(names[id]+(g.creative?'    /    Unlimited':'    /    '+(g.pack[id]||0)+' in bag'),46,130,25,gold)
-      text('Select a block for slot '+(g.slotIndex+1),930,130,23,pale,'right')
-      for(const [i,b] of items.entries()){
-        let x=42+(i%10)*90,y=170+Math.floor(i/10)*100
-        button('item-'+b,'',x,y,83,92,g.hand===b)
+      const shelf=g.shelf||0
+      for(const [i,label] of ['Terrain','Mines & picks','Wood & glass','Gems & devices'].entries())
+        button('shelf-'+i,label,42+i*226,108,218,52,shelf===i,22)
+      for(const [i,b] of shelves[shelf].entries()){
+        let x=42+(i%10)*90,y=173+Math.floor(i/10)*90
+        button('item-'+b,'',x,y,83,83,g.hand===b)
         if(!g.creative&&!g.pack[b])c.globalAlpha=.42
-        icon(c,b,x+42,y+41,64)
+        icon(c,b,x+42,y+39,59)
         c.globalAlpha=1
-        if(!g.creative)text(g.pack[b]||0,x+73,y+77,21,g.hand===b?navy:white,'right',850)
+        if(!g.creative)text(g.pack[b]||0,x+73,y+69,20,g.hand===b?navy:white,'right',850)
       }
+      text(message||miningHint(id)||names[id]+(g.creative?'    /    Unlimited':'    /    '+(g.pack[id]||0)+' in bag'),46,461,22,gold,'left',730,885)
       button('undo','Undo',42,490,196,76)
       button('batch',g.batch?'Line ×5':'Single block',248,490,246,76,g.batch)
       if(g.creative)button('fly',g.flight?'Flight on':'Flight off',504,490,206,76,g.flight)
       else text('Health '+Math.ceil(g.hp)+'/10',606,528,23,pale,'center')
       button('close-play','Resume',720,490,214,76,true)
-      button('atlas','Villages',42,590,210,64)
-      text(g.batch?'Build up to five blocks in a line.':'Trade by day and explore six landscapes.',284,622,23,pale)
+      button('atlas','Villages',42,590,196,64)
+      button('go-6','Caverns',248,590,246,64)
+      text(g.underground?'Use Menu → Home to leave':'Select a block for slot '+(g.slotIndex+1),522,622,22,pale)
     }else if(page==='kit'){
       const item=hover?.startsWith('item-')?+hover.slice(5):g.hand
-      text(isTool(item)?hints[item-40]:'Select a tool or station. Craft missing items in the Craft tab.',44,127,24,gold)
+      text(miningHint(item)||(isTool(item)?hints[item-40]:'Find iron and prism picks in Blocks → Mines & picks.'),44,127,24,gold)
       for(let i=0;i<16;i++){
         const id=(i+8)%16+32,x=40+(i%4)*227,y=161+Math.floor(i/4)*89
         const owned=g.hasGear(id)
@@ -223,22 +232,25 @@ export function drawPanel(g,page,hover,vr,message,sound,mix){
       if(message){box(35,102,909,49,navy);text(message,44,127,24,gold)}
     }else{
       const tab=g.recipeTab||0
-      for(const [i,name] of ['Basics','Workshop','Tools','Finishes','Farm'].entries())
-        button('tab-'+i,name,42+i*181,113,171,58,tab===i,23)
+      for(const [i,name] of chapters.entries())
+        button('tab-'+i,name,42+i%7*129,103+Math.floor(i/7)*55,122,48,tab===i,20)
       for(let j=0;j<8;j++){
         const i=tab*8+j,r=recipes[i]
-        const [out,n,needs,station]=r,x=42+j%2*458,y=187+Math.floor(j/2)*106
+        const [out,n,needs,station]=r,x=42+j%2*458,y=220+Math.floor(j/2)*99
         const can=g.afford(r)
-        button('make-'+i,'',x,y,436,96)
-        icon(c,out,x+50,y+48,65)
-        text(n+' × '+names[out],x+94,y+30,24,white,'left',750,station?190:320)
-        if(station)text(names[station],x+419,y+30,18,g.creative||g.nearby(station)?'#9df18d':'#ffbd75','right')
+        button('make-'+i,'',x,y,436,91)
+        icon(c,out,x+46,y+45,61)
+        text(n+' × '+names[out],x+87,y+28,23,white,'left',750,station?193:320)
+        if(station)text(names[station],x+419,y+28,18,g.creative||g.nearby(station)?'#9df18d':'#ffbd75','right')
         const list=Object.entries(needs).map(([b,v])=>names[b]+' '+(g.creative?v:(g.pack[b]||0)+'/'+v)).join(' + ')
-        text(list,x+94,y+69,21,can?'#a7ef74':'#fed6b4','left',650,325)
+        text(list,x+87,y+63,21,can?'#a7ef74':'#fed6b4','left',650,332)
       }
       const tip=tab===4?'Harvest golden wheat for grain. Mine sapphire below 15 with a stone pick.':g.creative?'Creative • Select a recipe to preview its result. Materials are free.':
         'Green means ready. Stand within five blocks of the station shown.'
-      text(message||tip,44,646,23,message?gold:pale)
+      const selected=hover?.startsWith('make-')?recipes[+hover.slice(5)]?.[0]:null
+      const help=tab===13?'Recover all four gems from a cut block.':tab===12?'Iron cuts five in a row. Prism clears a 3 × 3 face of matching rock.':
+        tab>=5?'Craft a forge and stonecutter in Devices. Use them within five blocks.':tip
+      text(message||miningHint(selected)||help,44,646,22,message?gold:pale,'left',730,890)
     }
   }
 }

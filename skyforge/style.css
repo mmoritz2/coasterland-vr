@@ -25,7 +25,8 @@ h1 svg{width:100%;height:auto;overflow:visible;stroke:none;filter:drop-shadow(0 
 #world i:last-child{font-size:.82em}
 #villages{margin-top:2.6%;color:#ffda7b}
 #villages b{font-size:1.55em}
-@media(max-width:410px){#villages small{font-size:.7em}#villages{gap:.5em}}
+@media(max-width:460px){#villages small{font-size:.7em}#villages{gap:.5em}}
+@media(max-width:370px){#villages small{display:none}#villages b{margin-left:auto}}
 #status{font-size:15px;position:absolute;width:96%;margin:4% 2%;line-height:1.45;text-shadow:0 2px 3px #06172b}
 #tools,#pause{position:fixed;right:3vw;top:4vh;display:flex;gap:12px}
 #tools button,#pause,#touch button{width:46px;height:46px}

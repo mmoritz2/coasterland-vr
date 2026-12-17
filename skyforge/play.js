@@ -1,6 +1,8 @@
 import {regions,regionAt,townAt} from './regions.js'
 import {locals,localTarget,interact} from './locals.js'
 import {Night} from './night.js'
+import {mineStart} from './caverns.js'
+import {deepRock,tier,toolName,requirement} from './workshop.js'
 import {chestContents,inventoryIds,tend,useBlock} from './farm.js'
 import {World,solid,names,recipes,H,C,key,index,isTool,uses,plot,equippable,rand} from './land.js'
 
@@ -44,15 +46,20 @@ export class Run {
   get fields(){return ['pos','yaw','pitch','hp','flight','slotIndex','belt','pack','broken','built','crafted','day','cycle','batch','wearLeft','banished','nights','age','hunger','chests','plants','visited','trades']}
   get region(){return regionAt(this.pos.x,this.pos.z)}
   get village(){return townAt(this.pos.x,this.pos.z)}
+  get underground(){
+    const {x,y,z}=this.pos
+    return y<23&&this.land.height(Math.floor(x),Math.floor(z))>y+2
+  }
   travel(i){
-    const t=regions[i]
+    const t=i===6?mineStart:regions[i]
     if(!t)return
     if(!i)this.respawn()
     else{
-      this.land.make(Math.floor(t.x/C),Math.floor((t.z+9)/C))
-      Object.assign(this.pos,{x:t.x+.5,y:t.y+1,z:t.z+9.5})
+      const p=i===6?t:{x:t.x+.5,y:t.y+1,z:t.z+9.5}
+      this.land.make(Math.floor(p.x/C),Math.floor(p.z/C))
+      Object.assign(this.pos,p)
       while(this.blocked(this.pos.x,this.pos.y,this.pos.z)&&this.pos.y<H)this.pos.y++
-      this.pitch=-.13;this.yaw=0;this.vy=0;this.flight=false;this.air=10
+      this.pitch=-.13;this.yaw=i===6?-Math.PI/2:0;this.vy=0;this.flight=false;this.air=10
       this.night.reset();this.night.delay=this.night.shield=.6;this.night.serial=0
     }
     this.area=null;this.visited[i]=true;this.grounded=false
@@ -102,7 +109,7 @@ export class Run {
     return false
   }
   hasGear(id){return this.creative||this.pack[id]>0}
-  remaining(id=this.hand){return this.creative?Infinity:(this.wearLeft[id]??uses[id-40])}
+  remaining(id=this.hand){return this.creative?Infinity:(this.wearLeft[id]??(id===129?320:id===130?540:uses[id-40]))}
   wear(id){
     if(this.creative||!isTool(id)||id===46)return
     this.wearLeft[id]=this.remaining(id)-1
@@ -171,12 +178,12 @@ export class Run {
       this.notify('Empty this chest before mining it');return false
     }
     const tool=isTool(this.hand)&&this.hasGear(this.hand)?this.hand:0
-    const stone=[3,14,16,18,20,21,61].includes(id)
-    if(mine&&id===61&&!this.creative&&tool!==41&&tool!==42){
-      this.notify('Sapphire needs a stone or copper pick');return false
+    const stone=[3,14,16,18,20,21,61].includes(id)||deepRock(id)
+    if(mine&&!this.creative&&tier(tool)<requirement(id)){
+      this.notify(names[id]+' needs a '+toolName[requirement(id)].toLowerCase()+' or better');return false
     }
     const leaves=[7,15,19].includes(id),soil=[1,2,6,11,13].includes(id)
-    const bonus=(stone&&tool>=40&&tool<=42)||(tool===43&&id===4)||(soil&&tool===44)||(leaves&&tool===45)
+    const bonus=(stone&&tier(tool)>0)||(tool===43&&id===4)||(soil&&tool===44)||(leaves&&tool===45)
     if(mine&&!this.creative){
       const cost=stone?(id===3?3:4):id===4?2:1
       const needed=bonus?(tool===40&&cost>3?2:1):cost
@@ -198,16 +205,24 @@ export class Run {
     const dx=-Math.sin(heading),dz=-Math.cos(heading)
     const alongX=Math.abs(dx)>Math.abs(dz)
     let offsets=[[0,0,0]]
-    const row=(!mine&&this.batch)?5:mine&&bonus&&(tool===44||tool===42)?3:1
+    const row=(!mine&&this.batch)?5:mine&&bonus&&tool===129?5:mine&&bonus&&(tool===44||tool===42)?3:1
     for(let n=1;n<row;n++)offsets.push([alongX?Math.sign(dx)*n:0,0,alongX?0:Math.sign(dz)*n])
+    if(mine&&bonus&&tool===130){
+      const axis=hit.near?.findIndex((v,i)=>v!==cell[i])??(alongX?0:2)
+      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if(a||b)
+        offsets.push(axis===1?[a,0,b]:axis===0?[0,a,b]:[a,b,0])
+    }
     if(mine&&bonus&&tool===43)for(let i=1;i<=5;i++)offsets.push([0,i,0])
     if(mine&&bonus&&tool===45)offsets.push([1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0])
     for(const [a,b,c] of offsets){
       if(changes.length>=stock)break
       const x=cell[0]+a,y=cell[1]+b,z=cell[2]+c
       const old=this.land.at(x,y,z)
-      if(y<1||y>=H-1){this.notify(y<1?'Solid bedrock':'Build limit reached');break}
-      if(mine&&old!==hit.id&&tool===45)continue
+      if(y<1||y>=H-1){
+        if(changes.length&&tool===130)continue
+        this.notify(y<1?'Solid bedrock':'Build limit reached');break
+      }
+      if(mine&&old!==hit.id&&(tool===45||tool===130))continue
       if(mine?old!==hit.id:solid(old)||this.occupied(x,y,z)||this.night.mobs.concat(this.people).some(m=>
         Math.abs(x+.5-m.x)<.8&&Math.abs(z+.5-m.z)<.8&&y+1>m.y&&y<m.y+2))break
       const natural=mine&&leaves&&!this.creative&&this.land.edits[key(x,z)]?.[index(x,y,z)]===undefined
@@ -314,6 +329,7 @@ export class Run {
     }
     if(this.flight)this.vy=(Number(jump)-Number(down))*6
     else if(swim)this.vy=jump?4.7:down?-3:-.85
+    else if(this.grounded&&this.sample(-.08)===123){this.vy=14.8;this.fx('jump')}
     else if(jump&&this.grounded)this.vy=8.45
     else this.vy=Math.max(-28,this.vy-dt*23)
     const target=p.y+this.vy*dt
@@ -322,7 +338,7 @@ export class Run {
       if(this.vy<=0){
         p.y=Math.floor(target+.001)+1
         this.grounded=true
-        if(this.vy<-15&&this.sample(.1)!==12)this.hurt(Math.floor((-this.vy-12)/2))
+        if(this.vy<-15&&this.sample(.1)!==12&&this.sample(-.08)!==123)this.hurt(Math.floor((-this.vy-12)/2))
       }else p.y=Math.floor(target+1.799)-1.8
       this.vy=0
     }else p.y=Math.min(target,H+4)

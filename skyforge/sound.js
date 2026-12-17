@@ -3,8 +3,9 @@
 const rnd=(a,b)=>a+Math.random()*(b-a)
 const clamp=x=>Math.max(0,Math.min(1,x))
 export const surfaces={
-  wood:[4,5,22,32,36,37,52],glass:[9,10,16,34,39,61,63],
-  metal:[18,20,38],grass:[1,7,15,19,23,24,53,54,55,64],
+  wood:[4,5,22,32,36,37,52,89,90,91,92,93,94,95,96],
+  glass:[9,10,16,34,39,61,63,69,70,71,72,...Array.from({length:24},(_,i)=>97+i),124,125,127],
+  metal:[18,20,38,66,67,68,73,74,75,76,77,78,79,80,121,122,123],grass:[1,7,15,19,23,24,53,54,55,64,126],
   loose:[2,6,13],snow:[11],water:[12]
 }
 export const surface=id=>Object.keys(surfaces).find(k=>surfaces[k].includes(id))||'rock'

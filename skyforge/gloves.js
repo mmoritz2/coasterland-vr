@@ -60,7 +60,7 @@ export function glove(parent){
       const uv=cube.geometry.attributes.uv
       for(let i=0;i<6;i++)for(let j=0;j<4;j++){
         const k=tile(id,i)
-        uv.setXY(i*4+j,(k%8+(j%2?.985:.015))/8,1-((k>>3)+(j>=2?.985:.015))/8)
+        uv.setXY(i*4+j,(k%8+(j%2?.985:.015))/8,1-((k>>3)+(j>=2?.985:.015))/16)
       }
       uv.needsUpdate=true;last=id
     }
