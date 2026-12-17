@@ -1,6 +1,6 @@
 import * as T from './assets/three.module.min.js'
 import { label } from './models.js'
-import { coasterOrder, parkOrder } from './selector.js?v=surge'
+import { coasterOrder, parkOrder } from './selector.js?v=rally'
 import { shieldRecord, strikes } from './storm-shield.js'
 
 const W = 1560,
@@ -12,9 +12,14 @@ const chalk = '#f5f9ff',
   mint = '#6afddc',
   gold = '#ffce62'
 const cats = ['Coasters', 'Park rides', 'Carnival', 'Explore', 'Settings']
-const cards = [coasterOrder, parkOrder, [10, 11, 12, 13]]
 export const seats = ['Front', 'Middle', 'Back']
 export function createPanel(parent, camera, list, status) {
+  const cards = [
+    coasterOrder,
+    parkOrder,
+    [10, 11, 12, 13],
+    [10, list.findIndex((a) => a.ref?.race), 6, 5, 8, 7],
+  ]
   const mat = label(W, H, () => {})
   Object.assign(mat, { transparent: true, depthWrite: false, depthTest: false })
   const mesh = new T.Mesh(new T.PlaneGeometry(width, (width * H) / W), mat)
@@ -114,7 +119,7 @@ export function createPanel(parent, camera, list, status) {
         const x = 40 + 299 * i
         button('tab' + i, x, 139, 283, 87, tab === i ? '#e9f8ff' : '#1e354f')
         text(
-          i === 3 && s.stamps.has(9) ? '✓ ' + name : name,
+          i === 3 && s.returnWalk ? '↩ Park' : i === 3 && s.stamps.has(9) ? '✓ ' + name : name,
           x + 141,
           184,
           37,
@@ -162,12 +167,13 @@ export function createPanel(parent, camera, list, status) {
           const row = i < first ? 0 : i < first + next ? 1 : 2
           const n = [first, next, remaining - next][row]
           const col = i - [0, first, first + next][row]
+          const stop = tab === 3 && s.guide[i]
           const a = list[id],
             w = (1480 - 18 * (n - 1)) / n,
             x = 40 + col * (w + 18),
             y = 252 + row * (compact ? 174 : 261)
-          const key = 'ride' + id,
-            active = id === s.index,
+          const key = stop ? 'stop' + i : 'ride' + id,
+            active = stop ? stop.distance < 3 : id === s.index,
             hot = hover.has(key)
           button(key, x, y, w, h, '#24384e')
           g.save()
@@ -192,20 +198,30 @@ export function createPanel(parent, camera, list, status) {
           g.fillStyle = shade
           g.fillRect(x, y, w, h)
           g.restore()
-          if (s.stamps.has(id)) {
+          if (stop ? stop.popped === 3 : s.stamps.has(id)) {
             const stampX = compact ? x + 42 : x + w - 48
             box(stampX - 23, y + 10, 46, 46, 14, gold)
             text('✓', stampX, y + 34, 34, '#231406', 'center')
           }
           if (active || hot) {
             box(x + 3, y + 3, w - 6, h - 6, 17, null, hot ? mint : accent)
-            const t = active ? 'RESTART' : a.kind === 'flight' ? 'FLY' : tab === 2 ? 'PLAY' : 'RIDE'
+            const t = stop
+              ? hot
+                ? 'TRAVEL'
+                : 'HERE'
+              : active
+                ? 'RESTART'
+                : a.kind === 'flight'
+                  ? 'FLY'
+                  : tab === 2
+                    ? 'PLAY'
+                    : 'RIDE'
             const tag = compact ? x + w - 158 : x + 18
             box(tag, y + 12, 144, 42, 10, hot ? mint : accent)
             text(t, tag + 72, y + 34, 27, hot ? '#0e1b2b' : chalk, 'center')
           }
           text(
-            a.name.toUpperCase(),
+            (stop || a).name.toUpperCase(),
             x + 24,
             y + (compact ? 76 : 136),
             compact ? 49 : 57,
@@ -214,8 +230,9 @@ export function createPanel(parent, camera, list, status) {
             w - 55,
             true,
           )
-          const caption =
-            strikes[a.key] && shieldRecord(a.key) === strikes[a.key].length
+          const caption = stop
+            ? stop.distance + ' m   •   ' + stop.popped + ' / 3 balloons'
+            : strikes[a.key] && shieldRecord(a.key) === strikes[a.key].length
               ? '★ STORMBREAKER'
               : a.ref?.race
                 ? 'TRIGGER ON GOLD'
@@ -301,6 +318,19 @@ export function createPanel(parent, camera, list, status) {
           text(s.stick ? 'Use hand steering' : 'Use thumbstick steering', 1064, 968, 37, mint, 'center')
         } else if (tab === 1)
           text('Slipstream   •   Tilt your hands to steer', 1048, 969, 33, chalk, 'center', 900)
+      } else if (tab === 3) {
+        if (s.score === 18) {
+          button('replayBalloons', 40, 922, 1480, 92, '#143e45', mint)
+          text('★   Rally won!    •    Play again', 780, 967, 39, mint, 'center')
+        } else
+          text(
+            'Choose a stop to travel    •    Aim + trigger to pop    •    ' + s.score + ' / 18',
+            780,
+            970,
+            36,
+            gold,
+            'center',
+          )
       } else if (tab === 4) {
         button('music', 40, 922, 562, 92, '#1b3048', s.music ? mint : null)
         text('Ride music   •   ' + (s.music ? 'On' : 'Off'), 321, 968, 36, s.music ? mint : chalk, 'center')
@@ -320,7 +350,14 @@ export function createPanel(parent, camera, list, status) {
   function open() {
     load()
     const a = list[status().index]
-    tab = a.kind === 'coaster' || a.kind === 'rhythm' || a.rail ? 0 : a.kind === 'game' ? 2 : 1
+    tab =
+      a.kind === 'walk'
+        ? 3
+        : a.kind === 'coaster' || a.kind === 'rhythm' || a.rail
+          ? 0
+          : a.kind === 'game'
+            ? 2
+            : 1
     const angles = new T.Euler().setFromQuaternion(camera.quaternion, 'YXZ')
     // Anchor once on opening. Head movements can then scan the panel freely.
     angles.x = T.MathUtils.clamp(angles.x, -0.65, 0.55)

@@ -7,7 +7,7 @@
     <title>Coasterland VR • Alpine Park</title>
     <link rel="icon" href="mark.svg" />
     <link rel="preload" href="assets/fright.webp" as="image" />
-    <link rel="stylesheet" href="style.css?v=surge" />
+    <link rel="stylesheet" href="style.css?v=rally" />
   </head>
   <body>
     <div id="app"></div>
@@ -65,7 +65,7 @@
     </main>
     <div id="hud" hidden>
       <div class="top">
-        <button id="tMenu"><span data-icon="left"></span>Menu</button><strong id="rideName"></strong>
+        <button id="tMenu"><span data-icon="left"></span>Menu</button><button id="returnWalk" hidden>↩ Park</button><strong id="rideName"></strong>
         <div class="tools">
           <button id="salute" aria-label="Launch fireworks" title="Launch fireworks (G)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4m5-2-2 3m6 2-4 1M7 5l2 3M3 10l4 1M2 16l5-2m15 2-5-2M12 11c-1 3 1 5-1 10m1-10c4 1 5 5 5 8m-5-8c-3 0-5 4-6 7"/></svg></button>
           <button id="tSkip" title="Jump to the first drop">Skip lift</button><button id="tPause"></button
@@ -100,7 +100,15 @@
         <strong id="timing"></strong><b id="raceLead"></b>
       </div>
       <button id="boost" hidden>Boost <kbd>B</kbd></button>
-      <div id="hint">WASD to walk · Drag to look</div>
+      <div id="walkTools" hidden>
+        <button id="openGuide" title="Park guide and quick travel (T)">
+          <canvas id="pocket" width="208" height="208" aria-hidden="true"></canvas>
+          <span>Park guide <b>↗</b><small id="balloonCount"></small></span>
+        </button>
+        <div id="walkStick" role="group" aria-label="Slide to walk"><i></i></div>
+        <div id="walkNotice" role="status" hidden></div>
+      </div>
+      <button id="hint" hidden></button>
       <div id="msg"></div>
       <div id="gameHelp" hidden></div>
       <div class="gauges">
@@ -111,6 +119,13 @@
       <div id="stampToast" role="status" hidden></div>
       <div id="trackBar"><div id="prog"></div></div>
     </div>
+    <dialog id="guide" aria-labelledby="guideTitle">
+      <form method="dialog"><button aria-label="Close park guide" data-icon="close"></button></form>
+      <h2 id="guideTitle">Park guide</h2>
+      <p>Pick a stop to travel there. Pop the three star balloons at each stop.</p>
+      <div id="stops"></div>
+      <div id="rallyFooter"><strong id="rallyTotal"></strong><button id="replayBalloons" hidden>Play again</button></div>
+    </dialog>
     <dialog id="passport" aria-labelledby="passportTitle">
       <form method="dialog"><button aria-label="Close passport" data-icon="close"></button></form>
       <h2 id="passportTitle">Park passport</h2>
@@ -175,9 +190,11 @@
         In Star Run, raise the indicated controller to shoulder height. In carnival games,
         aim and release the trigger. Squeeze the grip for the park menu or to resume. In Explore, walk with
         the left stick, turn with the right, or push the right stick forward, point to a path and release to
-        teleport.
+        teleport. Grip opens the park guide. Choose a picture to travel. Aim at star balloons and pull
+        the trigger to pop them. Use the trigger near a gate or snack counter to board or grab a treat.
+        After boarding, choose ↩ Park in the grip menu to return to your spot.
       </p>
     </dialog>
-    <script type="module" src="game.js?v=surge"></script>
+    <script type="module" src="game.js?v=rally"></script>
   </body>
 </html>

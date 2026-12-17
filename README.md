@@ -2,7 +2,7 @@
 
 [Play in a headset or desktop browser](https://mmoritz2.github.io/coasterland-vr/) · [Play Pulse](https://mmoritz2.github.io/coasterland-vr/?ride=pulse) · [Fly Slipstream](https://mmoritz2.github.io/coasterland-vr/?ride=slipstream) · [Race Inferno](https://mmoritz2.github.io/coasterland-vr/?ride=inferno)
 
-[Walk the park](https://mmoritz2.github.io/coasterland-vr/?ride=explore) to start on the midway. Follow the flags past the games and food stands to the carousel and fountain. At coaster stations, watch the platform gates close and the dispatch lights change before the train leaves.
+[Walk the park](https://mmoritz2.github.io/coasterland-vr/?ride=explore) to hunt star balloons, play carnival games and board rides from the path. Follow the flags and lanterns past the snack counters to the carousel and fountain.
 
 ![Fright Night on Redline](assets/fright.webp)
 
@@ -149,6 +149,16 @@ The comfort vignette starts on in VR. Try **Drift** or **Sky Wheel** first. The 
 
 On **Orbit** and **Comet**, the display reads **ZERO G** during the parts of the parabolic arcs where simulated load falls below 0.15 G. Listen for a chime as the wheel rumble fades. VR simulates weightlessness with motion, sound and visual cues. Choose **Explore** to walk the paths. Riders can switch attractions from the menus without returning to the station.
 
+## Walk the park
+
+In Explore, open **Park guide** with the grip in VR, the map button on screen or **T** on a keyboard. Choose a picture to travel to that stop on foot. The small map on screen turns as you look around. The arrow points forward, the colored dots mark stops and a mint dot means you've cleared that stop.
+
+**Balloon Rally** has three star balloons at each of six stops. Aim either controller and pull the trigger, or click or tap a balloon. Pop all 18 to unlock the full hot air balloon parade. Progress and wins stay in this browser when storage is available. Select **Play again** in the guide for another round.
+
+**Walk up to a gate** at the Carousel, Sky Swing, Free Fall, Sky Wheel or Inferno. Pull the trigger, tap the prompt or press **E**. The same controls work at carnival booths and food stands. Get gelato, popcorn or lemonade and use the action again for each bite or sip. On a phone use the left thumb pad to walk while dragging anywhere on the scene to look around.
+
+**Return to the path** after boarding from Explore by choosing **↩ Park** in the grip menu or the on-screen toolbar, or pressing **T**. You'll be facing the way you left. To go back to the midway entrance, use **Restart** while walking or choose **Midway** in the guide.
+
 ## Carnival games
 
 Choose **Carnival** in the selector or walk up to a booth along the entrance promenade and press **E**. In VR, use the trigger beside a booth to enter. Aim with the mouse, a finger or either tracked controller. Hold to see the flight path, then release to throw. Squeeze the grip to leave a game in VR.
@@ -178,6 +188,7 @@ Choose a ride and click **Ride now**. Drag the view to look around. Use **Skip l
 | Tab / Esc | Next attraction / back to the selector |
 | M / C / F | Toggle sound / comfort vignette / fullscreen |
 | WASD or arrows / Shift | Steer in Slipstream or walk / run in Explore |
+| E / T | Use a nearby attraction or snack / open the guide or return to your walk |
 | Left and right arrows | Browse rides in the selector |
 
 ## Development
@@ -191,6 +202,8 @@ npm install
 npx playwright install chromium --only-shell
 npm test
 ```
+
+Run `node tests/explore.cjs` for the park walk alone. It checks every stop, the snack counters, returning to the path, the saved rally, multitouch controls and emulated Quest controller input.
 
 The tests write screenshots to `output/`. They exercise Skyfire gestures, music and display settings, the five storm rides, route selection, controller gestures and saved scores, the Pulse charts, hand strokes, trigger hits and music pause, the Inferno and Slipstream races, hand and stick steering, slow motion, passport saves, complete coaster circuits, ghost hunting, both park modes, each carnival game, walk-up entry, replays, camera modes and emulated headset input for seats, Star Run, throwing, teleportation and recentering. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
 

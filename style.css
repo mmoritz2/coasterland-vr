@@ -1637,3 +1637,208 @@ p {
     font-size: 16px;
   }
 }
+
+.walking .gauges,
+#walkStick {
+  display: none;
+}
+#openGuide,
+#walkStick,
+#walkNotice {
+  position: absolute;
+  bottom: 22px;
+  left: 22px;
+  background: var(--glass);
+  border: 1px solid #ffffff42;
+  backdrop-filter: blur(12px);
+  border-radius: 60px;
+  pointer-events: auto;
+}
+#openGuide {
+  text-align: left;
+  padding: 6px 20px 6px 6px;
+  gap: 11px;
+}
+#openGuide b,
+#rallyTotal,
+#balloonCount {
+  color: #ffce62;
+}
+#openGuide:hover,
+#returnWalk:hover {
+  background: #1c4258;
+}
+#returnWalk {
+  color: #7efee4;
+  border: 1px solid #7efee485;
+}
+#pocket {
+  width: 82px;
+  height: 82px;
+}
+#balloonCount {
+  display: block;
+  margin-top: 4px;
+}
+#hint:disabled {
+  transition: none;
+  opacity: 1;
+  cursor: default;
+  font-size: 13px;
+}
+#walkNotice {
+  pointer-events: none;
+  bottom: 19%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  color: #ffe0a2;
+  text-align: center;
+  width: max-content;
+  max-width: 90vw;
+}
+#guide {
+  width: min(790px, 94vw);
+  padding: clamp(16px, 3vw, 32px);
+  background: linear-gradient(#182c41, #07131e);
+}
+#guide h2 {
+  margin: 0;
+  text-transform: uppercase;
+  font: italic 38px Display;
+}
+#guide p {
+  margin: 6px 0 20px;
+}
+#stops {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, 1fr);
+}
+#stops button {
+  position: relative;
+  border: 1px solid #ffffff46;
+  border-radius: 14px;
+  height: clamp(100px, 22vh, 165px);
+  background-size: cover;
+  background-position: center;
+  display: grid;
+  justify-content: start;
+  align-content: end;
+  text-align: left;
+  gap: 2px;
+  padding: 12px;
+  text-shadow: 0 2px 4px #000;
+}
+#stops button:hover {
+  border-color: var(--pin);
+  transform: translateY(-3px);
+}
+#stops span {
+  font: italic clamp(20px, 3.4vw, 31px) Display;
+  text-transform: uppercase;
+}
+#stops small::before {
+  content: '';
+  display: inline-block;
+  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+  background: var(--pin);
+  margin-right: 6px;
+}
+#stops b {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  padding: 5px 10px;
+  background: #05111dde;
+  border-radius: 20px;
+  font-size: 13px;
+  color: #ffe095;
+}
+#rallyFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+}
+#replayBalloons {
+  padding: 9px 16px;
+  background: var(--accent);
+  border-radius: 20px;
+}
+@media (max-width: 620px) {
+  #stops {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  #stops button {
+    height: clamp(96px, 18vh, 146px);
+  }
+  .top:has(#returnWalk:not([hidden])) #rideName {
+    display: none;
+  }
+}
+@media (any-pointer: coarse) {
+  #walkStick {
+    width: 110px;
+    height: 110px;
+    display: grid;
+    place-items: center;
+    touch-action: none;
+    background: #08192777;
+    box-shadow: inset 0 0 0 6px #ffffff24;
+  }
+  #walkStick i {
+    background: #fff9;
+    border: 2px solid #fff;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+  }
+}
+@media (max-width: 830px), (any-pointer: coarse) {
+  #openGuide {
+    left: auto;
+    bottom: 18px;
+    right: 14px;
+    padding: 5px 11px 5px 5px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  #pocket {
+    width: 51px;
+    height: 51px;
+  }
+  #balloonCount {
+    font-size: 11px;
+  }
+  .walking #hint {
+    bottom: 114px;
+    left: auto;
+    right: 12px;
+    max-width: calc(100vw - 150px);
+    transform: none;
+    padding: 10px 12px;
+  }
+  .walking #hint:disabled {
+    font-size: 12px;
+  }
+  #walkNotice {
+    bottom: 184px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 540px) {
+  .walking #hint {
+    bottom: 22px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    max-width: 38vw;
+  }
+  #walkNotice {
+    bottom: 90px;
+  }
+}

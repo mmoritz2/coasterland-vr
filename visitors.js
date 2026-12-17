@@ -222,7 +222,8 @@ export function createVisitors(scene, coasters, rides, shops) {
   }
   for (const [x, z, a] of [
     [-79, 102, -PI / 2],
-    [152, 108, 0],
+    // Leave the central approach to Free Fall clear for pedestrians.
+    [154.02, 108, 0],
     [140, 50, 1.87],
     [-60, 151, 0],
     [94, -32, 1.22],

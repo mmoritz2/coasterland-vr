@@ -403,6 +403,18 @@ export function createSound() {
           tone(f, 0.032, 0.086, pan, i * 0.032, 1.74 * f)
         }
         break
+      case 'crunch':
+        for (let i = 0; i < 4; i++) hiss(1450 + Math.random() * 2210, 0.64, 0.16, 0.063, pan, i * 0.049)
+        break
+      case 'sip':
+        hiss(1620, 1.1, 0.13, 0.25, pan)
+        for (let i = 0; i < 5; i++) tone(270 + Math.random() * 150, 0.048, 0.075, pan, i * 0.052, 740)
+        break
+      case 'balloon':
+        hiss(1680, 0.68, 0.38, 0.071, pan)
+        tone(312, 0.19, 0.085, pan, 0, 58)
+        tone([0, 659, 830, 988][strength], 0.085, 0.36, pan, 0.06)
+        break
       case 'score':
         tone(988, 0.095, 0.34, pan)
         tone(1319, 0.072, 0.6, pan, 0.09)
