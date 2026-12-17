@@ -63,13 +63,13 @@ function selectWorld(slot,creative){
 function titleCamera(){
   rig.position.set(0,0,0);rig.rotation.set(0,0,0)
   camera.position.set(-9,34,5)
-  camera.lookAt(-18,30.6,-16)
+  camera.lookAt(-18,32.2,-16)
   if(destination){
     const t=regions[destination]
     camera.position.set(t.x+5,t.y+7,t.z+12)
     camera.lookAt(t.x-6,t.y+3,t.z-4)
   }
-  camera.fov=62;camera.updateProjectionMatrix()
+  camera.fov=65;camera.updateProjectionMatrix()
 }
 function title(keepNight=false){
   destination=null
@@ -512,11 +512,12 @@ function draw(dt){
     $('#notice').hidden=true
     if(menuNote){menuNote='';repaint()}
   }
-  sky(p,t,daylight,inVR,playing&&g.under)
+  const phase=playing?g.day:startNight?343:120
+  sky(p,t,daylight,inVR,playing&&g.under,phase,!playing)
   animals(g.land,p,t,daylight,!playing)
   folk(g,p,t,daylight,playing)
   monsters(g,playing,startNight&&!destination?t+2:0)
-  land.light(t,daylight,p,playing&&g.hand===46&&g.hasGear(46),playing?g.day:startNight?343:120)
+  land.light(t,daylight,p,playing&&g.hand===46&&g.hasGear(46),phase)
   fx.mining(active()&&g.work>0&&g.strike&&g.land.at(...g.strike.cell)===g.strike.id?g.strike:null,g.strength)
   if(active())fx.ambience(t,walking,g)
   fx.frame(dt,active()&&!inVR&&(!isTool(g.hand)||g.hasGear(g.hand))?g.hand:0,walking,t)

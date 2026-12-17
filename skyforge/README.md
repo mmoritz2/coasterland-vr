@@ -74,7 +74,7 @@ On touch screens drag the view, walk with the left stick, and use the action but
 
 ## Development
 
-Serve the repository root over HTTP on localhost or use HTTPS on a headset. The game loads the existing Three.js modules and Inter font from the parent assets folder. Terrain, animations and sounds are generated locally. See [artwork notes](artwork.md) for the material textures and panoramas.
+Serve the repository root over HTTP on localhost or use HTTPS on a headset. The game loads the existing Three.js modules and Inter font from the parent assets folder. Terrain, animations and sounds are generated locally. See [artwork notes](artwork.md) for the pixel textures, sky and water.
 
 Run the following from the repository root with the existing development dependencies and Chrome available.
 

@@ -17,7 +17,7 @@ export function hitControl(x,y){
   return controls.find(b=>b.x<=x&&x<=b.x+b.w&&b.y<=y&&y<=b.y+b.h)?.id||''
 }
 function box(x,y,w,h,col,r=16){
-  c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()
+  c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,Math.min(5,r*.25));c.fill()
 }
 function text(t,x,y,size=24,color=white,align='left',weight=750,max=930){
   c.fillStyle=color;c.font=weight+' '+size+'px Inter, sans-serif'
@@ -28,6 +28,8 @@ function button(id,title,x,y,w,h,selected=false,size=25){
   const hover=focus===id
   if(hover)box(x-3,y-3,w+6,h+6,white)
   box(x,y,w,h,selected?gold:hover?over:base,14)
+  c.fillStyle='#ffffff24';c.fillRect(x+2,y+1,w-4,3);c.fillRect(x+1,y+4,3,h-7)
+  c.fillStyle='#020b2340';c.fillRect(x+2,y+h-5,w-4,4);c.fillRect(x+w-4,y+3,3,h-8)
   controls.push({id,x,y,w,h})
   text(title,x+w/2,y+h/2,size,selected?navy:white,'center',800,w-12)
 }

@@ -1,10 +1,14 @@
 # Blockvale artwork
 
-The [terrain atlas](materials.png) in `skyforge/materials.png` was created with the built-in ImageGen tool for Blockvale. The game maps the image to the terrain at runtime. Its original procedural textures are also available as a fallback.
+The current artwork is drawn in code. [pixels.js](pixels.js) builds original swatches for the terrain, crops and creature surfaces. [tiles.js](tiles.js) combines these with the workstations and supplies in one 128 × 128 atlas. Every face has a 16 × 16 tile. The renderer uses nearest-neighbor sampling up close and lower-resolution levels at a distance, stopping at one texel per tile. The hotbar, VR wrist screen and held blocks use the same designs.
 
-The day and night views use the existing Coasterland panoramas in [alps.jpg](../assets/alps.jpg) and [moonsky.webp](../assets/moonsky.webp). Blockvale draws the monster models, tools, flowers, grass blades, inventory icons and lighting in code.
+[sky.js](sky.js) draws the daylight gradient, sun, moon, stars and drifting cloud banks. [light.js](light.js) uses nearby block heights for shadows and water depth. The sky and water work in stereo without a separate camera render.
 
-## Terrain atlas prompt
+## Archived artwork
+
+The earlier photographic terrain sheet in [materials.png](materials.png) was generated for Blockvale with ImageGen. Previous versions also used Coasterland’s [day](../assets/alps.jpg) and [night](../assets/moonsky.webp) panoramas. The pixel-art version does not load these three files.
+
+### Original terrain atlas prompt
 
 > A single square photorealistic material texture atlas asset for an original high fidelity building game. Perfectly flat, orthographic top down scans. Exactly 4 rows and 4 columns of equal-sized square tiles, strictly 25 percent width each. 16 textures total. Each texture square abuts adjacent textures DIRECTLY with no border, no frame, no spacing, no padding anywhere. Continuous edge-to-edge. No text or words. No spheres, no cubes. Each texture should tile seamlessly with itself. Uniform indirect diffuse studio daylight, tactile realistic fine detail, natural saturated pleasing outdoors colors, no hard shadows, no objects or vistas. Materials occupy 1 meter square each, not macro closeups.
 >

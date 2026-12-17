@@ -1,4 +1,5 @@
 import * as T from '../assets/three.module.min.js'
+import {modelMaterial} from './pixels.js'
 import {regions,regionAt} from './regions.js'
 
 // Body width, length, leg height, coat, face and trim.
@@ -17,7 +18,7 @@ export function villagers(scene){
   const geo=new T.BoxGeometry(),shades=[]
   for(const v of [.73,.86,1,.4,.97,.64])for(let i=0;i<4;i++)shades.push(v,v,v)
   geo.setAttribute('color',new T.Float32BufferAttribute(shades,3))
-  const batch=new T.InstancedMesh(geo,new T.MeshBasicMaterial({vertexColors:true}),740)
+  const batch=new T.InstancedMesh(geo,modelMaterial(),740)
   scene.add(batch);batch.frustumCulled=false
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=32

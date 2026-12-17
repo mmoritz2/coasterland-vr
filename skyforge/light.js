@@ -1,20 +1,16 @@
 import * as T from '../assets/three.module.min.js'
-import {skies,atmosphereCode} from './sky.js'
-import {blocks,C,H} from './land.js'
+import {skies} from './sky.js'
+import {C,H} from './land.js'
 
-// A rolling terrain map serves both sun occlusion and water reflections.
-// Updating one chunk costs 256 texels. No second scene render per eye.
-const data=new Uint8Array(256*256*4)
-const heights=new T.DataTexture(data,256,256)
+// One terrain-height texel per column drives sunlight and shallows.
+const data=new Uint8Array(256*256)
+const heights=new T.DataTexture(data,256,256,T.RedFormat)
 heights.wrapS=heights.wrapT=T.RepeatWrapping
 heights.magFilter=heights.minFilter=T.NearestFilter
-const palette=blocks.map(([name,hex])=>new T.Color(hex).multiplyScalar(255))
 export function recordSurface(chunk){
   for(let i=0;i<C*C;i++){
     const x=(chunk.cx*C+i%C)&255,z=(chunk.cz*C+(i>>4))&255
-    const h=chunk.top[i],b=chunk.data[i*H+h],j=(x+256*z)*4
-    const c=palette[b]
-    data[j]=c.r;data[j+1]=c.g;data[j+2]=c.b;data[j+3]=h+1
+    data[x+256*z]=chunk.top[i]+1
   }
   heights.needsUpdate=true
 }
@@ -32,7 +28,7 @@ export function shadeLand(shader){
     uniform vec4 lamp;
     uniform sampler2D terrainHeights;
     attribute float glow;
-    float wall(vec2 p){return texture2D(terrainHeights,p/256.).a*255.;}
+    float wall(vec2 p){return texture2D(terrainHeights,p/256.).r*255.;}
   `+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     vec2 coord=vec2(uv.x*8.,(1.-uv.y)*8.);
@@ -51,57 +47,46 @@ export function shadeLand(shader){
         shade=max(shade,smoothstep(.05,1.65,blockY-v.y-dist*(.91-.43*abs(sunPath))));
       }
     }
-    vec3 direct=mix(vec3(.112,.159,.32),vec3(1.22,1.1,.93),light);
+    vec3 direct=mix(vec3(.132,.188,.37),vec3(1.04,1.035,1.02),light);
     direct*=mix(vec3(1.),vec3(1.24,.69,.52),twilight);
-    direct*=mix(vec3(1.),vec3(.32,.41,.58),shade*light);
+    direct*=mix(vec3(1.),vec3(.51,.61,.78),shade*light);
     vec3 delta=v-lamp.xyz;
     float carried=lamp.w*max(0.,1.-dot(delta,delta)*.019);
     float emission=float(texel==10.||texel==41.||texel==42.||texel==43.||texel==47.||texel==55.);
-    vec3 fire=vec3(1.58,.82,.29)*glow*(.96+.04*sin(elapsed*7.));
+    vec3 fire=vec3(1.22,.72,.32)*glow*(.99-.79*light+.021*sin(elapsed*7.));
     vec3 guide=vec3(1.64,.99,.45)*carried*carried;
-    vColor.rgb=vColor.rgb*(direct+guide)+fire+vec3(1.05,.78,.5)*emission;
+    vColor.rgb=mix(vColor.rgb*(direct+guide)+fire,vec3(1.18,1.09,1.02),emission);
   `)
 }
 
 export function shadeWater(shader){
   Object.assign(shader.uniforms,uniforms)
-  shader.vertexShader='varying vec3 riverPos; uniform float elapsed;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+  shader.vertexShader='varying vec3 riverPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     riverPos=position;
-    transformed.y+=.02*sin(elapsed*1.6+position.z*1.5+position.x*.5);
   `)
   shader.fragmentShader=`
-    ${atmosphereCode}
     varying vec3 riverPos;
     uniform sampler2D terrainHeights;
-    uniform float elapsed;
+    uniform float elapsed,light,twilight;
+    uniform vec3 horizon;
   `+shader.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
     vec2 p=riverPos.xz;
-    float time=elapsed;
-    float a=sin(p.x*3.+p.y*1.13+time);
-    float b=cos(p.y*5.27-p.x*2.98-time*1.23+a);
-    float r=sin(p.x*8.25+p.y*11.-time*2.1+b*1.8);
-    vec3 normal=normalize(vec3(a*.025+r*.021,1.,b*.043+r*.028));
-    vec3 viewDir=normalize(riverPos-cameraPosition);
-    vec3 reflected=reflect(viewDir,normal);
-    vec3 sky=skyColor(reflected);
-    float depth=max(.0,riverPos.y-texture2D(terrainHeights,p/256.).a*255.);
-    for(int i=1;i<=11;i++){
-      float d=float(i)*(1.+.14*float(i));
-      vec4 bank=texture2D(terrainHeights,(p+reflected.xz*d)/256.);
-      if(bank.a*255.>riverPos.y+reflected.y*d){
-        sky=mix(bank.rgb*(.23+light*.48),sky,.08+d*.015);
-        break;
-      }
-    }
-    float fresnel=.15+.67*pow(1.-abs(dot(viewDir,normal)),3.);
-    vec3 base=mix(vec3(.031,.42,.38),vec3(.007,.223,.28),smoothstep(.1,4.,depth));
-    float glint=pow(max(0.,dot(normalize(vec3(.37,.52,-1.)),reflected)),200.);
-    float froth=1.-smoothstep(.0,.15,abs(sin(17.*p.y+4.*a+2.*b+r)));
-    diffuseColor.rgb=mix(base*(.16+.84*light),sky,fresnel)
-      +glint*vec3(1.25,1.13,.98)*(.12+light)
-      +vec3(.48,.58,.55)*froth*(1.-smoothstep(.67,1.3,depth))*(light+.22);
-    diffuseColor.a=.67+.28*fresnel;
+    vec2 pixel=(floor(p*16.)+.5)/16.;
+    float depth=max(.0,riverPos.y-texture2D(terrainHeights,p/256.).r*255.);
+    float frame=floor(elapsed*7.)/7.;
+    float a=sin(4.*pixel.x+1.3*pixel.y+frame*.82);
+    float b=sin(10.*pixel.y+2.7*a-frame);
+    float c=cos(21.*pixel.y+3.9*pixel.x+a+frame*.83);
+    float edge=1.-smoothstep(.4,2.4,depth);
+    float gleam=step(1.59,b+c)*step(-.42,a);
+    vec3 aqua=mix(vec3(.025,.162,.581),vec3(.035,.501,.697),edge);
+    float face=abs(normalize(riverPos-cameraPosition).y);
+    float fresnel=.09+.38*pow(1.-face,3.);
+    vec3 base=aqua*(.875+.095*floor(a+b+1.))*(.21+.79*light);
+    base+=vec3(.18,.29,.31)*gleam*(.31+.69*light);
+    diffuseColor.rgb=mix(base,horizon,fresnel);
+    diffuseColor.a=.68+.13*gleam+.12*fresnel;
   `)
 }

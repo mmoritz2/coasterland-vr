@@ -1,4 +1,5 @@
 import * as T from '../assets/three.module.min.js'
+import {modelMaterial} from './pixels.js'
 import {gearHub} from './mill.js'
 import {rand,river,SEA} from './land.js'
 
@@ -8,7 +9,7 @@ export function wildlife(scene){
   const shade=[]
   for(const v of [.83,.68,1,.5,.94,.7])for(let n=0;n<4;n++)shade.push(v,v,v)
   geo.setAttribute('color',new T.Float32BufferAttribute(shade,3))
-  const flock=new T.InstancedMesh(geo,new T.MeshBasicMaterial({vertexColors:true}),880)
+  const flock=new T.InstancedMesh(geo,modelMaterial(),880)
   flock.frustumCulled=false;scene.add(flock)
   const root=new T.Object3D(),piece=new T.Object3D(),m=new T.Matrix4(),col=new T.Color()
   let n=0

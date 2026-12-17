@@ -1,4 +1,5 @@
 import * as T from '../assets/three.module.min.js'
+import {modelMaterial} from './pixels.js'
 import {species} from './night.js'
 
 // One instanced batch for bodies, articulated joints and luminous markings.
@@ -6,7 +7,7 @@ export function creatures(scene){
   const geo=new T.BoxGeometry(),shade=[]
   for(const v of [.64,.85,1,.38,.96,.57])for(let n=0;n<4;n++)shade.push(v,v,v)
   geo.setAttribute('color',new T.Float32BufferAttribute(shade,3))
-  const bodies=new T.InstancedMesh(geo,new T.MeshBasicMaterial({vertexColors:true}),560)
+  const bodies=new T.InstancedMesh(geo,modelMaterial(),560)
   const ring=new T.RingGeometry(.36,.4,32)
   const flashes=new T.InstancedMesh(ring,new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true,
     opacity:.76,depthWrite:false,blending:T.AdditiveBlending}),6)

@@ -4,12 +4,12 @@ import {C,H,rand,key,covers,index,emits,plot} from './land.js'
 import {tile,map} from './tiles.js'
 
 const axes=[
-  [[1,0,0],[0,0,-1],[0,1,0],.76],
-  [[-1,0,0],[0,0,1],[0,1,0],.52],
-  [[0,1,0],[1,0,0],[0,0,-1],1.07],
+  [[1,0,0],[0,0,-1],[0,1,0],.67],
+  [[-1,0,0],[0,0,1],[0,1,0],.55],
+  [[0,1,0],[1,0,0],[0,0,-1],1.0],
   [[0,-1,0],[1,0,0],[0,0,1],.38],
-  [[0,0,1],[1,0,0],[0,1,0],.89],
-  [[0,0,-1],[-1,0,0],[0,1,0],.61]
+  [[0,0,1],[1,0,0],[0,1,0],.85],
+  [[0,0,-1],[-1,0,0],[0,1,0],.74]
 ]
 const verts=[[-1,-1],[1,-1],[1,1],[-1,1]]
 const L=C+2
@@ -62,7 +62,7 @@ function meshChunk(w,chunk){
     for(let y=1;y<H-1;y++){
       const j=base*H+y,id=halo[j]
       if(!id)continue
-      let random=.92+rand(x,z,y)*.15
+      const random=.956+rand(x,z,y)*.088
       const liquid=id===12,buffer=liquid?water:terrain
       for(let f=0;f<6;f++){
         const [dn,du,dv]=offsets[f],adj=j+dn
@@ -81,10 +81,10 @@ function meshChunk(w,chunk){
           const a1=+covers(halo[adj+k1]),a2=+covers(halo[adj+k2])
           let occlusion=a1&&a2?3:a1+a2+Number(covers(halo[adj+k1+k2]))
           ao[vi]=occlusion
-          const light=bright?1.4:liquid?1:sunlight*(1-occlusion*.165)
+          const light=bright?1:liquid?1:sunlight*(1-occlusion*.18)
           const mx=(n[0]+p*u[0]+q*v[0]+1)*.5,my=(n[1]+p*u[1]+q*v[1]+1)*.5,mz=(n[2]+p*u[2]+q*v[2]+1)*.5
           buffer.xyz.push(x+mx,y+my-(liquid&&my&&halo[j+1]!==12?.14:0),z+mz)
-          buffer.rgb.push(light*(f===2?1.04:.98),light,light*.93+.027)
+          buffer.rgb.push(light,light,light*.98+.018)
         }
         quad(buffer,tile(id,f),ao[0]+ao[2]>ao[1]+ao[3])
         if(y<17&&!liquid)deep.push(...buffer.ix.splice(-6))
