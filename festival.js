@@ -1,4 +1,5 @@
 import * as T from './assets/three.module.min.js'
+import { playStops } from './boardwalk.js'
 import { group, mesh, box, drum, rod, oval, weld, label, gold, iron, bulb, tau, V } from './models.js'
 
 // Each landing is on foot, looking down a clear sightline. Balloon positions
@@ -522,10 +523,10 @@ export function festival(park, fx, pulse, announce) {
       save()
     },
     guide(pos) {
-      return stops.map((s, i) => ({
+      return [...stops, ...playStops].map((s, i) => ({
         ...s,
         distance: Math.round(Math.hypot(pos.x - s.x, pos.z - s.z)),
-        popped: count(i),
+        popped: s.activity ? null : count(i),
       }))
     },
     get score() {

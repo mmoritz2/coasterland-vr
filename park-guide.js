@@ -68,6 +68,7 @@ export function parkGuide(rally, paths, pos, travel, pause) {
     dialog = $('guide')
   const ctx = $('pocket').getContext('2d')
   const touch = matchMedia('(any-pointer: coarse)')
+  const pictures = []
   const axis = { r: 0, f: 0 }
   let id = null,
     until = 0,
@@ -105,10 +106,10 @@ export function parkGuide(rally, paths, pos, travel, pause) {
   function fill() {
     const list = $('stops')
     list.replaceChildren()
-    rally.guide(pos).forEach(({ art, color, popped, name, distance }, i) => {
+    rally.guide(pos).forEach(({ color, popped, name, distance, activity }, i) => {
       const card = document.createElement('button')
       card.style.backgroundImage =
-        'linear-gradient(0deg,#07131ff7 6%,#04132696 46%,transparent 92%),url(assets/' + art + '.webp)'
+        'linear-gradient(0deg,#07131ff7 6%,#04132696 46%,transparent 92%),url("' + pictures[i].src + '")'
       card.style.setProperty('--pin', color)
       card.dataset.stop = i
       card.innerHTML =
@@ -117,9 +118,8 @@ export function parkGuide(rally, paths, pos, travel, pause) {
         '</span><small>' +
         (distance < 3 ? 'Here' : distance + ' m') +
         '</small><b>' +
-        (popped === 3 ? '✓ ' : '') +
-        popped +
-        ' / 3</b>'
+        (activity || (popped === 3 ? '✓ ' : '') + popped + ' / 3') +
+        '</b>'
       card.onclick = () => {
         dialog.close()
         travel(i)
@@ -146,6 +146,13 @@ export function parkGuide(rally, paths, pos, travel, pause) {
     axis,
     release,
     enable(active) {
+      if (active && !pictures.length) {
+        for (const s of rally.guide(pos)) {
+          const photo = new Image()
+          photo.src = 'assets/' + s.art + (s.activity ? '.jpg' : '.webp')
+          pictures.push(photo)
+        }
+      }
       release()
       until = 0
       $('walkNotice').hidden = true

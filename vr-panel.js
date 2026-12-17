@@ -1,6 +1,7 @@
 import * as T from './assets/three.module.min.js'
+import { playStops } from './boardwalk.js'
 import { label } from './models.js'
-import { coasterOrder, parkOrder } from './selector.js?v=rally'
+import { coasterOrder, parkOrder } from './selector.js?v=stroll'
 import { shieldRecord, strikes } from './storm-shield.js'
 
 const W = 1560,
@@ -18,7 +19,7 @@ export function createPanel(parent, camera, list, status) {
     coasterOrder,
     parkOrder,
     [10, 11, 12, 13],
-    [10, list.findIndex((a) => a.ref?.race), 6, 5, 8, 7],
+    [10, list.findIndex((a) => a.ref?.race), 6, 5, 8, 7, ...playStops.map((_, i) => list.length + i)],
   ]
   const mat = label(W, H, () => {})
   Object.assign(mat, { transparent: true, depthWrite: false, depthTest: false })
@@ -34,15 +35,16 @@ export function createPanel(parent, camera, list, status) {
   function load() {
     if (loaded) return
     loaded = true
-    for (const [i, a] of list.entries()) {
+    for (const [i, a] of [...list, ...playStops].entries()) {
       if (i === 9) continue
       const image = new Image()
       image.onload = () => {
         pictures[i] = image
         if (mesh.visible && cards[tab]?.includes(i)) draw()
       }
-      image.src =
-        'assets/' + (a.key || a.ref?.key || 'park' + i) + '.webp' + (a.key === 'kraken' ? '?v=dread' : '')
+      image.src = a.activity
+        ? 'assets/' + a.art + '.jpg'
+        : 'assets/' + (a.key || a.ref?.key || 'park' + i) + '.webp' + (a.key === 'kraken' ? '?v=dread' : '')
     }
   }
   function draw() {
@@ -158,7 +160,7 @@ export function createPanel(parent, camera, list, status) {
         option('light', 'Scenery', s.light, 'Change time of day', 4, false)
         option('dash', 'Coaster display', s.dash ? 'On' : 'Off', 'Speed, G-force and lap', 5, s.dash)
       } else {
-        const compact = tab === 0
+        const compact = tab === 0 || tab === 3
         const h = compact ? 162 : 242
         cards[tab].forEach((id, i) => {
           const first = Math.ceil(cards[tab].length / (compact ? 3 : 2))
@@ -231,7 +233,7 @@ export function createPanel(parent, camera, list, status) {
             true,
           )
           const caption = stop
-            ? stop.distance + ' m   •   ' + stop.popped + ' / 3 balloons'
+            ? stop.distance + ' m   •   ' + (stop.activity || stop.popped + ' / 3 balloons')
             : strikes[a.key] && shieldRecord(a.key) === strikes[a.key].length
               ? '★ STORMBREAKER'
               : a.ref?.race
@@ -324,7 +326,7 @@ export function createPanel(parent, camera, list, status) {
           text('★   Rally won!    •    Play again', 780, 967, 39, mint, 'center')
         } else
           text(
-            'Choose a stop to travel    •    Aim + trigger to pop    •    ' + s.score + ' / 18',
+            'Choose a stop    •    Wave to guests    •    ' + s.score + ' / 18 balloons',
             780,
             970,
             36,

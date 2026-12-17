@@ -321,7 +321,8 @@ export function buildDistrict(park) {
   const stands = menu.map((_, i) => kiosk(i, shelves))
   const bench = furniture()
   const scenery = []
-  const obstacles = []
+  const obstacles = [],
+    benches = []
   const wash = label(128, 128, (c) => {
     const light = c.createRadialGradient(64, 64, 0, 64, 64, 64)
     light.addColorStop(0, '#fff')
@@ -363,6 +364,7 @@ export function buildDistrict(park) {
     o.rotation.y = yaw
     root.add(o)
     const seat = model === bench
+    if (seat) benches.push({ kind: 'bench', name: 'Bench', x, z, yaw })
     scenery.push({ object: o, range: seat ? 86 ** 2 : 185 ** 2 })
     obstacles.push({
       x,
@@ -407,6 +409,14 @@ export function buildDistrict(park) {
   layer(wash, pools)
   const splash = fountain(root)
   return {
+    bench(pos) {
+      return benches.find((b) => {
+        const dx = pos.x - b.x,
+          dz = pos.z - b.z
+        const front = dx * sin(b.yaw) + dz * cos(b.yaw)
+        return front > 0 && front < 2.15 && Math.abs(dx * cos(b.yaw) - dz * sin(b.yaw)) < 1.18
+      })
+    },
     clear(x, z) {
       if ((x - 71) ** 2 + (z - 110) ** 2 < 5.88 ** 2) return false
       for (const b of obstacles) {

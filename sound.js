@@ -422,9 +422,31 @@ export function createSound() {
       case 'prize':
         ;[659, 830, 988, 1318, 1661, 1976].forEach((hz, i) => tone(hz, 0.073, 0.68, 0, 0.09 * i))
         break
+      case 'gardenNote': {
+        const hz = [523.25, 587.33, 659.26, 783.99, 880][strength]
+        tone(hz, 0.13, 1.26, pan)
+        tone(hz * 2.006, 0.046, 0.79, pan)
+        tone(hz * 3.86, 0.027, 0.36, pan)
+        hiss(4200, 1.5, 0.096, 0.038, pan)
+        break
+      }
+      case 'mallet':
+        tone(166, 0.19 * strength, 0.22, pan, 0, 43)
+        hiss(925, 0.75, 0.39 * strength, 0.11, pan)
+        tone(280, 0.042, 0.43, pan, 0, 820 * strength)
+        break
+      case 'bell':
+        for (const f of [660, 991, 1596, 2346]) tone(f, 0.067, 1.48, pan)
+        break
+      case 'grass':
+        hiss(1920 * k, 0.78, 0.15 * strength, 0.18, pan)
+        hiss(3600 * k, 1, 0.066 * strength, 0.14, pan, 0.066)
+        tone(97 * k, 0.035 * strength, 0.11, pan, 0, 44)
+        break
       case 'step':
-        hiss(446, 0.48, 0.24, 0.14, pan)
-        tone(82, 0.058, 0.14, pan, 0, 44)
+        hiss(510 * k, 0.53, 0.22 * strength, 0.108, pan)
+        tone(99 * k, 0.058 * strength, 0.11, pan, 0, 48)
+        hiss(1240 * k, 0.8, 0.12 * strength, 0.072, pan, 0.084)
         break
       case 'chain':
         hiss(1620, 1.7, 0.31, 0.145, pan)
@@ -698,13 +720,12 @@ export function createSound() {
     )
     target(friction.g.gain, track && state !== 'stall' ? fast * (0.055 + 0.013 * Math.sin(t * 9)) : 0.002)
     target(friction.f.frequency, 550 + fast * 1900)
-    dist += v * dt
-    const interval = walk ? 1.58 : lift ? (c?.summit ? 11 : 1.56) : a.rail ? 21.2 : c?.summit ? 15 : 7.6
+    dist += walk ? 0 : v * dt
+    const interval = lift ? (c?.summit ? 11 : 1.56) : a.rail ? 21.2 : c?.summit ? 15 : 7.6
     if (dist > interval) {
       dist %= interval
       const pan = 0.32 * Math.sin(t * 4.1) + 0.61 * trackPan
-      if (walk) fx('step', pan)
-      else if (lift) fx('chain', pan)
+      if (lift) fx('chain', pan)
       else if (track && !quiet) {
         fx('track', pan, 0.4 + fast * 0.64)
         // Rear bogie passes the same expansion joint after the wheelbase.

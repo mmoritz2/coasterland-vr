@@ -151,9 +151,17 @@ On **Orbit** and **Comet**, the display reads **ZERO G** during the parts of the
 
 ## Walk the park
 
-In Explore, open **Park guide** with the grip in VR, the map button on screen or **T** on a keyboard. Choose a picture to travel to that stop on foot. The small map on screen turns as you look around. The arrow points forward, the colored dots mark stops and a mint dot means you've cleared that stop.
+In Explore, open **Park guide** with the grip in VR, the map button on screen or **T** on a keyboard. Choose any of the nine pictures to travel on foot. The map on screen turns as you look around. The arrow points forward, the colored dots mark stops and a mint ring marks each cleared balloon stop.
 
-**Balloon Rally** has three star balloons at each of six stops. Aim either controller and pull the trigger, or click or tap a balloon. Pop all 18 to unlock the full hot air balloon parade. Progress and wins stay in this browser when storage is available. Select **Play again** in the guide for another round.
+**Take a stroll.** Move the left stick gently to walk, or hold A or X while moving to jog. Footfalls change on grass. Wave one hand from side to side at a guest facing you, or press **H** on a keyboard. Pull the trigger beside a bench to sit, then pull again or walk to stand. The camera follows your head without adding artificial bounce.
+
+Three games are in the last row of the guide. You can reach them on foot, too.
+
+- **High Striker** is beside the lanterns. Pull the trigger to pick up the mallet. Tap the red pad with a short wrist motion or pull the trigger as the slider reaches green. A score of 90 rings the bell. The best score stays on this browser. On screen use **E** or the prompt to pick up and strike.
+- **Echo Chimes** is near the popcorn stand. Touch a chime with either virtual hand, or aim and pull the trigger. Aim above the chimes and pull the trigger to start a call-and-response game. Repeat the pattern of lights and notes. Each win adds a note, up to six. On screen tap the instruments or use **1–5**. Press **E** to start or replay the pattern.
+- **Wish Fountain** is across the plaza from the carousel. Aim at each of the three gold rings and pull the trigger to toss a coin. Land all three to start a seven-second water show. On screen tap the rings or press **E** to toss.
+
+**Balloon Rally** has three star balloons at each of the first six stops. Aim either controller and pull the trigger, or click or tap a balloon. Pop all 18 to unlock the full hot air balloon parade. Progress and wins stay in this browser when storage is available. Select **Play again** in the guide for another round.
 
 **Walk up to a gate** at the Carousel, Sky Swing, Free Fall, Sky Wheel or Inferno. Pull the trigger, tap the prompt or press **E**. The same controls work at carnival booths and food stands. Get gelato, popcorn or lemonade and use the action again for each bite or sip. On a phone use the left thumb pad to walk while dragging anywhere on the scene to look around.
 
@@ -203,7 +211,7 @@ npx playwright install chromium --only-shell
 npm test
 ```
 
-Run `node tests/explore.cjs` for the park walk alone. It checks every stop, the snack counters, returning to the path, the saved rally, multitouch controls and emulated Quest controller input.
+Run `node tests/explore.cjs` for the park walk alone. It checks all nine stops, bench seating, waves, timed and tracked mallet strikes, chime sequences, fountain coins, snacks, returning to the path, the saved rally, multitouch controls and emulated Quest controller input.
 
 The tests write screenshots to `output/`. They exercise Skyfire gestures, music and display settings, the five storm rides, route selection, controller gestures and saved scores, the Pulse charts, hand strokes, trigger hits and music pause, the Inferno and Slipstream races, hand and stick steering, slow motion, passport saves, complete coaster circuits, ghost hunting, both park modes, each carnival game, walk-up entry, replays, camera modes and emulated headset input for seats, Star Run, throwing, teleportation and recentering. A physical headset is still needed to evaluate comfort and frame rate. Speed and G-force readouts are simulation estimates.
 

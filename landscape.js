@@ -155,7 +155,7 @@ export function alpineValley(scene, renderer, park) {
   )
   const obj = new T.Object3D()
   const tint = new T.Color()
-  function plant(blocked, rand) {
+  function plant(blocked, rand, obstacle) {
     for (let i = 0; i < 350; i++) {
       const a = rand(0, Math.PI * 2),
         r = rand(0.985, 1.025)
@@ -173,6 +173,7 @@ export function alpineValley(scene, renderer, park) {
       const h = rand(7, 18),
         angle = rand(0, 3.14)
       cover(x, z, h)
+      obstacle(x, z, 0.42 + h * 0.056)
       obj.scale.set(h * 0.94, h, 1)
       obj.position.set(x, elevation(x, z) - 0.2, z)
       tint.setScalar(rand(0.55, 1.04))

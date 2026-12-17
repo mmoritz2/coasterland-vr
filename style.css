@@ -1719,7 +1719,7 @@ p {
   position: relative;
   border: 1px solid #ffffff46;
   border-radius: 14px;
-  height: clamp(100px, 22vh, 165px);
+  height: clamp(100px, 18vh, 148px);
   background-size: cover;
   background-position: center;
   display: grid;
@@ -1774,7 +1774,7 @@ p {
     gap: 8px;
   }
   #stops button {
-    height: clamp(96px, 18vh, 146px);
+    height: clamp(96px, 13vh, 132px);
   }
   .top:has(#returnWalk:not([hidden])) #rideName {
     display: none;

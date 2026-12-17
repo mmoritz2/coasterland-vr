@@ -6,18 +6,19 @@ import { stormCards } from './storm-motion.js?v=dread'
 import { createStorm } from './storm.js?v=surge'
 import { createPulse } from './pulse.js'
 import { createFlight } from './slipstream.js'
-import { buildDistrict, shops } from './district.js?v=skyfire'
+import { buildDistrict, shops } from './district.js?v=stroll'
 import { buildStation } from './station.js'
-import { createVisitors } from './visitors.js?v=rally'
+import { createVisitors } from './visitors.js?v=stroll'
 import { buildFright } from './fright.js'
 import { buildAbyss } from './abyss.js'
 import { buildEclipse, swingLaunch } from './eclipse.js'
 import { parkPassport } from './passport.js?v=skyfire'
 import { infernoTrack, raceController, buildCaldera, racingShell } from './inferno.js'
 import { buildStratos } from './stratos.js'
-import { createPanel, seats } from './vr-panel.js?v=rally'
-import { festival, stops } from './festival.js'
-import { parkGuide } from './park-guide.js'
+import { createPanel, seats } from './vr-panel.js?v=stroll'
+import { festival, stops } from './festival.js?v=stroll'
+import { boardwalk } from './boardwalk.js'
+import { parkGuide } from './park-guide.js?v=stroll'
 import { concessions } from './treats.js'
 import { createOnboard, handset } from './vr-ride.js?v=skyfire'
 import { wingSeat, wingOffset } from './vr-wing.js'
@@ -25,12 +26,12 @@ import { createRush } from './vr-rush.js?v=storm'
 import { paving, promenade } from './promenade.js'
 import { games } from './booths.js'
 import { buildMidway } from './midway.js?v=skyfire'
-import { createSound } from './sound.js?v=rally'
+import { createSound } from './sound.js?v=stroll'
 import { buildRides } from './attractions.js'
 import * as THREE from './assets/three.module.min.js'
-import { alpineValley, batch } from './landscape.js?v=skyfire'
+import { alpineValley, batch } from './landscape.js?v=stroll'
 import { newTracks } from './rides.js'
-import { setupSelector, icon } from './selector.js?v=rally'
+import { setupSelector, icon } from './selector.js?v=stroll'
 const $ = (id) => document.getElementById(id)
 const G = 9.81
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
@@ -332,6 +333,21 @@ const COASTERS = [
   infernoTrack(),
 ]
 
+// Index solid scenery once. Only test the current cell when walking or
+// previewing a teleport, even in a grove with hundreds of trees.
+const solids = new Map()
+const cell = (x, z) => Math.floor(x / 6) + Math.floor(z / 6) * 512
+function obstacle(x, z, radius) {
+  if (x < -382 || x > 412 || z < -262 || z > 257) return
+  const item = { x, z, r2: radius * radius }
+  for (let a = Math.floor((x - radius) / 6); a <= Math.floor((x + radius) / 6); a++) {
+    for (let b = Math.floor((z - radius) / 6); b <= Math.floor((z + radius) / 6); b++) {
+      const k = a + b * 512
+      if (!solids.has(k)) solids.set(k, [])
+      solids.get(k).push(item)
+    }
+  }
+}
 // ---------------------------------------------------------------- coaster builder
 function buildCoaster(cfg) {
   const ox = cfg.offset.x,
@@ -829,6 +845,7 @@ function buildCoaster(cfg) {
       sup.setMatrixAt(n, m)
       m.compose(base, qI, V3(1, 1, 1))
       foot.setMatrixAt(n, m)
+      if (!cfg.summit && !cfg.duel) obstacle(base.x, base.z, Math.max(1.14, r + 0.24))
     })
     sup.castShadow = true
     sup.receiveShadow = true
@@ -1309,6 +1326,8 @@ const PATHS = [
   [93, -44, 104, -44, 5],
   [-88, 102, -59, 160, 5],
   [42, -100, 42, -144, 6],
+  [37.5, 22, 35, 22, 3.86],
+  [46.5, 9.5, 49, 9.5, 3.86],
 ]
 for (const [x1, z1, x2, z2, w] of PATHS) {
   const dx = x2 - x1,
@@ -1323,7 +1342,7 @@ const walkway = (function lamps() {
   const spots = []
   for (let z = -70; z <= 100; z += 20) {
     if (z === -50) continue
-    spots.push([36, z], [48, z])
+    spots.push([36, z], [48, z === 10 ? 6.1 : z])
   }
   for (let j = 0; j < 8; j++) {
     const a = (j / 8) * Math.PI * 2
@@ -1345,6 +1364,7 @@ const walkway = (function lamps() {
     )
   const m = new THREE.Matrix4()
   spots.forEach(([x, z], i) => {
+    obstacle(x, z, 0.42)
     m.compose(V3(x, 0, z), qI, V3(1, 1, 1))
     posts.setMatrixAt(i, m)
     globes.setMatrixAt(i, m)
@@ -1393,7 +1413,7 @@ function blocked(x, z) {
   for (const [x1, z1, x2, z2, w] of PATHS) if (segDist(x, z, x1, z1, x2, z2) < w / 2 + 6) return true
   return false
 }
-valley.plant(blocked, rand)
+valley.plant(blocked, rand, obstacle)
 batch(park)
 
 const people = createVisitors(scene, coasters, flatRides.rides, shops)
@@ -1528,6 +1548,33 @@ let yaw = 0,
   returnSpot = null,
   moving = false
 const walkPos = V3(42, 0, -62)
+const stride = { speed: 0, steps: 0, distance: 0, turf: false }
+let benchSeat = null
+function stopWalking() {
+  stride.speed = stride.distance = walkSpeed = 0
+  moving = false
+}
+function sit(bench) {
+  stopWalking()
+  fade = 1
+  if (benchSeat) {
+    walkPos.copy(benchSeat.from)
+    benchSeat = null
+  } else {
+    benchSeat = { ...bench, from: walkPos.clone() }
+    walkPos.set(bench.x + 0.14 * Math.sin(bench.yaw), 0, bench.z + 0.14 * Math.cos(bench.yaw))
+    yaw = walkYaw = bench.yaw + Math.PI
+    pitch = 0
+    setView('rider')
+  }
+  pulse(0.16, 48)
+  lastNear = null
+}
+function paved(x, z) {
+  return (
+    Math.hypot(x - 55, z - 110) < 30 || PATHS.some(([a, b, c, d, w]) => segDist(x, z, a, b, c, d) < w / 2)
+  )
+}
 const clock = new THREE.Clock()
 const tmpP = new THREE.Vector3(),
   tmpQ = new THREE.Quaternion(),
@@ -1643,6 +1690,8 @@ function pathHop() {
   function update(stick) {
     if (stick > -0.25) {
       if (active && valid) {
+        benchSeat = null
+        stopWalking()
         walkPos.set(to.x, 0, to.z)
         fade = 1
         pulse(0.28, 62, 'right')
@@ -1658,6 +1707,32 @@ function pathHop() {
 }
 const hop = pathHop()
 let lastNear = null
+const wrist = V3()
+function waveAtGuests(dt) {
+  if (!dt) return
+  for (const h of hands) {
+    const grip = h.grip.visible ? h.grip : h.c
+    // Express the wrist in head space, so snap turns and path hops cannot
+    // count as sweeps. Require an actual reversal with the hand raised.
+    wrist.copy(grip.position).sub(riderCam.position).applyQuaternion(tmpQ.copy(riderCam.quaternion).invert())
+    if (!grip.visible || wrist.y < -0.19 || wrist.z > -0.12 || hop.state()) {
+      h.wave = null
+      continue
+    }
+    if (!h.wave || t - h.wave.time > 0.98) h.wave = { time: t, edge: wrist.x, dir: 0 }
+    const w = h.wave,
+      dx = wrist.x - w.edge
+    if (w.dir * dx > 0) w.edge = wrist.x
+    else if (Math.abs(dx) > 0.146) {
+      if (w.dir && people.greet(walkPos, fwd, t)) {
+        pulse(0.14, 54, h.side)
+        onboard.announce('A guest waved back!', 1.25)
+      }
+      w.edge = wrist.x
+      w.dir = Math.sign(dx)
+    }
+  }
+}
 
 function headBasis() {
   if (inXR) {
@@ -1705,7 +1780,8 @@ function readXRInput() {
   } else if (Math.abs(turnX) < 0.3) turnLatched = false
 }
 function clearPath(x, z) {
-  return district.clear(x, z) && passport.clear(x, z) && rally.clear(x, z)
+  if (solids.get(cell(x, z))?.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < p.r2)) return false
+  return district.clear(x, z) && passport.clear(x, z) && rally.clear(x, z) && booths.clear(x, z)
 }
 function updateWalk(dt) {
   headBasis()
@@ -1724,14 +1800,26 @@ function updateWalk(dt) {
     mr += guide.axis.r
   }
   const mag = Math.hypot(mf, mr)
-  moving = mag > 0.05
-  walkSpeed = 0
-  if (moving) {
-    const base = (keys.ShiftLeft || keys.ShiftRight ? 9 : 3.6) * Math.min(1, mag)
-    walkSpeed = base
-    const k = base / mag
-    const nextX = walkPos.x + (fwd.x * mf + right.x * mr) * k * dt
-    const nextZ = walkPos.z + (fwd.z * mf + right.z * mr) * k * dt
+  if (benchSeat && mag > 0.18) sit()
+  const jog =
+    keys.ShiftLeft || keys.ShiftRight || (inXR && hands.some((h) => h.source?.gamepad?.buttons[4]?.pressed))
+  const touch = !inXR && (guide.axis.f || guide.axis.r)
+  const input = Math.min(1, mag)
+  // A short acceleration ramp and a firmer heel plant on release. Never
+  // translate or roll the head to simulate steps on a tracked headset.
+  const top = jog ? 3.6 : touch ? 1.8 + 1.8 * THREE.MathUtils.smoothstep(input, 0.76, 1) : 1.8
+  const target = mag > 0.05 && !benchSeat ? top * input : 0
+  if (target) {
+    stride.dx = (fwd.x * mf + right.x * mr) / mag
+    stride.dz = (fwd.z * mf + right.z * mr) / mag
+  }
+  stride.speed += clamp(target - stride.speed, -54 * dt, 21 * dt)
+  if (hop.state()) stopWalking()
+  const x = walkPos.x,
+    z = walkPos.z
+  if (stride.speed > 0) {
+    const nextX = x + stride.dx * stride.speed * dt
+    const nextZ = z + stride.dz * stride.speed * dt
     if (clearPath(nextX, walkPos.z)) walkPos.x = nextX
     if (clearPath(walkPos.x, nextZ)) walkPos.z = nextZ
     walkPos.x = clamp(walkPos.x, -380, 410)
@@ -1743,13 +1831,28 @@ function updateWalk(dt) {
       if (g.x > 42 && walkPos.x > g.x + 0.36) walkPos.x = g.x + 0.36
     }
   }
+  const travelled = Math.hypot(walkPos.x - x, walkPos.z - z)
+  if (dt > 0) {
+    walkSpeed = travelled / dt
+    moving = walkSpeed > 0.05
+    stride.distance += travelled
+    stride.turf = !paved(walkPos.x, walkPos.z)
+    const length = 0.55 + 0.177 * walkSpeed
+    if (stride.distance >= length && moving) {
+      stride.distance %= length
+      stride.steps++
+      effect(stride.turf ? 'grass' : 'step', stride.steps % 2 ? 0.16 : -0.16, 0.45 + 0.15 * walkSpeed)
+    }
+  }
   rally.update(walkPos, t)
   if (inXR) {
     const near = nearby()
-    if (near && lastNear !== near) onboard.announce('Trigger   •   ' + walkAction(near), 3)
+    if (!near || near.kind === 'bench') waveAtGuests(dt)
+    if (near && lastNear !== near)
+      onboard.announce(near.activity ? booths.hint(near) : 'Trigger   •   ' + walkAction(near), 3)
     lastNear = near
   }
-  const eye = inXR ? 1.6 : 1.7
+  const eye = benchSeat ? 1.24 : inXR ? 1.6 : 1.7
   rig.position.set(walkPos.x, eye, walkPos.z)
   if (inXR) rig.quaternion.setFromAxisAngle(Y_AXIS, walkYaw)
   else rig.quaternion.identity()
@@ -1878,16 +1981,26 @@ const hands = [],
   raycaster = new THREE.Raycaster()
 const onboard = createOnboard(rig, effect, pulse)
 const passport = parkPassport(park, ATTRACTIONS, effect, pulse, onboard.announce)
-const rally = festival(park, effect, pulse, (message) => {
+function walkNotice(message) {
   if (inXR) onboard.announce(message, 2.6)
   else guide.notify(message, t)
-})
+}
+const rally = festival(park, effect, pulse, walkNotice)
+const booths = boardwalk(park, effect, pulse, walkNotice)
 const treats = concessions(shops, riderCam, effect, pulse)
 const guide = parkGuide(rally, PATHS, walkPos, travel, setPaused)
 const nearby = () =>
-  treats.near(walkPos) || passport.near(walkPos) || midway.nearby(walkPos) || ATTRACTIONS[rally.near(walkPos)]
+  benchSeat ||
+  treats.near(walkPos) ||
+  booths.near(walkPos) ||
+  passport.near(walkPos) ||
+  midway.nearby(walkPos) ||
+  ATTRACTIONS[rally.near(walkPos)] ||
+  district.bench(walkPos)
 function walkAction(near) {
   if (!near) return ''
+  if (near.activity) return booths.action(near)
+  if (near.kind === 'bench') return benchSeat ? 'Stand up' : 'Sit on bench'
   if (near.kind === 'treat') return treats.action(near)
   return (near.ref ? 'Race ' : near.kind === 'game' ? 'Play ' : 'Board ') + near.name
 }
@@ -2031,10 +2144,19 @@ function controllerRay(c) {
 function controllerAim(c) {
   return controllerRay(c) && midway.aimRay(raycaster.ray)
 }
-function playNearby(hand) {
+function playNearby(hand, ray) {
   if (cur().kind !== 'walk' || paused) return false
   const near = nearby()
   if (!near) return false
+  if (near.activity) {
+    booths.press(near, t, hand, ray)
+    hudTick = 3
+    return true
+  }
+  if (near.kind === 'bench') {
+    sit(near)
+    return true
+  }
   if (near.kind === 'treat') {
     treats.take(near, inXR ? hand : null)
     if (inXR) onboard.announce(treats.left ? 'Trigger   •   ' + treats.action(near) : 'Enjoy the park!', 2)
@@ -2048,19 +2170,44 @@ function playNearby(hand) {
   return true
 }
 function travel(i) {
-  const stop = stops[i]
+  const stop = rally.guide(walkPos)[i]
   if (!stop || cur().kind !== 'walk') return
+  benchSeat = null
+  stopWalking()
   hop.cancel()
   lastNear = drag = null
   walkPos.set(stop.x, 0, stop.z)
+  // Keep the whole instrument on screen. Headsets land within hand reach.
+  if (!inXR && (stop.kind === 'chimes' || stop.kind === 'striker')) {
+    walkPos.x += Math.sin(stop.yaw) * clamp(1.02 / riderCam.aspect, 0.45, 1.36)
+  }
   yaw = walkYaw = stop.yaw
-  pitch = 0
+  pitch = inXR
+    ? 0
+    : stop.kind === 'chimes'
+      ? -0.13
+      : stop.kind === 'striker'
+        ? -0.055
+        : stop.kind === 'wishes'
+          ? 0.115
+          : 0
   fade = 1
   setView('rider')
   pulse(0.22, 67)
   effect('swish')
-  if (inXR) onboard.announce(stop.name + '   •   Aim at balloons and pull trigger', 3)
-  else guide.notify(stop.name + '    •    ' + rally.guide(walkPos)[i].popped + ' / 3 balloons', t)
+  if (stop.activity) {
+    treats.reset()
+    if (!inXR)
+      guide.notify(
+        {
+          chimes: 'Tap the chimes or use 1–5',
+          striker: 'Pick up a mallet and strike on green',
+          wishes: 'Tap the three glowing rings on the water',
+        }[stop.kind],
+        t,
+      )
+  } else if (inXR) onboard.announce(stop.name + '   •   Aim at balloons and pull trigger', 3)
+  else guide.notify(stop.name + '    •    ' + stop.popped + ' / 3 balloons', t)
 }
 function backToPark() {
   if (returnSpot) selectAttraction(9, returnSpot)
@@ -2074,6 +2221,7 @@ function openMenu() {
   for (const h of hands) {
     h.dot.scale.setScalar(1)
     h.hover = null
+    h.wave = null
   }
   panelVR.open()
   rush.save()
@@ -2262,8 +2410,9 @@ function buildMenu() {
       }
       if (cur().kind === 'walk') {
         if (hop.state()) return
-        if (controllerRay(c) && rally.pop(raycaster.ray, t, h.side, comfort)) return
-        if (!playNearby(h)) onboard.announce('Aim for a star balloon   •   Grip for guide', 2)
+        const ray = controllerRay(c) ? raycaster.ray : null
+        if (ray && rally.pop(ray, t, h.side, comfort)) return
+        if (!playNearby(h, ray)) onboard.announce('Wave at guests   •   Grip for park guide', 2)
         return
       }
       openMenu()
@@ -2279,6 +2428,8 @@ function buildMenu() {
       heldBy = null
     })
     c.addEventListener('disconnected', () => {
+      h.wave = null
+      if (cur().kind === 'walk') booths.disconnected(h.side)
       if (treats.side && treats.side === h.side) treats.reset()
       h.source = h.side = null
       h.raised = false
@@ -2308,16 +2459,19 @@ function updatePointer() {
   if (cur().kind === 'walk') {
     for (const h of hands) {
       const show = !hop.state() && controllerRay(h.c)
-      const target = show && rally.hit(raycaster.ray)
+      const pick = show && booths.pointer(raycaster.ray)
+      const target = pick || (show && rally.hit(raycaster.ray))
       h.ray.visible = !!show
       h.dot.visible = !!target
-      if (target && target !== h.hover) pulse(0.095, 23, h.side)
-      h.hover = target
-      h.ray.scale.z = target
-        ? Math.max(0.05, raycaster.ray.origin.distanceTo(target.balloon.position) - 0.46)
-        : 0.58
+      if (target && (pick ? pick.id : target) !== h.hover) pulse(0.095, 23, h.side)
+      h.hover = pick ? pick.id : target
+      h.ray.scale.z = pick
+        ? pick.range
+        : target
+          ? Math.max(0.05, raycaster.ray.origin.distanceTo(target.balloon.position) - 0.46)
+          : 0.58
       h.dot.position.z = -h.ray.scale.z
-      h.dot.scale.setScalar(target ? 5 : 1)
+      h.dot.scale.setScalar(pick ? Math.max(0.8, pick.range * 0.83) : target ? 5 : 1)
     }
   }
   if (cur().kind === 'game') {
@@ -2367,7 +2521,7 @@ function beginVRRide() {
         : '50 km/h  •  Both hands up     /     Grip for menu',
       4,
     )
-  else if (cur().kind === 'walk') onboard.announce('Aim + trigger to pop balloons   •   Grip for guide', 6)
+  else if (cur().kind === 'walk') onboard.announce('Wave at guests   •   Grip for games and travel', 6)
   else if (cur().kind !== 'game') onboard.announce('Squeeze grip for the park menu', 3.8)
 }
 function headsetVisibility() {
@@ -2578,6 +2732,7 @@ function tick(step) {
   if (a.kind === 'flat') flatKin(a, t)
   if (!menu.open) placeRig(dt)
   updateCameras(dt)
+  if (a.kind === 'walk' && !paused && !menu.open) booths.tick(walkPos, t, dt, inXR ? hands : [])
   if (a.kind === 'walk')
     treats.update(paused || menu.open ? 0 : dt, inXR, moving, !menu.open && view === 'rider')
   if (inXR) {
@@ -2689,6 +2844,7 @@ function tick(step) {
     inXR,
     flying || a.kind === 'game',
     inXR || view === 'rider' ? riderCam : freeCam,
+    a.kind === 'walk' && (view === 'rider' || inXR),
   )
   renderer.render(scene, inXR || view === 'rider' ? riderCam : freeCam)
 }
@@ -2750,11 +2906,14 @@ function frameCamera() {
 }
 function selectAttraction(i, resume = null) {
   const a = ATTRACTIONS[i]
+  stopWalking()
+  benchSeat = null
   treats.reset()
   if (current !== i) returnSpot = null
   $('returnWalk').hidden = !returnSpot
   guide.enable(a.kind === 'walk')
   rally.enable(a.kind === 'walk')
+  booths.enable(a.kind === 'walk')
   yaw = pitch = 0
   if (a.kind === 'walk') {
     const start = resume || stops[0]
@@ -2954,6 +3113,10 @@ window.addEventListener('keydown', (e) => {
     showMenu()
     return
   }
+  if (cur().kind === 'walk' && !paused && nearby()?.kind === 'chimes' && /^[1-5]$/.test(e.key)) {
+    booths.note(Number(e.key) - 1, t)
+    return
+  }
   if (cur().storm && !paused) {
     if (e.code === 'KeyD' || e.code === 'ArrowLeft') cur().storm.trigger(-1)
     if (e.code === 'KeyK' || e.code === 'ArrowRight') cur().storm.trigger(1)
@@ -2965,6 +3128,13 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG' && !paused) requestedShow = true
   if (e.code === 'KeyB' && !paused) cur().ref?.race?.fire()
   if (e.code === 'KeyE') playNearby()
+  if (e.code === 'KeyH' && !paused && cur().kind === 'walk') {
+    headBasis()
+    guide.notify(
+      people.greet(walkPos, fwd, t) ? 'A guest waved back!' : 'Face a guest nearby and wave again',
+      t,
+    )
+  }
   if (e.code === 'KeyT' && cur().kind === 'walk') guide.open(paused)
   if (e.code === 'KeyT' && returnSpot) backToPark()
   if (e.key === '1') setView('rider')
@@ -3056,7 +3226,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
       { x: (2 * e.clientX) / innerWidth - 1, y: 1 - (2 * e.clientY) / innerHeight },
       riderCam,
     )
-    rally.pop(raycaster.ray, t, null, comfort)
+    if (!rally.pop(raycaster.ray, t, null, comfort) && nearby()?.activity) playNearby(null, raycaster.ray)
   }
   if (heldBy === e.pointerId) {
     if (pointerAim(e) && !paused) midway.release()
@@ -3092,7 +3262,8 @@ async function enterVR(i) {
     session = await navigator.xr.requestSession('immersive-vr')
     renderer.xr.setReferenceSpaceType('local')
     renderer.xr.setFramebufferScaleFactor($('quality').value === 'lite' ? 0.75 : 1)
-    const location = i === 9 && title.hidden ? { x: walkPos.x, z: walkPos.z, yaw } : null
+    const feet = benchSeat?.from || walkPos
+    const location = i === 9 && title.hidden ? { x: feet.x, z: feet.z, yaw } : null
     selectAttraction(i, location)
     await renderer.xr.setSession(session)
   } catch (err) {
@@ -3248,12 +3419,19 @@ window.render_game_to_text = () => {
       a.kind === 'walk' && title.hidden
         ? {
             ...rally.state(),
+            activities: booths.state(),
+            seated: !!benchSeat,
+            steps: stride.steps,
+            surface: stride.turf ? 'grass' : 'paving',
             yaw: inXR ? walkYaw : yaw,
             near: nearby()?.name,
             holding: treats.current,
             portions: treats.left,
             guide: $('guide').open,
-            aiming: inXR && !menu.open ? hands.map((h) => h.hover?.id ?? null) : [],
+            aiming:
+              inXR && !menu.open
+                ? hands.map((h) => (Number.isInteger(h.hover) ? h.hover : (h.hover?.id ?? null)))
+                : [],
           }
         : undefined,
     returnToPark: !!returnSpot,

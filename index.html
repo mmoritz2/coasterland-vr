@@ -7,7 +7,7 @@
     <title>Coasterland VR • Alpine Park</title>
     <link rel="icon" href="mark.svg" />
     <link rel="preload" href="assets/fright.webp" as="image" />
-    <link rel="stylesheet" href="style.css?v=rally" />
+    <link rel="stylesheet" href="style.css?v=stroll" />
   </head>
   <body>
     <div id="app"></div>
@@ -122,7 +122,7 @@
     <dialog id="guide" aria-labelledby="guideTitle">
       <form method="dialog"><button aria-label="Close park guide" data-icon="close"></button></form>
       <h2 id="guideTitle">Park guide</h2>
-      <p>Pick a stop to travel there. Pop the three star balloons at each stop.</p>
+      <p>Pick a stop to travel. Pop three balloons at each of the first six stops or try a game below.</p>
       <div id="stops"></div>
       <div id="rallyFooter"><strong id="rallyTotal"></strong><button id="replayBalloons" hidden>Play again</button></div>
     </dialog>
@@ -194,7 +194,13 @@
         the trigger to pop them. Use the trigger near a gate or snack counter to board or grab a treat.
         After boarding, choose ↩ Park in the grip menu to return to your spot.
       </p>
+      <p>
+        In Explore, hold A or X while walking to jog. Wave one hand at a nearby guest or use the
+        trigger beside a bench to sit. At High Striker, take the mallet and use a small wrist tap, or
+        pull the trigger on green. Touch the chimes or aim and pull the trigger. At the fountain, aim
+        for each gold ring and pull the trigger to toss a coin.
+      </p>
     </dialog>
-    <script type="module" src="game.js?v=rally"></script>
+    <script type="module" src="game.js?v=stroll"></script>
   </body>
 </html>

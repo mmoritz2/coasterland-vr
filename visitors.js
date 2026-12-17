@@ -23,7 +23,13 @@ function animate(batch, p, t) {
     idle = sin(phase),
     gait = moving ? cos(tau * step) : 0
   const bounce = moving ? 0.018 * cos(2 * tau * step) : 0
-  const wave = p.wave && !moving && !seated ? T.MathUtils.smoothstep(sin(0.79 * t + p.id), 0.32, 0.84) : 0
+  const reply = p.greeted == null ? 0 : t - p.greeted
+  const wave =
+    reply > 0 && reply < 2.6
+      ? T.MathUtils.smoothstep(reply, 0, 0.34) * (1 - T.MathUtils.smoothstep(reply, 2, 2.6))
+      : p.wave && !moving && !seated
+        ? T.MathUtils.smoothstep(sin(0.79 * t + p.id), 0.32, 0.84)
+        : 0
   turn(
     torso,
     null,
@@ -42,7 +48,7 @@ function animate(batch, p, t) {
     0.581,
     -0.013,
     0.012 + 0.043 * sin(phase * 1.31),
-    0.27 * sin(0.57 * phase) - gait * 0.08,
+    (p.glance || 0) + 0.19 * sin(0.57 * phase) - gait * 0.08,
     0.05 * idle,
   )
   neck.toArray(buffer, at + 16)
@@ -96,7 +102,7 @@ function animate(batch, p, t) {
       0,
       flex * (1 - up) - up * 0.76,
       s * (seated ? -0.15 : -0.24),
-      s * (up * 0.15 * sin(phase * 2.7) - 0.07),
+      s * (up * (seated ? 0.15 : 0.38) * sin(phase * (seated ? 2.7 : 5.4)) - 0.07),
     )
     upper.toArray(buffer, index + 48)
     lower.toArray(buffer, index + 64)
@@ -349,7 +355,28 @@ export function createVisitors(scene, coasters, rides, shops) {
     medium = 0
   const models = new Set(),
     portraits = new Set()
-  function update(eye, t, offshore, inXR, game, camera) {
+  let replies = 0
+  function greet(eye, dir, t) {
+    let best,
+      score = 0.52
+    for (const p of nearby) {
+      if (p.mount || p.d > 9 ** 2 || p.d < 0.8 || t - p.greeted < 2.6) continue
+      const dx = eye.x - p.x,
+        dz = eye.z - p.z
+      const d = Math.hypot(dx, dz)
+      if (dx * sin(p.yaw) + dz * cos(p.yaw) < -0.15 * d) continue
+      const s = -(dx * dir.x + dz * dir.z) / d - 0.029 * d
+      if (s > score) {
+        best = p
+        score = s
+      }
+    }
+    if (!best) return false
+    best.greeted = t
+    replies++
+    return true
+  }
+  function update(eye, t, offshore, inXR, game, camera, walking) {
     camera.getWorldDirection(facing)
     extras.reset()
     models.clear()
@@ -389,7 +416,21 @@ export function createVisitors(scene, coasters, rides, shops) {
         passengers++
       } else {
         let x = p.x
-        if (p.speed && p.d < 12) x += Math.sign(p.x - 42) * 0.61 * (1 - T.MathUtils.smoothstep(p.d, 0.55, 11))
+        p.glance = 0
+        if (walking && p.d < 10 ** 2) {
+          const dz = eye.z - p.z,
+            dx = eye.x - x
+          const turn = Math.atan2(dx * cos(p.yaw) - dz * sin(p.yaw), dx * sin(p.yaw) + dz * cos(p.yaw))
+          const noticing = t - p.greeted < 2.6
+          const interest =
+            (1 - T.MathUtils.smoothstep(p.d, 3, noticing ? 98 : 29)) *
+            (1 - T.MathUtils.smoothstep(Math.abs(turn), 1.1, 1.93))
+          p.glance = T.MathUtils.clamp(turn, -0.82, 0.82) * interest * (noticing ? 1 : 0.73)
+          if (p.speed && Math.abs(dx) < 1.1) {
+            const away = Math.sign(x - 42)
+            x += away * (1.1 - Math.abs(dx)) * (1 - T.MathUtils.smoothstep(Math.abs(dz), 0.27, 2.8))
+          }
+        }
         if (shadows.count < capacity) {
           matrix.makeRotationY(0.45).setPosition(x + 0.084, p.y + 0.024, p.z - 0.08)
           shadows.setMatrixAt(shadows.count++, matrix)
@@ -416,7 +457,9 @@ export function createVisitors(scene, coasters, rides, shops) {
   }
   return {
     update,
+    greet,
     state: () => ({
+      replies,
       visitors: shadows.count,
       passengers,
       close,

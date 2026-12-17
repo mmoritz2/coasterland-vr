@@ -66,7 +66,7 @@ const story = [
   'Pick out the lights of the midway as you circle the fountain.',
   'The first drop is a trick. Hold on for the second.',
   'Swing out over the park with your feet in the air.',
-  'Pop 18 star balloons across six stops and find the golden tickets.',
+  'Ring the bell, play Echo Chimes or make a wish at the fountain.',
   'Land a ring on a gold bottle for triple points.',
   'Knock all twelve cans off the shelves.',
   'Lead the moving hoop. Sink three baskets to win.',
@@ -161,7 +161,7 @@ export function setupSelector(list, start, vr, light, passport) {
       ? 'Raise both hands for fireworks · Grip for menu'
       : 'Grip for menu · Hold A or X for slow motion'
     $('brief').textContent = i === 0 && show ? 'Race through the sparks and dive into the pines.' : story[i]
-    if (i === 9) $('vrQuick').textContent = 'Aim and pull the trigger · Grip opens your park guide'
+    if (i === 9) $('vrQuick').textContent = 'Wave to guests · Grip opens the nine-stop park guide'
     const bestShield = shieldRecord(a.key)
     const unlocked = !!strikes[a.key] && bestShield === strikes[a.key].length
     if (strikes[a.key]) {
