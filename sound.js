@@ -386,6 +386,16 @@ export function createSound() {
         sample('bounce', pan, 0.56 * strength, k * 0.9)
         tone(148, 0.13 * strength, 0.16, pan, 0, 68)
         break
+      case 'squeak':
+        tone(690 * k, 0.069 * strength, 0.102, pan, 0, 1410)
+        tone(1380 * k, 0.052 * strength, 0.131, pan, 0.096, 612)
+        break
+      case 'toyPop':
+        tone(504 * k, 0.09 * strength, 0.062, pan, 0, 1399)
+        break
+      case 'pinwheel':
+        for (let i = 0; i < 4; i++) hiss(1620, 1.1, 0.037, 0.057, pan, i * 0.061)
+        break
       case 'throw':
         hiss(830, 0.66, 0.2, 0.24, pan)
         break

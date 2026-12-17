@@ -2,7 +2,7 @@ import * as T from './assets/three.module.min.js'
 import { V, label, tau } from './models.js'
 
 const { sin, cos, PI } = Math
-import { wardrobeBatches, accessories, stride, capacity } from './guest-models.js'
+import { wardrobeBatches, accessories, stride, capacity } from './guest-models.js?v=play'
 const torso = new T.Matrix4(),
   upper = new T.Matrix4(),
   lower = new T.Matrix4(),
@@ -18,12 +18,21 @@ function animate(batch, p, t) {
     buffer = batch.values
   const moving = p.speed > 0,
     seated = !!p.mount,
-    step = ((t * p.speed) / (1.24 * p.height) + p.id * 0.413) % 1
+    step = ((p.distance || 0) / (1.24 * p.height) + p.id * 0.413) % 1
   const phase = t * 1.8 + p.id,
     idle = sin(phase),
     gait = moving ? cos(tau * step) : 0
   const bounce = moving ? 0.018 * cos(2 * tau * step) : 0
   const reply = p.greeted == null ? 0 : t - p.greeted
+  // Partners alternate between gesturing and listening on the same clock.
+  const dialogue = p.pair ? sin(t * 0.94 + p.pair.seed) * p.pair.turn : sin(phase * 0.61)
+  const speak = p.chat ? T.MathUtils.smoothstep(dialogue, 0.04, 0.45) : 0
+  const listen = p.pair ? T.MathUtils.smoothstep(-dialogue, 0.55, 0.85) : 0
+  const stance = moving || seated ? 0 : 0.032 * sin(phase * 0.34)
+  const reading =
+    p.prop === 'phone'
+      ? T.MathUtils.smoothstep(sin(0.88 * t + p.id), -0.42, 0.29) * (1 - (p.attention || 0))
+      : 0
   const wave =
     reply > 0 && reply < 2.6
       ? T.MathUtils.smoothstep(reply, 0, 0.34) * (1 - T.MathUtils.smoothstep(reply, 2, 2.6))
@@ -33,12 +42,12 @@ function animate(batch, p, t) {
   turn(
     torso,
     null,
-    0,
+    stance,
     bounce,
     0,
     seated ? -0.075 + 0.014 * idle : 0.055 + 0.013 * idle,
     gait * 0.106 + 0.047 * idle,
-    -0.037 * gait,
+    -0.037 * gait + 0.52 * stance,
   )
   torso.toArray(buffer, at)
   const neck = turn(
@@ -47,9 +56,9 @@ function animate(batch, p, t) {
     0,
     0.581,
     -0.013,
-    0.012 + 0.043 * sin(phase * 1.31),
-    (p.glance || 0) + 0.19 * sin(0.57 * phase) - gait * 0.08,
-    0.05 * idle,
+    (p.nod || 0) - 0.045 + 0.033 * sin(phase * 1.31) + listen * 0.085 * sin(phase * 3) + reading * 0.49,
+    (p.glance || 0) + (0.135 - 0.11 * (p.attention || 0)) * sin(0.57 * phase) - gait * 0.08 - 0.24 * reading,
+    0.039 * idle + 0.051 * listen,
   )
   neck.toArray(buffer, at + 16)
   for (let side = 0; side < 2; side++) {
@@ -79,21 +88,28 @@ function animate(batch, p, t) {
       knee = p.saddle ? 1.33 : 1.33 + 0.084 * cos(phase + s)
       ankle = 0.12
     }
-    turn(upper, null, s * 0.087, bounce, 0, hip, 0, s * (p.saddle ? 0.41 : 0.052))
+    turn(upper, null, s * 0.087 + stance, bounce, 0, hip, 0, s * (p.saddle ? 0.41 : 0.052) - stance / 0.84)
     turn(lower, upper, 0, -0.43, 0, knee)
     turn(joint, lower, 0, -0.41, 0, ankle - knee - hip, s * 0.069)
     upper.toArray(buffer, index)
     lower.toArray(buffer, index + 16)
     joint.toArray(buffer, index + 32)
     const up = seated ? p.up : side ? wave : 0
-    const talking = p.chat && side === p.id % 2
-    const arm = seated ? -0.39 : moving ? 0.1 - s * 0.39 * gait : 0.053 + 0.105 * sin(phase + s)
-    const flex = seated
-      ? -1.18
-      : talking
-        ? -0.91 + 0.45 * sin(phase + s)
-        : -0.26 - 0.12 * cos(phase * 0.73 + s)
-    turn(upper, torso, s * 0.179, 0.438, 0, arm - up * 2.38, 0, s * (0.109 + up * 0.18))
+    const carrying = side === 0 && p.prop
+    const talking = p.chat && side === (p.prop ? 1 : p.id % 2) ? speak : 0
+    const arm = carrying
+      ? -0.11 - reading * 0.39 + 0.05 * idle
+      : seated
+        ? -0.39
+        : moving
+          ? 0.075 - s * 0.39 * gait
+          : 0.053 + 0.09 * sin(phase + s) - 0.2 * talking
+    const flex = carrying
+      ? -1.39 - 0.33 * reading
+      : seated
+        ? -1.18
+        : -0.26 - 0.12 * cos(phase * 0.73 + s) - talking * (0.79 + 0.29 * sin(phase * 2.5))
+    turn(upper, torso, s * 0.179, 0.438, 0, arm - up * 2.38, 0, s * (0.109 + up * 0.18 + talking * 0.17))
     turn(
       lower,
       upper,
@@ -101,13 +117,20 @@ function animate(batch, p, t) {
       -0.287,
       0,
       flex * (1 - up) - up * 0.76,
-      s * (seated ? -0.15 : -0.24),
-      s * (up * (seated ? 0.15 : 0.38) * sin(phase * (seated ? 2.7 : 5.4)) - 0.07),
+      s * (seated ? -0.15 : carrying ? -0.05 : -0.24 - talking * 0.23),
+      s *
+        (up * (seated ? 0.15 : 0.38) * sin(phase * (seated ? 2.7 : 5.4)) -
+          0.07 -
+          (carrying ? 0.14 + 0.15 * reading : 0)),
     )
     upper.toArray(buffer, index + 48)
     lower.toArray(buffer, index + 64)
   }
   buffer.set(p.palette, at + 192)
+  const beat = (t + p.id * 1.731) % (2.95 + (p.id % 9) * 0.264)
+  buffer[at + 199] = 1 - T.MathUtils.smoothstep(Math.abs(beat - 0.107), 0.019, 0.106)
+  buffer[at + 203] = speak * (0.54 + 0.29 * sin(phase * 11.4) + 0.17 * sin(phase * 16.2))
+  buffer[at + 207] = p.glance || 0
 }
 
 // Stable identities across the park, seats and all three viewing distances.
@@ -132,7 +155,7 @@ function outfit(id, staff) {
   const variant = (id * 5 + Math.floor(id / 12) * 3) % 12
   const style = staff ? (id % 2 ? 1 : 2) : variant
   const list = style % 2 ? women : men
-  const face = list[(id * 7 + Math.floor(id / 6) * 5 + Math.floor(id / 11)) % list.length]
+  const face = list[(id * 7 + Math.floor(id / 12) * 3 + Math.floor(id / 24)) % list.length]
   const colors = [
     skin[face],
     staff ? 0x009a92 : tops[(id * 3 + Math.floor(id / 5)) % tops.length],
@@ -144,6 +167,8 @@ function outfit(id, staff) {
   const palette = new Float32Array(24)
   colors.forEach((color, i) => new T.Color(color).toArray(palette, i * 4))
   palette[3] = face
+  const print = (id * 7 + Math.floor(id / 4)) % 6
+  palette[19] = staff ? 4 : print < 4 && ![0, 6, 8].includes(style) ? print : 5
   return {
     id,
     style,
@@ -164,7 +189,10 @@ function boulevard(p, t) {
     h = 138,
     turn = PI * r,
     length = 2 * (turn + h)
-  const s = (((p.along + t * p.speed) % length) + length) % length
+  // Vary the pace without letting a faster walker catch a slower one.
+  // Drive the foot cycle with distance so the stance foot stays planted.
+  p.distance = t * p.speed + 0.68 * sin(0.37 * t + p.id * 2.35)
+  const s = (((p.along + p.distance) % length) + length) % length
   if (s < h) {
     p.x = 42 - r
     p.z = -68 + s
@@ -189,6 +217,8 @@ export function createVisitors(scene, coasters, rides, shops) {
   const guests = []
   function add(x, z, yaw, props = {}, staff = false) {
     const p = { ...outfit(guests.length + 1, staff), x, y: 0.083, z, yaw, ...props }
+    if (!p.mount && !staff) p.prop = ['cone', null, 'phone', null, 'soda', null, null][p.id % 7]
+    p.palette[23] = p.prop ? 1 : 0
     guests.push(p)
     return p
   }
@@ -208,8 +238,8 @@ export function createVisitors(scene, coasters, rides, shops) {
     }
   for (const z of [-23, -7, 12, 29, 44, 61])
     for (const s of [-1, 1]) {
-      add(42 + s * 3.68, z, -s * 0.71, { chat: true })
-      add(42 + s * 3.46, z + 1.13, PI + s * 0.21, { pack: true })
+      add(42 + s * 3.68, z, -s * 0.38, { chat: true, pair: { seed: z + s, turn: 1 } })
+      add(42 + s * 3.46, z + 1.13, PI + s * 0.13, { pack: true, chat: true, pair: { seed: z + s, turn: -1 } })
     }
   for (let i = 0; i < 30; i++) {
     const a = (i * tau) / 30,
@@ -416,7 +446,7 @@ export function createVisitors(scene, coasters, rides, shops) {
         passengers++
       } else {
         let x = p.x
-        p.glance = 0
+        p.glance = p.attention = p.nod = 0
         if (walking && p.d < 10 ** 2) {
           const dz = eye.z - p.z,
             dx = eye.x - x
@@ -425,7 +455,11 @@ export function createVisitors(scene, coasters, rides, shops) {
           const interest =
             (1 - T.MathUtils.smoothstep(p.d, 3, noticing ? 98 : 29)) *
             (1 - T.MathUtils.smoothstep(Math.abs(turn), 1.1, 1.93))
-          p.glance = T.MathUtils.clamp(turn, -0.82, 0.82) * interest * (noticing ? 1 : 0.73)
+          p.attention = interest * (noticing ? 1 : p.pair ? 0.52 : 0.86)
+          p.glance = T.MathUtils.clamp(turn, -0.95, 0.95) * p.attention
+          p.nod =
+            T.MathUtils.clamp(Math.atan2(p.y + 1.57 * p.height - eye.y, Math.hypot(dx, dz)), -0.39, 0.39) *
+            p.attention
           if (p.speed && Math.abs(dx) < 1.1) {
             const away = Math.sign(x - 42)
             x += away * (1.1 - Math.abs(dx)) * (1 - T.MathUtils.smoothstep(Math.abs(dz), 0.27, 2.8))
@@ -458,6 +492,12 @@ export function createVisitors(scene, coasters, rides, shops) {
   return {
     update,
     greet,
+    cheer(x, z, t) {
+      for (const p of nearby) {
+        if (p.mount || p.staff || Math.hypot(x - p.x, z - p.z) > 8.5) continue
+        if ((x - p.x) * sin(p.yaw) + (z - p.z) * cos(p.yaw) > 0) p.greeted = t - 0.16 * (p.id % 3)
+      }
+    },
     state: () => ({
       replies,
       visitors: shadows.count,

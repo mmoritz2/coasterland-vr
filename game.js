@@ -8,30 +8,31 @@ import { createPulse } from './pulse.js'
 import { createFlight } from './slipstream.js'
 import { buildDistrict, shops } from './district.js?v=stroll'
 import { buildStation } from './station.js'
-import { createVisitors } from './visitors.js?v=stroll'
-import { buildFright } from './fright.js'
+import { createVisitors } from './visitors.js?v=play'
+import { buildFright } from './fright.js?v=play'
 import { buildAbyss } from './abyss.js'
 import { buildEclipse, swingLaunch } from './eclipse.js'
 import { parkPassport } from './passport.js?v=skyfire'
 import { infernoTrack, raceController, buildCaldera, racingShell } from './inferno.js'
 import { buildStratos } from './stratos.js'
-import { createPanel, seats } from './vr-panel.js?v=stroll'
-import { festival, stops } from './festival.js?v=stroll'
-import { boardwalk } from './boardwalk.js'
+import { createPanel, seats } from './vr-panel.js?v=play'
+import { festival, stops } from './festival.js?v=play'
+import { boardwalk } from './boardwalk.js?v=play'
+import { playground } from './playground.js'
 import { parkGuide } from './park-guide.js?v=stroll'
 import { concessions } from './treats.js'
-import { createOnboard, handset } from './vr-ride.js?v=skyfire'
+import { createOnboard, handset } from './vr-ride.js?v=play'
 import { wingSeat, wingOffset } from './vr-wing.js'
 import { createRush } from './vr-rush.js?v=storm'
 import { paving, promenade } from './promenade.js'
 import { games } from './booths.js'
 import { buildMidway } from './midway.js?v=skyfire'
-import { createSound } from './sound.js?v=stroll'
+import { createSound } from './sound.js?v=play'
 import { buildRides } from './attractions.js'
 import * as THREE from './assets/three.module.min.js'
 import { alpineValley, batch } from './landscape.js?v=stroll'
 import { newTracks } from './rides.js'
-import { setupSelector, icon } from './selector.js?v=stroll'
+import { setupSelector, icon } from './selector.js?v=play'
 const $ = (id) => document.getElementById(id)
 const G = 9.81
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
@@ -1715,7 +1716,7 @@ function waveAtGuests(dt) {
     // Express the wrist in head space, so snap turns and path hops cannot
     // count as sweeps. Require an actual reversal with the hand raised.
     wrist.copy(grip.position).sub(riderCam.position).applyQuaternion(tmpQ.copy(riderCam.quaternion).invert())
-    if (!grip.visible || wrist.y < -0.19 || wrist.z > -0.12 || hop.state()) {
+    if (toys.held(h) || !grip.visible || wrist.y < -0.19 || wrist.z > -0.12 || hop.state()) {
       h.wave = null
       continue
     }
@@ -1781,7 +1782,13 @@ function readXRInput() {
 }
 function clearPath(x, z) {
   if (solids.get(cell(x, z))?.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < p.r2)) return false
-  return district.clear(x, z) && passport.clear(x, z) && rally.clear(x, z) && booths.clear(x, z)
+  return (
+    district.clear(x, z) &&
+    passport.clear(x, z) &&
+    rally.clear(x, z) &&
+    booths.clear(x, z) &&
+    toys.clear(x, z)
+  )
 }
 function updateWalk(dt) {
   headBasis()
@@ -1849,7 +1856,14 @@ function updateWalk(dt) {
     const near = nearby()
     if (!near || near.kind === 'bench') waveAtGuests(dt)
     if (near && lastNear !== near)
-      onboard.announce(near.activity ? booths.hint(near) : 'Trigger   •   ' + walkAction(near), 3)
+      onboard.announce(
+        near.kind === 'arcade'
+          ? 'Aim or reach   •   Hold trigger to grab'
+          : near.activity
+            ? booths.hint(near)
+            : 'Trigger   •   ' + walkAction(near),
+        3,
+      )
     lastNear = near
   }
   const eye = benchSeat ? 1.24 : inXR ? 1.6 : 1.7
@@ -1987,10 +2001,12 @@ function walkNotice(message) {
 }
 const rally = festival(park, effect, pulse, walkNotice)
 const booths = boardwalk(park, effect, pulse, walkNotice)
+const toys = playground(park, effect, pulse, walkNotice, (x, z) => people.cheer(x, z, t))
 const treats = concessions(shops, riderCam, effect, pulse)
 const guide = parkGuide(rally, PATHS, walkPos, travel, setPaused)
 const nearby = () =>
   benchSeat ||
+  toys.near(walkPos) ||
   treats.near(walkPos) ||
   booths.near(walkPos) ||
   passport.near(walkPos) ||
@@ -1999,6 +2015,7 @@ const nearby = () =>
   district.bench(walkPos)
 function walkAction(near) {
   if (!near) return ''
+  if (near.kind === 'arcade') return 'Recall toys'
   if (near.activity) return booths.action(near)
   if (near.kind === 'bench') return benchSeat ? 'Stand up' : 'Sit on bench'
   if (near.kind === 'treat') return treats.action(near)
@@ -2148,6 +2165,11 @@ function playNearby(hand, ray) {
   if (cur().kind !== 'walk' || paused) return false
   const near = nearby()
   if (!near) return false
+  if (near.kind === 'arcade') {
+    if (!hand && !ray) toys.reset()
+    walkNotice(hand ? 'Hold trigger on a toy   •   Red button recalls' : 'Drag a toy to a star or hoop')
+    return true
+  }
   if (near.activity) {
     booths.press(near, t, hand, ray)
     hudTick = 3
@@ -2172,6 +2194,7 @@ function playNearby(hand, ray) {
 function travel(i) {
   const stop = rally.guide(walkPos)[i]
   if (!stop || cur().kind !== 'walk') return
+  toys.reset()
   benchSeat = null
   stopWalking()
   hop.cancel()
@@ -2182,6 +2205,7 @@ function travel(i) {
     walkPos.x += Math.sin(stop.yaw) * clamp(1.02 / riderCam.aspect, 0.45, 1.36)
   }
   yaw = walkYaw = stop.yaw
+  if (!inXR && stop.kind === 'arcade') walkPos.x -= clamp(2.46 / riderCam.aspect - 0.9, 0.64, 4.06)
   pitch = inXR
     ? 0
     : stop.kind === 'chimes'
@@ -2203,6 +2227,7 @@ function travel(i) {
           chimes: 'Tap the chimes or use 1–5',
           striker: 'Pick up a mallet and strike on green',
           wishes: 'Tap the three glowing rings on the water',
+          arcade: 'Drag a toy to the hoop or a star',
         }[stop.kind],
         t,
       )
@@ -2214,6 +2239,7 @@ function backToPark() {
 }
 function openMenu() {
   if (!inXR) return
+  for (const h of hands) toys.release(h, null)
   heldBy = null
   midway.cancel()
   hop.cancel()
@@ -2411,6 +2437,11 @@ function buildMenu() {
       if (cur().kind === 'walk') {
         if (hop.state()) return
         const ray = controllerRay(c) ? raycaster.ray : null
+        if (ray && toys.press(h, ray)) {
+          if (treats.side === h.side) treats.reset()
+          booths.disconnected(h.side)
+          return
+        }
         if (ray && rally.pop(ray, t, h.side, comfort)) return
         if (!playNearby(h, ray)) onboard.announce('Wave at guests   •   Grip for park guide', 2)
         return
@@ -2418,6 +2449,10 @@ function buildMenu() {
       openMenu()
     })
     c.addEventListener('selectend', () => {
+      if (toys.held(h)) {
+        toys.release(h, !menu.open && controllerRay(c) ? raycaster.ray : null)
+        return
+      }
       if (heldBy !== c) return
       if (!menu.open && cur().kind === 'game') {
         if (controllerAim(c)) {
@@ -2428,6 +2463,7 @@ function buildMenu() {
       heldBy = null
     })
     c.addEventListener('disconnected', () => {
+      toys.release(h, null)
       h.wave = null
       if (cur().kind === 'walk') booths.disconnected(h.side)
       if (treats.side && treats.side === h.side) treats.reset()
@@ -2458,8 +2494,21 @@ function updatePointer() {
   }
   if (cur().kind === 'walk') {
     for (const h of hands) {
-      const show = !hop.state() && controllerRay(h.c)
-      const pick = show && booths.pointer(raycaster.ray)
+      const tracking = !hop.state() && controllerRay(h.c)
+      if (tracking && toys.held(h)) {
+        const target = toys.assist(h, raycaster.ray)
+        h.ray.visible = false
+        h.dot.visible = !!target
+        if (target) {
+          if (h.hover !== target.id) pulse(0.1, 24, h.side)
+          h.dot.position.z = -target.depth
+          h.dot.scale.setScalar(3.6)
+        }
+        h.hover = target?.id
+        continue
+      }
+      const show = tracking
+      const pick = show && (toys.aim(raycaster.ray, h) || booths.pointer(raycaster.ray))
       const target = pick || (show && rally.hit(raycaster.ray))
       h.ray.visible = !!show
       h.dot.visible = !!target
@@ -2521,7 +2570,7 @@ function beginVRRide() {
         : '50 km/h  •  Both hands up     /     Grip for menu',
       4,
     )
-  else if (cur().kind === 'walk') onboard.announce('Wave at guests   •   Grip for games and travel', 6)
+  else if (cur().kind === 'walk') onboard.announce('Grip for guide   •   Grab toys at Star Arcade', 6)
   else if (cur().kind !== 'game') onboard.announce('Squeeze grip for the park menu', 3.8)
 }
 function headsetVisibility() {
@@ -2732,7 +2781,10 @@ function tick(step) {
   if (a.kind === 'flat') flatKin(a, t)
   if (!menu.open) placeRig(dt)
   updateCameras(dt)
-  if (a.kind === 'walk' && !paused && !menu.open) booths.tick(walkPos, t, dt, inXR ? hands : [])
+  if (a.kind === 'walk' && !paused && !menu.open) {
+    booths.tick(walkPos, t, dt, inXR ? hands : [])
+    toys.tick(walkPos, t, dt, inXR ? hands : [])
+  }
   if (a.kind === 'walk')
     treats.update(paused || menu.open ? 0 : dt, inXR, moving, !menu.open && view === 'rider')
   if (inXR) {
@@ -2741,7 +2793,16 @@ function tick(step) {
   }
   if (a.kind === 'game' && !paused && !menu.open) midway.update(dt)
   if (!paused && !menu.open && !a.ref?.race && !a.flight && !a.rhythm && !a.storm)
-    fright.update(a, current, dt, riderCam, view === 'rider' || inXR, inXR, comfort)
+    fright.update(
+      a,
+      current,
+      dt,
+      riderCam,
+      view === 'rider' || inXR,
+      inXR,
+      comfort,
+      a.kind === 'walk' && toys.playing(walkPos),
+    )
 
   let v = 0,
     onLift = false
@@ -2752,7 +2813,16 @@ function tick(step) {
   if (inXR && !menu.open && !paused) {
     ridePulse(a, v, onLift, dt)
     wing.update(a.ref, vr.wing)
-    onboard.update(a, hands, dt, vr.dash, vr.stars, vr.seat, vr.wing)
+    onboard.update(
+      a,
+      hands,
+      dt,
+      vr.dash,
+      vr.stars,
+      vr.seat,
+      vr.wing,
+      a.kind === 'walk' && toys.playing(walkPos),
+    )
     rush.update(a, dt, v, onLift, hands, vr.handsUp, comfort, onboard.notice)
   }
   if (!paused && !menu.open) {
@@ -2889,6 +2959,7 @@ function setView(vw) {
 }
 function setPaused(value) {
   if (value) {
+    toys.release(null, null)
     midway.cancel()
     heldBy = null
   }
@@ -2914,6 +2985,7 @@ function selectAttraction(i, resume = null) {
   guide.enable(a.kind === 'walk')
   rally.enable(a.kind === 'walk')
   booths.enable(a.kind === 'walk')
+  toys.enable(a.kind === 'walk')
   yaw = pitch = 0
   if (a.kind === 'walk') {
     const start = resume || stops[0]
@@ -3002,11 +3074,16 @@ function selectAttraction(i, resume = null) {
   freeCam.updateProjectionMatrix()
 }
 
+function initialStop() {
+  const kind = new URLSearchParams(location.search).get('stop')
+  if (kind && cur().kind === 'walk') travel(rally.guide(walkPos).findIndex((s) => s.kind === kind))
+}
 function startRide(i) {
   initSound()
   title.hidden = true
   hud.hidden = false
   selectAttraction(i)
+  initialStop()
   setView('rider')
   clock.getDelta()
 }
@@ -3179,6 +3256,14 @@ function pointerAim(e) {
   }
   return true
 }
+function walkRay(e) {
+  riderCam.updateWorldMatrix(true, false)
+  raycaster.setFromCamera(
+    { x: (2 * e.clientX) / innerWidth - 1, y: 1 - (2 * e.clientY) / innerHeight },
+    riderCam,
+  )
+  return raycaster.ray
+}
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (cur().storm) {
     if (!paused && !inXR) cur().storm.trigger(e.clientX < innerWidth / 2 ? -1 : 1)
@@ -3199,10 +3284,15 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
     return
   }
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY }
+  if (!inXR && !paused && view === 'rider' && cur().kind === 'walk') drag.toy = toys.press(null, walkRay(e))
 })
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (e.isPrimary && pointerAim(e)) return
   if (!drag || drag.id !== e.pointerId || inXR) return
+  if (drag.toy) {
+    toys.move(walkRay(e))
+    return
+  }
   if (cur().flight) {
     if (!paused)
       flight.drag(
@@ -3220,12 +3310,13 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 })
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (drag && drag.id !== e.pointerId) return
+  if (drag?.toy) {
+    toys.release(null, paused ? null : walkRay(e))
+    drag = null
+    return
+  }
   if (drag && !drag.moved && cur().kind === 'walk' && view === 'rider' && !inXR && !paused) {
-    riderCam.updateWorldMatrix(true, false)
-    raycaster.setFromCamera(
-      { x: (2 * e.clientX) / innerWidth - 1, y: 1 - (2 * e.clientY) / innerHeight },
-      riderCam,
-    )
+    walkRay(e)
     if (!rally.pop(raycaster.ray, t, null, comfort) && nearby()?.activity) playNearby(null, raycaster.ray)
   }
   if (heldBy === e.pointerId) {
@@ -3235,6 +3326,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   drag = null
 })
 renderer.domElement.addEventListener('pointercancel', () => {
+  toys.release(null, null)
   heldBy = null
   midway.cancel()
   drag = null
@@ -3273,6 +3365,7 @@ async function enterVR(i) {
   }
 }
 renderer.xr.addEventListener('sessionstart', () => {
+  const fromTitle = !title.hidden
   inXR = title.hidden = hud.hidden = true
   riderCam.far = cur().storm ? 6100 : cur().ref?.summit ? 5200 : 2600
   riderCam.updateProjectionMatrix()
@@ -3283,12 +3376,14 @@ renderer.xr.addEventListener('sessionstart', () => {
   renderer.xr.getReferenceSpace()?.addEventListener('reset', requestCenter)
   renderer.xr.setFoveation($('quality').value === 'lite' ? 0.85 : 0.45)
   beginVRRide()
+  if (fromTitle) initialStop()
   setComfort(true)
   setView('rider')
   if (cur().ref) cur().ref.reset(4)
   clock.getDelta()
 })
 renderer.xr.addEventListener('sessionend', () => {
+  toys.reset()
   inXR = false
   lookPivot.position.set(0, 0, 0)
   lookPivot.quaternion.identity()
@@ -3420,6 +3515,7 @@ window.render_game_to_text = () => {
         ? {
             ...rally.state(),
             activities: booths.state(),
+            arcade: toys.state(),
             seated: !!benchSeat,
             steps: stride.steps,
             surface: stride.turf ? 'grass' : 'paving',
@@ -3430,7 +3526,11 @@ window.render_game_to_text = () => {
             guide: $('guide').open,
             aiming:
               inXR && !menu.open
-                ? hands.map((h) => (Number.isInteger(h.hover) ? h.hover : (h.hover?.id ?? null)))
+                ? hands.map((h) =>
+                    typeof h.hover === 'string' || Number.isInteger(h.hover)
+                      ? h.hover
+                      : (h.hover?.id ?? null),
+                  )
                 : [],
           }
         : undefined,

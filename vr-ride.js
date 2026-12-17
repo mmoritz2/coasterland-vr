@@ -192,7 +192,8 @@ export function createOnboard(rig, fx, pulse) {
     star.rotation.z = hit ? u * 7 : 0.1 * Math.sin(u * 4)
     halo.scale.setScalar(hit ? 1.06 : 1.85 - 0.85 * u)
   }
-  function update(a, hands, dt, dash, enabled, seat, wing) {
+  function update(a, hands, dt, dash, enabled, seat, wing, playing = false) {
+    notice.position.y = playing ? -0.34 : 0.315
     const c = a.ref
     target.visible = false
     if (c && (c !== ride || c.laps !== lastLap)) reset(c, enabled)

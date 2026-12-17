@@ -161,7 +161,7 @@ export function setupSelector(list, start, vr, light, passport) {
       ? 'Raise both hands for fireworks · Grip for menu'
       : 'Grip for menu · Hold A or X for slow motion'
     $('brief').textContent = i === 0 && show ? 'Race through the sparks and dive into the pines.' : story[i]
-    if (i === 9) $('vrQuick').textContent = 'Wave to guests · Grip opens the nine-stop park guide'
+    if (i === 9) $('vrQuick').textContent = 'Grip opens the park guide · Grab toys at Star Arcade'
     const bestShield = shieldRecord(a.key)
     const unlocked = !!strikes[a.key] && bestShield === strikes[a.key].length
     if (strikes[a.key]) {

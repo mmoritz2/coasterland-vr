@@ -1,4 +1,5 @@
 import * as T from './assets/three.module.min.js'
+import { stop as arcade } from './toy-stand.js'
 import {
   group,
   mesh,
@@ -52,6 +53,7 @@ export const playStops = [
     kind: 'wishes',
   },
 ]
+export const guideGames = [...playStops, arcade]
 const teal = finish(0x057980),
   navy = finish(0x10273a),
   oak = finish(0x9c4825)

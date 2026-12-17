@@ -1768,6 +1768,21 @@ p {
   background: var(--accent);
   border-radius: 20px;
 }
+@media (min-width: 621px) {
+  #stops {
+    grid-template-columns: repeat(12, minmax(0,1fr));
+  }
+  #stops button {
+    grid-column: span 4;
+  }
+  #stops button:nth-child(n+7) {
+    grid-column: span 3;
+    padding: 8px;
+  }
+  #stops button:nth-child(n+7) span {
+    font-size: clamp(18px, 2.8vw, 23px);
+  }
+}
 @media (max-width: 620px) {
   #stops {
     grid-template-columns: repeat(2, 1fr);

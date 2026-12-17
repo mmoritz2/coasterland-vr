@@ -1,7 +1,7 @@
 import * as T from './assets/three.module.min.js'
-import { playStops } from './boardwalk.js'
+import { guideGames as playStops } from './boardwalk.js?v=play'
 import { label } from './models.js'
-import { coasterOrder, parkOrder } from './selector.js?v=stroll'
+import { coasterOrder, parkOrder } from './selector.js?v=play'
 import { shieldRecord, strikes } from './storm-shield.js'
 
 const W = 1560,
@@ -163,9 +163,9 @@ export function createPanel(parent, camera, list, status) {
         const compact = tab === 0 || tab === 3
         const h = compact ? 162 : 242
         cards[tab].forEach((id, i) => {
-          const first = Math.ceil(cards[tab].length / (compact ? 3 : 2))
+          const first = tab === 3 ? 3 : Math.ceil(cards[tab].length / (compact ? 3 : 2))
           const remaining = cards[tab].length - first
-          const next = compact ? Math.ceil(remaining / 2) : remaining
+          const next = tab === 3 ? 3 : compact ? Math.ceil(remaining / 2) : remaining
           const row = i < first ? 0 : i < first + next ? 1 : 2
           const n = [first, next, remaining - next][row]
           const col = i - [0, first, first + next][row]

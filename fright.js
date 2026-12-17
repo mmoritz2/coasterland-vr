@@ -469,7 +469,7 @@ export function buildFright(scene, rig, tracks, fx, rumble) {
     reset()
   }
   enable(false)
-  function update(a, id, dt, camera, seated, xr, comfort) {
+  function update(a, id, dt, camera, seated, xr, comfort, playing = false) {
     if (!enabled) return
     if (previous !== a) {
       reset()
@@ -483,7 +483,7 @@ export function buildFright(scene, rig, tracks, fx, rumble) {
     const game = a.kind === 'game',
       ride = a.ref
     // Keep the view down the shaft and through the inverted hill clear in every row.
-    const clear = ride?.clearView()
+    const clear = playing || ride?.clearView()
     if (!clear) age += dt
     local.visible = !game && !clear
     // In Explore, a ghost arrives from the direction the player was facing.

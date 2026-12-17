@@ -1,5 +1,5 @@
 import * as T from './assets/three.module.min.js'
-import { playStops } from './boardwalk.js'
+import { guideGames as playStops } from './boardwalk.js?v=play'
 import { group, mesh, box, drum, rod, oval, weld, label, gold, iron, bulb, tau, V } from './models.js'
 
 // Each landing is on foot, looking down a clear sightline. Balloon positions
